@@ -31,7 +31,7 @@ window.WFR_REEF837 = (function () {
   'use strict';
   var CLASSIC = (function () { try { return localStorage.getItem('wfr.look') === 'classic'; } catch (e) { return false; } })();
   var TAU = Math.PI * 2, D2R = Math.PI / 180;
-  var C = { CELL: 14, WIN: 2, GRID: 25, GSTEP: 3, GSNAP: 6, CAP: { pillar: 28, patch: 20, branch: 32, grass: 340 }, LAT: 32, DEEP: 25, HOLE_R: 18, BELL_R: 2.6, REEF714_R: 4.5,
+  var C = { CELL: 14, WIN: 2, GRID: 25, GSTEP: 3, GSNAP: 6, CAP: { pillar: 18, patch: 22, branch: 16, grass: 340 }, TRIES: 9, LAT: 32, DEEP: 25, HOLE_R: 18, BELL_R: 2.6, REEF714_R: 4.5,
     LAKE_R: 200, EDGE_OUT: 390, FLEE: 2.4, SHAFTS: 26, SNOW: 700, SNOW_BOX: 22, SHAFT_BOX: 56, SHAFT_LEN: 22, VIEW: 32, FAR: 45 };   /* DRAFT */
   /* the Caribbean's own fish (real kinds, our own low-poly drawings): n each, f the tail beat (rad/s), v the cruise (m/s), loop the swim round its coral */
   var SP = [
@@ -59,18 +59,36 @@ window.WFR_REEF837 = (function () {
     '#ifdef USE_INSTANCING\n  vec2 wp837 = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);\n#else\n  vec2 wp837 = vec2(0.0);\n#endif\n' +
     '  transformed.x += aSw.z * sin(uT837 * 1.3 + wp837.x * 0.37 + wp837.y * 0.21 + position.y * 2.0);\n' +   // the grass in the swell
     '  transformed.z += aSw.z * 0.7 * sin(uT837 * 0.9 + wp837.y * 0.31 - wp837.x * 0.17);\n' +
-    '  vTex837 = aTex; vO837 = position * 3.1 + vec3(fract(wp837.x * 0.131) * 9.0, 0.0, fract(wp837.y * 0.173) * 9.0);\n';   // the coral's own surface, in its own small numbers (a phone's float stays exact)
+    '  vTex837 = aTex; vO837 = position * 3.1 + vec3(fract(wp837.x * 0.131) * 9.0, 0.0, fract(wp837.y * 0.173) * 9.0);\n' +   // the coral's own surface, in its own small numbers (a phone's float stays exact)
+    '  vN837 = normal;\n';   // 837 v3c: its own normal, for the rock picture laid three ways (triplanar)
   /* the coral's surface, in the fragment (no texture file): lumps and polyps from a value noise, and small bright colonies of colour; no shine on coral */
-  var SWIM_FS_HEAD = 'varying float vTex837; varying vec3 vO837;\n' +
+  var SWIM_FS_HEAD = 'varying float vTex837; varying vec3 vO837; varying vec3 vN837; uniform sampler2D uRock837;\n' +
+    'vec3 rock837(vec3 p, vec3 n) { vec3 w = pow(abs(normalize(n)), vec3(4.0)); w /= (w.x + w.y + w.z);\n' +   // 837 v3c: ambientCG's Rock059 (CC0) laid three ways and blended by the surface's facing: no UVs, no seams; R brightness, G height, B crevices
+    '  return texture2D(uRock837, p.yz).rgb * w.x + texture2D(uRock837, p.xz).rgb * w.y + texture2D(uRock837, p.xy).rgb * w.z; }\n' +
     'float h837(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n' +
     'float vn837(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);\n' +
     '  return mix(mix(mix(h837(i), h837(i + vec3(1.0, 0.0, 0.0)), f.x), mix(h837(i + vec3(0.0, 1.0, 0.0)), h837(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),\n' +
     '             mix(mix(h837(i + vec3(0.0, 0.0, 1.0)), h837(i + vec3(1.0, 0.0, 1.0)), f.x), mix(h837(i + vec3(0.0, 1.0, 1.0)), h837(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }\n';
   var SWIM_FS = '#include <color_fragment>\n' +
-    '  if (vTex837 > 0.0) { float n1 = vn837(vO837 * 2.0), n2 = vn837(vO837 * 5.5 + 3.1), n3 = vn837(vO837 * 0.45 + 7.7);\n' +
-    '    diffuseColor.rgb *= mix(1.0, 0.7 + 0.5 * n1 * (0.55 + 0.45 * n2), vTex837);\n' +
-    '    vec3 pop = n3 < 0.3 ? vec3(0.93, 0.47, 0.62) : n3 < 0.45 ? vec3(0.97, 0.63, 0.3) : n3 < 0.6 ? vec3(0.58, 0.4, 0.82) : n3 < 0.75 ? vec3(0.93, 0.84, 0.4) : vec3(0.36, 0.74, 0.8);\n' +
-    '    diffuseColor.rgb = mix(diffuseColor.rgb, pop, vTex837 * smoothstep(0.66, 0.78, n2) * smoothstep(0.35, 0.6, n1) * 0.8); }\n';
+    '  float hR837 = 0.5;\n' +   // the rock's height here (the bump below reads it)
+    '  if (vTex837 > 0.0) { float n2 = vn837(vO837 * 5.5 + 3.1), n3 = vn837(vO837 * 0.45 + 7.7);\n' +
+    '    vec3 rk = rock837(vO837 * 0.32, vN837); hR837 = rk.g;\n' +
+    '    float lm = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));\n' +   // 837 v3 (Nov 24, beside f09: "confetti, not coral"): the ROCK muted toward grey-green first
+    '    diffuseColor.rgb = mix(diffuseColor.rgb, lm * vec3(0.86, 1.0, 0.95), 0.4 * vTex837);\n' +
+    '    diffuseColor.rgb *= mix(1.0, (0.45 + 1.2 * rk.r) * (0.45 + 0.6 * rk.b), vTex837);\n' +   // 837 v3c: real rock's light and dark and its crevices (Rock059), where the value noise was
+    '    float pm = vn837(vO837 * 0.8 + 2.3) + (rk.g - 0.5) * 0.7, pz = vn837(vO837 * 0.4 + 9.1);\n' +   // colour in PATCHES that follow the rock's relief (colonies crown its lumps, never cross its cracks as a smooth blob); one hue a patch from a wider zone
+    '    vec3 hue = n3 < 0.3 ? vec3(0.9, 0.5, 0.3) : n3 < 0.45 ? vec3(0.7, 0.45, 0.68) : n3 < 0.6 ? vec3(0.42, 0.62, 0.8) : n3 < 0.75 ? vec3(0.86, 0.76, 0.42) : vec3(0.86, 0.45, 0.5);\n' +
+    '    hue = mix(hue, hue.gbr * 0.9 + 0.08, step(0.62, pz) * 0.5);\n' +   // a second hue where the wider zone turns
+    '    float pa = smoothstep(0.44, 0.56, pm) * vTex837 * (0.55 + 0.45 * rk.b);\n' +   // thinner in the crevices
+    '    diffuseColor.rgb = mix(diffuseColor.rgb, hue * (0.62 + 0.4 * n2) * (0.55 + 0.9 * rk.r), pa * 0.85);\n' +   // the polyps' own texture inside the patch, over the rock's own grain
+    '    float ac = smoothstep(0.8, 0.86, vn837(vO837 * 2.6 + 4.4)) * smoothstep(0.55, 0.7, pm);\n' +   // a few bright accents, only inside a patch
+    '    diffuseColor.rgb = mix(diffuseColor.rgb, min(hue * 1.5, vec3(1.0)), ac * 0.65 * vTex837); }\n';
+  /* 837 v3c: the rock's relief in the light: its height (Rock059's G) bumps the normal (three's own bump-map arithmetic, perturbNormalArb, on the
+     triplanar height), so a coarse facet reads as pitted reef rock up close; strength in metres of relief, on coral only */
+  var SWIM_NRM = '#include <normal_fragment_begin>\n' +
+    '  if (vTex837 > 0.0) { vec3 sp837 = -vViewPosition, sx837 = dFdx(sp837), sy837 = dFdy(sp837); vec2 dh837 = vec2(dFdx(hR837), dFdy(hR837)) * 0.09 * vTex837;\n' +
+    '    vec3 r1 = cross(sy837, normal), r2 = cross(normal, sx837); float det837 = dot(sx837, r1);\n' +
+    '    normal = normalize(abs(det837) * normal - sign(det837) * (dh837.x * r1 + dh837.y * r2)); }\n';
   var LIGHT_VS = [
     'uniform float uMode; uniform float uT; uniform vec3 uCam; uniform vec3 uSun; uniform vec4 uBox; uniform mat4 uInv;',
     'attribute vec4 aQ;',
@@ -138,10 +156,15 @@ window.WFR_REEF837 = (function () {
     function lift(o) { if (LAYER != null) o.layers.enable(LAYER); o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; return o; }
 
     /* ---------- one swim material for everything instanced (its program made at load) ---------- */
-    var U = { t: { value: 0 } };
+    var U = { t: { value: 0 }, rock: { value: null } };
+    (function rockTex() {   // 837 v3c: ambientCG's Rock059 (CC0; assets/reef837/SOURCE.md), packed into reef837-models.js as a data URI (rides file:// and the offline worker)
+      var tx = new THREE.Texture(); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 2; U.rock.value = tx;   /* the sampler exists before the compile; the picture fills it at load, never a program */
+      var M0 = window.WFR_REEF837_MODELS, src = M0 && M0.tex && M0.tex.rock; if (!src) return;
+      var im = new Image(); im.onload = function () { tx.image = im; tx.needsUpdate = true; try { if (ctx.renderer && ctx.renderer.initTexture) ctx.renderer.initTexture(tx); } catch (e) { } }; im.src = src; }());
     var MAT = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 34, specular: 0x262a2a });   /* 837 v2: per-pixel light and a wet sheen on the fish (Lambert lit only the corners: it read faceted) */
-    MAT.onBeforeCompile = function (sh) { sh.uniforms.uT837 = U.t; sh.vertexShader = 'uniform float uT837;\nattribute vec4 aSw;\nattribute vec3 aPh;\nattribute float aTex;\nvarying float vTex837; varying vec3 vO837;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  ' + SWIM_VS);
-      sh.fragmentShader = SWIM_FS_HEAD + sh.fragmentShader.replace('#include <color_fragment>', SWIM_FS).replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\n  specularStrength *= 1.0 - 0.85 * vTex837;'); };
+    MAT.onBeforeCompile = function (sh) { sh.uniforms.uT837 = U.t; sh.uniforms.uRock837 = U.rock; sh.vertexShader = 'uniform float uT837;\nattribute vec4 aSw;\nattribute vec3 aPh;\nattribute float aTex;\nvarying float vTex837; varying vec3 vO837; varying vec3 vN837;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  ' + SWIM_VS);
+      sh.fragmentShader = SWIM_FS_HEAD + sh.fragmentShader.replace('#include <color_fragment>', SWIM_FS).replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\n  specularStrength *= 1.0 - 0.85 * vTex837;').replace('#include <normal_fragment_begin>', SWIM_NRM); };
+    MAT.extensions = { derivatives: true };   /* 837 v3c: the rock's bump reads dFdx/dFdy (a WebGL1 phone needs the extension asked for; WebGL2 has it) */
     MAT.customProgramCacheKey = function () { return 'reef837swim'; };
     MAT.name = 'reef837:swim';
 
@@ -375,15 +398,17 @@ window.WFR_REEF837 = (function () {
       var cells = cellsAround(x, z), n = { pillar: 0, patch: 0, branch: 0, grass: 0 }, anchors = [], pend = false, sea = surf(), tr = travel();
       st.ex = tr ? {} : { hole: ctx.hole && ctx.hole(), bells: ctx.bells ? ctx.bells() : null, reef: ctx.homeReef && ctx.homeReef() };
       for (var c = 0; c < cells.length; c++) { var cl = cells[c], R = rng(hash('reef837:' + cl.key));
-        for (var k = 0; k < 6; k++) { var u = R(), v = R(), ty = R(), yw = R() * TAU, sR = R(), tR = R(), keep = R();
+        for (var k = 0; k < C.TRIES; k++) { var u = R(), v = R(), ty = R(), yw = R() * TAU, sR = R(), tR = R(), keep = R();   /* 837 v3: each instance is a Blender-scattered CLUSTER (scatter-reef.py), 9 tries a cell: the caps fill near her first */
           var p = cl.xz(u, v); if (!p) continue; if (!tr && !homeOk(p.x, p.z)) continue; if (tr && ctx.tH && ctx.tH(p.x, p.z) > 0.01) continue;
           var fl = floorAt(p.x, p.z); if (fl == null) { pend = true; continue; } var d = sea - fl; if (keep > 0.78 * coralW(d)) continue;
-          var kind = ty < 0.3 ? 'pillar' : ty < 0.62 ? 'patch' : 'branch', s = kind === 'pillar' ? 0.7 + sR * 0.9 : 0.8 + sR * 0.6, room = (d - 0.7) / HGT[kind];
-          if (s > room) { if (kind === 'pillar') { kind = 'patch'; s = Math.min(0.8 + sR * 0.6, (d - 0.5) / HGT.patch); } else s = room; }
-          if (s < 0.35 || n[kind] >= C.CAP[kind]) continue;
-          DUM.position.set(p.x, fl - 0.12, p.z); DUM.rotation.set(0, yw, 0); DUM.scale.setScalar(s); DUM.updateMatrix(); POOL[kind].setMatrixAt(n[kind], DUM.matrix);
+          var kind = ty < 0.36 ? 'pillar' : ty < 0.72 ? 'patch' : 'branch', s = kind === 'pillar' ? 1.0 + sR * 0.8 : 0.8 + sR * 0.5, room = (d - 0.7) / HGT[kind];   /* bigger pillars: the outcrop (3.4 m) stands 3.4-6 m where the water allows */
+          if (kind === 'pillar' && (room < 0.6 || n.pillar >= C.CAP.pillar)) { kind = 'patch'; s = 0.8 + sR * 0.5; room = (d - 0.5) / HGT.patch; }
+          if (n[kind] >= C.CAP[kind]) { kind = kind === 'patch' ? 'branch' : 'patch'; room = (d - 0.5) / HGT[kind]; }   /* a full pool hands the spot to another: no try is lost while one has room */
+          var sy = Math.min(s, room), sx = Math.min(s, sy * 1.6);   /* shallow water squats a cluster (never past 1.6 wide to 1 tall): it still covers the sand */
+          if (sy < 0.35 || n[kind] >= C.CAP[kind]) continue;
+          DUM.position.set(p.x, fl - 0.12, p.z); DUM.rotation.set(0, yw, 0); DUM.scale.set(sx, sy, sx); DUM.updateMatrix(); POOL[kind].setMatrixAt(n[kind], DUM.matrix);
           var tc = TINT[Math.floor(tR * TINT.length)]; TC.setRGB(tc[0], tc[1], tc[2]); POOL[kind].setColorAt(n[kind], TC); n[kind]++;
-          anchors.push({ key: cl.key + ':' + k, x: p.x, z: p.z, y: fl, top: fl + s * HGT[kind] * 0.9, d: d }); }
+          anchors.push({ key: cl.key + ':' + k, x: p.x, z: p.z, y: fl, top: fl + sy * HGT[kind] * 0.9, d: d }); }
         for (k = 0; k < 18; k++) { var gu = R(), gv = R(), gyw = R() * TAU, gsR = R(), gk = R(); var q2 = cl.xz(gu, gv); if (!q2) continue; if (n.grass >= C.CAP.grass) break;
           if (!tr && !homeOk(q2.x, q2.z)) continue; if (tr && ctx.tH && ctx.tH(q2.x, q2.z) > 0.01) continue;
           var gf = floorAt(q2.x, q2.z); if (gf == null) { pend = true; continue; } var gd = sea - gf; if (gk > 0.75 * grassW(gd)) continue;
@@ -565,7 +590,7 @@ window.WFR_REEF837 = (function () {
       } catch (e) { st.fault = String(e && e.message || e); show(false); }
       finally { var ms = performance.now() - t0; if (st.on) { st.ms.push(ms); if (st.ms.length > 600) st.ms.shift(); if (ms > st.msMax) st.msMax = ms; } }
     }
-    var WF = { reef: [0x3aa6a2, 4, 50], deep: [0x17597a, 3, 44], cold: [0x2c6670, 3, 40] }, FT = new THREE.Color();   // reef and deep: the island's own (ANI714C_FOG); cold: a greener grey for the high latitudes. DRAFT
+    var WF = { reef: [0x3aa6a2, 2.5, 36], deep: [0x17597a, 2, 32], cold: [0x2c6670, 2, 30] }, FT = new THREE.Color();   // reef and deep: the island's own (ANI714C_FOG); cold: a greener grey for the high latitudes. DRAFT
     function worldFog(fg, P, dt) {
       var ll = ctx.toLatLon(P.x, P.z), r = rawT(P.x, P.z), z = !ll ? 'deep' : Math.abs(ll.lat) > 45 ? 'cold' : (r != null && r > -C.DEEP && Math.abs(ll.lat) < C.LAT) ? 'reef' : 'deep', Z = WF[z];
       var n = ctx.night ? clamp(ctx.night(), 0, 1) : 0; FT.setHex(Z[0]); if (n > 0) FT.lerp(NIGHT, 0.65 * n);
@@ -625,7 +650,7 @@ window.WFR_REEF837 = (function () {
           for (var dy = -1; dy <= 1 && ok; dy++) for (var dx = -1; dx <= 1; dx++) { var j = c + dy * W + dx; if (!M[j]) { ok = false; break; } s1 += L[j]; s2 += L[j] * L[j]; }
           if (!ok) continue; var sd = Math.sqrt(Math.max(0, s2 / 9 - (s1 / 9) * (s1 / 9))); sds.push(sd); if (sd < 0.6) flat++; }
         sds.sort(function (p, q2) { return p - q2; });
-        return { coralPx: n, samples: sds.length, medianStd: sds.length ? +sds[Math.floor(sds.length / 2)].toFixed(3) : 0, p25Std: sds.length ? +sds[Math.floor(sds.length / 4)].toFixed(3) : 0, flatFrac: sds.length ? +(flat / sds.length).toFixed(4) : 1, baked: BAKED.swapped.slice() };
+        return { coralPx: n, W: W, H: Hh, samples: sds.length, medianStd: sds.length ? +sds[Math.floor(sds.length / 2)].toFixed(3) : 0, p25Std: sds.length ? +sds[Math.floor(sds.length / 4)].toFixed(3) : 0, flatFrac: sds.length ? +(flat / sds.length).toFixed(4) : 1, baked: BAKED.swapped.slice() };
       },
       px: px, inView: inView, cost: cost, anchors: function () { return st.anchors.map(function (a) { return [+a.x.toFixed(2), +a.z.toFixed(2), +a.d.toFixed(2)]; }); }, refill: function () { st.key = ''; }, meshes: function () { var o = {}; Object.keys(LM).forEach(function (k) { o[k] = LM[k].visible; }); Object.keys(POOL).forEach(function (k) { o[k] = POOL[k].visible; }); return o; } } };
     return API;
