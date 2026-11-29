@@ -59,34 +59,19 @@ window.WFR_REEF837 = (function () {
     '#ifdef USE_INSTANCING\n  vec2 wp837 = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);\n#else\n  vec2 wp837 = vec2(0.0);\n#endif\n' +
     '  transformed.x += aSw.z * sin(uT837 * 1.3 + wp837.x * 0.37 + wp837.y * 0.21 + position.y * 2.0);\n' +   // the grass in the swell
     '  transformed.z += aSw.z * 0.7 * sin(uT837 * 0.9 + wp837.y * 0.31 - wp837.x * 0.17);\n' +
-    '  vTex837 = aTex; vO837 = position * 3.1 + vec3(fract(wp837.x * 0.131) * 9.0, 0.0, fract(wp837.y * 0.173) * 9.0);\n' +   // the coral's own surface, in its own small numbers (a phone's float stays exact)
-    '  vN837 = normal;\n';   // 837 v3c: its own normal, for the rock picture laid three ways (triplanar)
-  /* the coral's surface, in the fragment (no texture file): lumps and polyps from a value noise, and small bright colonies of colour; no shine on coral */
-  var SWIM_FS_HEAD = 'varying float vTex837; varying vec3 vO837; varying vec3 vN837; uniform sampler2D uRock837;\n' +
-    'vec3 rock837(vec3 p, vec3 n) { vec3 w = pow(abs(normalize(n)), vec3(4.0)); w /= (w.x + w.y + w.z);\n' +   // 837 v3c: ambientCG's Rock059 (CC0) laid three ways and blended by the surface's facing: no UVs, no seams; R brightness, G height, B crevices
-    '  return texture2D(uRock837, p.yz).rgb * w.x + texture2D(uRock837, p.xz).rgb * w.y + texture2D(uRock837, p.xy).rgb * w.z; }\n' +
-    'float h837(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n' +
-    'float vn837(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);\n' +
-    '  return mix(mix(mix(h837(i), h837(i + vec3(1.0, 0.0, 0.0)), f.x), mix(h837(i + vec3(0.0, 1.0, 0.0)), h837(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),\n' +
-    '             mix(mix(h837(i + vec3(0.0, 0.0, 1.0)), h837(i + vec3(1.0, 0.0, 1.0)), f.x), mix(h837(i + vec3(0.0, 1.0, 1.0)), h837(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }\n';
+    '  vTex837 = aTex; vUv837 = uv;\n';   // 837 v4: where the coral's crust texture lies on it (the baked clusters' TEXCOORD_0; zeros on everything else)
+  /* 837 v4 STEP 1, THE CRUST (Itachi's plan, Nov 28): the coral's surface is BAKED in Blender (tools/blender/bake-reef.py --atlas: thousands of our own small
+     coral pieces over Rock059, their colour and shadow in ONE texture the three clusters share). One texture read a pixel, where v3c made three triplanar
+     rock reads and five value-noise calls; its brightness stands in for height in the bump (a crevice is low and dark). No shine on coral */
+  var SWIM_FS_HEAD = 'varying float vTex837; varying vec2 vUv837; uniform sampler2D uBake837;\n';
   var SWIM_FS = '#include <color_fragment>\n' +
-    '  float hR837 = 0.5;\n' +   // the rock's height here (the bump below reads it)
-    '  if (vTex837 > 0.0) { float n2 = vn837(vO837 * 5.5 + 3.1), n3 = vn837(vO837 * 0.45 + 7.7);\n' +
-    '    vec3 rk = rock837(vO837 * 0.32, vN837); hR837 = rk.g;\n' +
-    '    float lm = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));\n' +   // 837 v3 (Nov 24, beside f09: "confetti, not coral"): the ROCK muted toward grey-green first
-    '    diffuseColor.rgb = mix(diffuseColor.rgb, lm * vec3(0.86, 1.0, 0.95), 0.4 * vTex837);\n' +
-    '    diffuseColor.rgb *= mix(1.0, (0.45 + 1.2 * rk.r) * (0.45 + 0.6 * rk.b), vTex837);\n' +   // 837 v3c: real rock's light and dark and its crevices (Rock059), where the value noise was
-    '    float pm = vn837(vO837 * 0.8 + 2.3) + (rk.g - 0.5) * 0.7, pz = vn837(vO837 * 0.4 + 9.1);\n' +   // colour in PATCHES that follow the rock's relief (colonies crown its lumps, never cross its cracks as a smooth blob); one hue a patch from a wider zone
-    '    vec3 hue = n3 < 0.3 ? vec3(0.9, 0.5, 0.3) : n3 < 0.45 ? vec3(0.7, 0.45, 0.68) : n3 < 0.6 ? vec3(0.42, 0.62, 0.8) : n3 < 0.75 ? vec3(0.86, 0.76, 0.42) : vec3(0.86, 0.45, 0.5);\n' +
-    '    hue = mix(hue, hue.gbr * 0.9 + 0.08, step(0.62, pz) * 0.5);\n' +   // a second hue where the wider zone turns
-    '    float pa = smoothstep(0.44, 0.56, pm) * vTex837 * (0.55 + 0.45 * rk.b);\n' +   // thinner in the crevices
-    '    diffuseColor.rgb = mix(diffuseColor.rgb, hue * (0.62 + 0.4 * n2) * (0.55 + 0.9 * rk.r), pa * 0.85);\n' +   // the polyps' own texture inside the patch, over the rock's own grain
-    '    float ac = smoothstep(0.8, 0.86, vn837(vO837 * 2.6 + 4.4)) * smoothstep(0.55, 0.7, pm);\n' +   // a few bright accents, only inside a patch
-    '    diffuseColor.rgb = mix(diffuseColor.rgb, min(hue * 1.5, vec3(1.0)), ac * 0.65 * vTex837); }\n';
-  /* 837 v3c: the rock's relief in the light: its height (Rock059's G) bumps the normal (three's own bump-map arithmetic, perturbNormalArb, on the
-     triplanar height), so a coarse facet reads as pitted reef rock up close; strength in metres of relief, on coral only */
+    '  float hR837 = 0.0;\n' +   // the crust's height here (the bump below reads it)
+    '  if (vTex837 > 0.0) { vec3 bk837 = texture2D(uBake837, vUv837).rgb; hR837 = dot(bk837, vec3(0.3, 0.59, 0.11));\n' +
+    '    diffuseColor.rgb *= mix(vec3(1.0), bk837 * 1.15, vTex837); }\n';   // the baked colour and shadow (the instance's tint still rides on it)
+  /* the crust's relief in the light: its height bumps the normal (three's own bump-map arithmetic, perturbNormalArb), so a smooth facet reads as crusted
+     reef up close; strength in metres of relief, on coral only */
   var SWIM_NRM = '#include <normal_fragment_begin>\n' +
-    '  if (vTex837 > 0.0) { vec3 sp837 = -vViewPosition, sx837 = dFdx(sp837), sy837 = dFdy(sp837); vec2 dh837 = vec2(dFdx(hR837), dFdy(hR837)) * 0.09 * vTex837;\n' +
+    '  if (vTex837 > 0.0) { vec3 sp837 = -vViewPosition, sx837 = dFdx(sp837), sy837 = dFdy(sp837); vec2 dh837 = vec2(dFdx(hR837), dFdy(hR837)) * 0.06 * vTex837;\n' +
     '    vec3 r1 = cross(sy837, normal), r2 = cross(normal, sx837); float det837 = dot(sx837, r1);\n' +
     '    normal = normalize(abs(det837) * normal - sign(det837) * (dh837.x * r1 + dh837.y * r2)); }\n';
   var LIGHT_VS = [
@@ -156,15 +141,16 @@ window.WFR_REEF837 = (function () {
     function lift(o) { if (LAYER != null) o.layers.enable(LAYER); o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; return o; }
 
     /* ---------- one swim material for everything instanced (its program made at load) ---------- */
-    var U = { t: { value: 0 }, rock: { value: null } };
-    (function rockTex() {   // 837 v3c: ambientCG's Rock059 (CC0; assets/reef837/SOURCE.md), packed into reef837-models.js as a data URI (rides file:// and the offline worker)
-      var tx = new THREE.Texture(); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 2; U.rock.value = tx;   /* the sampler exists before the compile; the picture fills it at load, never a program */
-      var M0 = window.WFR_REEF837_MODELS, src = M0 && M0.tex && M0.tex.rock; if (!src) return;
-      var im = new Image(); im.onload = function () { tx.image = im; tx.needsUpdate = true; try { if (ctx.renderer && ctx.renderer.initTexture) ctx.renderer.initTexture(tx); } catch (e) { } }; im.src = src; }());
+    var U = { t: { value: 0 }, bake: { value: null } }, BTX = { state: 'none', w: 0, h: 0 };   /* BTX: the crust texture's state (a uv model swaps in only once it is 'ok'; the bench reads it) */
+    (function bakeTex() {   // 837 v4: THE CRUST, one texture the baked clusters share, packed into reef837-models.js as a data URI (rides file:// and the offline worker)
+      var tx = new THREE.Texture(); tx.flipY = false; tx.anisotropy = 4; U.bake.value = tx;   /* glTF's uv (0,0) is the picture's top left: no flip. The sampler exists before the compile; the picture fills it at load, never a program */
+      var M0 = window.WFR_REEF837_MODELS, src = M0 && M0.tex && M0.tex.bake; if (!src) return; BTX.state = 'loading';
+      var im = new Image(); im.onload = function () { tx.image = im; tx.needsUpdate = true; BTX.state = 'ok'; BTX.w = im.width; BTX.h = im.height; try { if (ctx.renderer && ctx.renderer.initTexture) ctx.renderer.initTexture(tx); } catch (e) { } };
+      im.onerror = function () { BTX.state = 'fail'; }; im.src = src; }());
     var MAT = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 34, specular: 0x262a2a });   /* 837 v2: per-pixel light and a wet sheen on the fish (Lambert lit only the corners: it read faceted) */
-    MAT.onBeforeCompile = function (sh) { sh.uniforms.uT837 = U.t; sh.uniforms.uRock837 = U.rock; sh.vertexShader = 'uniform float uT837;\nattribute vec4 aSw;\nattribute vec3 aPh;\nattribute float aTex;\nvarying float vTex837; varying vec3 vO837; varying vec3 vN837;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  ' + SWIM_VS);
+    MAT.onBeforeCompile = function (sh) { sh.uniforms.uT837 = U.t; sh.uniforms.uBake837 = U.bake; sh.vertexShader = 'uniform float uT837;\nattribute vec4 aSw;\nattribute vec3 aPh;\nattribute float aTex;\nvarying float vTex837; varying vec2 vUv837;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  ' + SWIM_VS);
       sh.fragmentShader = SWIM_FS_HEAD + sh.fragmentShader.replace('#include <color_fragment>', SWIM_FS).replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\n  specularStrength *= 1.0 - 0.85 * vTex837;').replace('#include <normal_fragment_begin>', SWIM_NRM); };
-    MAT.extensions = { derivatives: true };   /* 837 v3c: the rock's bump reads dFdx/dFdy (a WebGL1 phone needs the extension asked for; WebGL2 has it) */
+    MAT.extensions = { derivatives: true };   /* 837 v3c: the crust's bump reads dFdx/dFdy (a WebGL1 phone needs the extension asked for; WebGL2 has it) */
     MAT.customProgramCacheKey = function () { return 'reef837swim'; };
     MAT.name = 'reef837:swim';
 
@@ -186,9 +172,10 @@ window.WFR_REEF837 = (function () {
     function vn(x, y, z) { var ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
       var l = function (a, b, t) { return a + (b - a) * t; };
       return l(l(l(vh(ix, iy, iz), vh(ix + 1, iy, iz), fx), l(vh(ix, iy + 1, iz), vh(ix + 1, iy + 1, iz), fx), fy), l(l(vh(ix, iy, iz + 1), vh(ix + 1, iy, iz + 1), fx), l(vh(ix, iy + 1, iz + 1), vh(ix + 1, iy + 1, iz + 1), fx), fy), fz); }
-    function geoOf(p, n, c, sw, cap, tex) {   // the kit's triangle soup to a BufferGeometry: position, normal, colour, the swim weights, a phase per instance; tex 1: the coral's surface
+    function geoOf(p, n, c, sw, cap, tex, uv) {   // the kit's triangle soup to a BufferGeometry: position, normal, colour, the swim weights, a phase per instance; tex 1: the coral's crust texture, at uv
       var g = new THREE.BufferGeometry(), N = p.length / 3, S = new Float32Array(N * 4), i;
       g.setAttribute('aTex', new THREE.BufferAttribute(new Float32Array(N).fill(tex || 0), 1));
+      g.setAttribute('uv', new THREE.BufferAttribute(uv instanceof Float32Array ? uv : new Float32Array(N * 2), 2));   /* 837 v4: every swim geometry carries one (zeros where unused): one program, one layout */
       if (sw) for (i = 0; i < N; i++) { var r = sw(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); if (r) { S[i * 4] = r[0]; S[i * 4 + 1] = r[1]; S[i * 4 + 2] = r[2]; S[i * 4 + 3] = r[3]; } }
       g.setAttribute('position', new THREE.BufferAttribute(p instanceof Float32Array ? p : new Float32Array(p), 3));
       g.setAttribute('normal', new THREE.BufferAttribute(n instanceof Float32Array ? n : new Float32Array(n), 3));
@@ -255,10 +242,10 @@ window.WFR_REEF837 = (function () {
     function soup(Gk, crease, colToo) { var o = { p: new Float32Array(Gk.p), n: new Float32Array(Gk.n), c: new Float32Array(Gk.c) }; if (crease) smoothSoup(o.p, o.n, o.c, crease, colToo); return o; }
     var sp0 = soup(pillarG(), 62, true), sb0 = soup(branchG(), 60, false), sg0 = soup(grassG()), rf = KIT.reef({ seed: 837, w: 1.5, d: 1.1, floor: function () { return 0; } });
     smoothSoup(rf.pos, rf.nrm, rf.color, 55, false);   // the kit's patch reef, rounded (its own colours kept: the grooves and the sponge mouths)
-    var POOL = {
-      pillar: pool('pillar', geoOf(sp0.p, sp0.n, sp0.c, null, C.CAP.pillar, 1), C.CAP.pillar),
-      patch: pool('patch', geoOf(rf.pos, rf.nrm, rf.color, null, C.CAP.patch, 0.7), C.CAP.patch),
-      branch: pool('branch', geoOf(sb0.p, sb0.n, sb0.c, null, C.CAP.branch, 0.35), C.CAP.branch),
+    var POOL = {   /* 837 v4: the procedural coral wears its own colours (tex 0): the crust texture comes with the baked clusters (swapBaked), and only if it loaded */
+      pillar: pool('pillar', geoOf(sp0.p, sp0.n, sp0.c, null, C.CAP.pillar, 0), C.CAP.pillar),
+      patch: pool('patch', geoOf(rf.pos, rf.nrm, rf.color, null, C.CAP.patch, 0), C.CAP.patch),
+      branch: pool('branch', geoOf(sb0.p, sb0.n, sb0.c, null, C.CAP.branch, 0), C.CAP.branch),
       grass: pool('grass', geoOf(sg0.p, sg0.n, sg0.c, function (x, y) { var h = y / 0.85; return [0, 0, 0.12 * h * h, 0]; }, C.CAP.grass), C.CAP.grass)
     };
     var HGT = { pillar: 2.35, patch: 0.95, branch: 1.15, grass: 0.85 };
@@ -367,7 +354,7 @@ window.WFR_REEF837 = (function () {
     /* the sea's bed out in the world (the drawn ground stops at the sea's level there): sand at the true depth; one instance of the swim program */
     var bg = new THREE.BufferGeometry(), bPos = new THREE.BufferAttribute(bedP, 3), bNrm = new THREE.BufferAttribute(new Float32Array(NG * NG * 3), 3), bCol = new Float32Array(NG * NG * 3);
     bPos.setUsage(THREE.DynamicDrawUsage); bNrm.setUsage(THREE.DynamicDrawUsage); bg.setAttribute('position', bPos); bg.setAttribute('normal', bNrm); bg.setAttribute('color', new THREE.BufferAttribute(bCol, 3)); bg.setAttribute('aSw', new THREE.BufferAttribute(new Float32Array(NG * NG * 4), 4));
-    bg.setAttribute('aPh', new THREE.InstancedBufferAttribute(new Float32Array(3), 3)); bg.setAttribute('aTex', new THREE.BufferAttribute(new Float32Array(NG * NG), 1)); bg.setIndex(gridI);
+    bg.setAttribute('aPh', new THREE.InstancedBufferAttribute(new Float32Array(3), 3)); bg.setAttribute('aTex', new THREE.BufferAttribute(new Float32Array(NG * NG), 1)); bg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(NG * NG * 2), 2)); bg.setIndex(gridI);   /* 837 v4: the uv every swim geometry carries (zeros: no crust on sand) */
     var BED = new THREE.InstancedMesh(bg, MAT, 1); BED.name = 'reef837:bed'; BED.setColorAt(0, WHITE); BED.setMatrixAt(0, new THREE.Matrix4()); BED.visible = false; lift(BED); G.add(BED);
 
     /* ---------- where she is: the floor, the reef's rule, the cells round her ---------- */
@@ -526,9 +513,10 @@ window.WFR_REEF837 = (function () {
     /* ---------- 837 bake: the baked models (tools/blender/bake-reef.js packs them into reef837-models.js as base64 GLBs, the make-models.js way) ----------
        parsed at load by the vendored GLTFLoader (meshopt when the pack is compressed); each swaps into its pool's geometry while she is out of the water:
        the same attributes, the same material, so no program is made (N1). A model that fails leaves the procedural one: never the game */
-    var BAKED = { want: 0, got: 0, swapped: [], fault: null, pend: [], manifest: null };
+    var BAKED = { want: 0, got: 0, swapped: [], fault: null, pend: [], manifest: null, uv: {}, crust: {} };
     (function loadBaked() {
       var M = window.WFR_REEF837_MODELS; if (!M || !M.glb || !THREE.GLTFLoader) return; BAKED.manifest = M.manifest || null;
+      (M.manifest || []).forEach(function (m) { if (m && m.uv) BAKED.crust[m.name] = true; });   /* 837 v4: a model wears the crust only when the pack says so (v3c's clusters carried a meaningless uv from Blender's ico-sphere mound) */
       var ld = new THREE.GLTFLoader(); if (window.MeshoptDecoder && ld.setMeshoptDecoder) ld.setMeshoptDecoder(window.MeshoptDecoder);
       Object.keys(M.glb).forEach(function (name) { if (!POOL[name] && !FM[name]) return; BAKED.want++;
         try { var bin = atob(M.glb[name]), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
@@ -537,15 +525,18 @@ window.WFR_REEF837 = (function () {
             function (e) { BAKED.fault = name + ': ' + (e && e.message || e); });
         } catch (e) { BAKED.fault = name + ': ' + (e && e.message || e); } });
     }());
-    function swapBaked(job) {   // a baked model into its pool: positions (its node's transform applied), normals, the baked colours, its index
-      var g = job.g, pa = g.attributes.position, na = g.attributes.normal, ca = g.attributes.color, N = pa.count, P = new Float32Array(N * 3), Nn = new Float32Array(N * 3), Cc = new Float32Array(N * 3), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(job.m), i;
+    function swapBaked(job) {   // a baked model into its pool: positions (its node's transform applied), normals, the baked colours, its uv (837 v4: the crust texture's), its index
+      var g = job.g, pa = g.attributes.position, na = g.attributes.normal, ca = g.attributes.color, ua = BAKED.crust[job.name] ? g.attributes.uv : null, N = pa.count, P = new Float32Array(N * 3), Nn = new Float32Array(N * 3), Cc = new Float32Array(N * 3), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(job.m), i;
+      var UV = ua ? new Float32Array(N * 2) : null, uvB = [1, 0, 1, 0];
       if (!na) { g.computeVertexNormals(); na = g.attributes.normal; }
       var cs = ca && ca.normalized ? (ca.array instanceof Uint16Array ? 1 / 65535 : ca.array instanceof Uint8Array ? 1 / 255 : 1) : 1;   // Blender writes COLOR_0 as normalised integers; r128's getX gives them raw
       for (i = 0; i < N; i++) { v.set(pa.getX(i), pa.getY(i), pa.getZ(i)).applyMatrix4(job.m); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z;
         v.set(na.getX(i), na.getY(i), na.getZ(i)).applyMatrix3(nm).normalize(); Nn[i * 3] = v.x; Nn[i * 3 + 1] = v.y; Nn[i * 3 + 2] = v.z;
-        if (ca) { Cc[i * 3] = ca.getX(i) * cs; Cc[i * 3 + 1] = ca.getY(i) * cs; Cc[i * 3 + 2] = ca.getZ(i) * cs; } else { Cc[i * 3] = Cc[i * 3 + 1] = Cc[i * 3 + 2] = 0.8; } }
+        if (UV) { var uu = ua.getX(i), vv = ua.getY(i); UV[i * 2] = uu; UV[i * 2 + 1] = vv; if (uu < uvB[0]) uvB[0] = uu; if (uu > uvB[1]) uvB[1] = uu; if (vv < uvB[2]) uvB[2] = vv; if (vv > uvB[3]) uvB[3] = vv; }
+        if (ca) { Cc[i * 3] = ca.getX(i) * cs; Cc[i * 3 + 1] = ca.getY(i) * cs; Cc[i * 3 + 2] = ca.getZ(i) * cs; } else { Cc[i * 3] = Cc[i * 3 + 1] = Cc[i * 3 + 2] = UV ? 1 : 0.8; } }   // a crusted model is white under its texture (the texture is its colour)
       var isFish = !!FM[job.name], im = isFish ? FM[job.name].im : POOL[job.name], old = im.geometry, cap = old.attributes.aPh.count;
-      var tex = old.attributes.aTex ? old.attributes.aTex.array[0] : 0, ng = geoOf(P, Nn, Cc, isFish ? FM[job.name].sw : (job.name === 'grass' ? function (x, y) { var h = y / 0.85; return [0, 0, 0.12 * h * h, 0]; } : null), cap, tex);
+      var tex = UV ? 1 : old.attributes.aTex ? old.attributes.aTex.array[0] : 0, ng = geoOf(P, Nn, Cc, isFish ? FM[job.name].sw : (job.name === 'grass' ? function (x, y) { var h = y / 0.85; return [0, 0, 0.12 * h * h, 0]; } : null), cap, tex, UV);
+      if (UV) BAKED.uv[job.name] = { n: N, span: uvB.map(function (q) { return +q.toFixed(3); }) };
       if (g.index) ng.setIndex(new THREE.BufferAttribute(new Uint32Array(g.index.array), 1));
       ng.attributes.aPh.array.set(old.attributes.aPh.array); im.geometry = ng; if (isFish) FM[job.name].ph = ng.attributes.aPh;
       var top = -1e9; for (i = 1; i < P.length; i += 3) if (P[i] > top) top = P[i]; if (!isFish && HGT[job.name] != null) HGT[job.name] = top;
@@ -561,7 +552,8 @@ window.WFR_REEF837 = (function () {
       var t0 = performance.now();
       try {
         dt = Math.min(0.05, Math.max(0, dt || 0)); st.t += dt; st.dt = dt; U.t.value = st.t; LU.uT.value = st.t;
-        if (BAKED.pend.length && !st.on) { try { swapBaked(BAKED.pend.shift()); } catch (e) { BAKED.fault = 'swap: ' + (e && e.message || e); } }   // one a frame, only out of the water
+        if (BAKED.pend.length && !st.on) { var jx = -1; for (var q0 = 0; q0 < BAKED.pend.length; q0++) if (!BAKED.crust[BAKED.pend[q0].name] || BTX.state !== 'loading') { jx = q0; break; }   // one a frame, only out of the water; a crusted model waits for its texture
+          if (jx >= 0) { var jb = BAKED.pend.splice(jx, 1)[0]; if (BAKED.crust[jb.name] && (BTX.state !== 'ok' || !jb.g.attributes.uv)) BAKED.fault = jb.name + ': the crust texture is ' + BTX.state + (jb.g.attributes.uv ? '' : ', no uv') + ' (the procedural coral stays)'; else try { swapBaked(jb); } catch (e) { BAKED.fault = 'swap: ' + (e && e.message || e); } } }
         var under = !!(ctx.under && ctx.under()); if (!under) { show(false); return; }
         show(true); var cam = ctx.camera.position, P = ctx.S.pos, tr = travel(), where = tr ? 'travel' : 'home', sea = surf();
         her.x = P.x; her.y = P.y; her.z = P.z;
@@ -636,21 +628,26 @@ window.WFR_REEF837 = (function () {
         for (var i = 0; i < n; i++) R.render(ctx.scene, ctx.camera); gl.finish(); out[on ? 'on' : 'off'] = { calls: calls, tris: tris, ms: +((performance.now() - t0) / n).toFixed(3) }; G.visible = v; });
       out.calls = out.on.calls - out.off.calls; out.tris = out.on.tris - out.off.tris; out.ms = +(out.on.ms - out.off.ms).toFixed(3); return out;
     }
-    var API = { tick: tick, bedAt: bedAt, peek: peek, group: G, C: C, SP: SP, bench: { baked: function () { return { want: BAKED.want, got: BAKED.got, swapped: BAKED.swapped.slice(), pend: BAKED.pend.length, fault: BAKED.fault, manifest: BAKED.manifest, tris: Object.assign({}, st.tris), hgt: Object.assign({}, HGT) }; },
+    var API = { tick: tick, bedAt: bedAt, peek: peek, group: G, C: C, SP: SP, bench: { baked: function () { return { want: BAKED.want, got: BAKED.got, swapped: BAKED.swapped.slice(), pend: BAKED.pend.length, fault: BAKED.fault, manifest: BAKED.manifest, tris: Object.assign({}, st.tris), hgt: Object.assign({}, HGT),
+        tex: { state: BTX.state, w: BTX.w, h: BTX.h }, uv: JSON.parse(JSON.stringify(BAKED.uv)), initTexture: !!(ctx.renderer && ctx.renderer.initTexture) }; },   /* 837 v4: the crust texture's state and each crusted model's uv span */
       soups: function () { var o = {}; Object.keys(POOL).forEach(function (k) { o[k] = POOL[k].geometry; }); SP.forEach(function (s2) { o[s2.id] = FM[s2.id].im.geometry; });   // the procedural meshes, for tools/blender/dump-reef.js (the bake's sources)
         var out = {}; Object.keys(o).forEach(function (k) { var g = o[k]; if (g.index) return; out[k] = { p: Array.from(g.attributes.position.array), n: Array.from(g.attributes.normal.array), c: Array.from(g.attributes.color.array) }; }); return out; },
       coralDetail: function () {   // 837 bake: the coral's own pixels (the picture with coral against without) and how much fine shading they carry: a flat look (one colour per facet) reads near zero
         var R0 = ctx.renderer, gl = R0.getContext(), W = gl.drawingBufferWidth, Hh = gl.drawingBufferHeight, a = new Uint8Array(W * Hh * 4), b = new Uint8Array(W * Hh * 4), K = ['pillar', 'patch', 'branch'], hid = [];
         R0.render(ctx.scene, ctx.camera); gl.readPixels(0, 0, W, Hh, gl.RGBA, gl.UNSIGNED_BYTE, a);
         K.forEach(function (k) { if (POOL[k].visible) { POOL[k].visible = false; hid.push(POOL[k]); } }); R0.render(ctx.scene, ctx.camera); gl.readPixels(0, 0, W, Hh, gl.RGBA, gl.UNSIGNED_BYTE, b); hid.forEach(function (m) { m.visible = true; });
-        var L = new Float32Array(W * Hh), M = new Uint8Array(W * Hh), i, n = 0;
-        for (i = 0; i < W * Hh; i++) { var q = i * 4, la = 0.299 * a[q] + 0.587 * a[q + 1] + 0.114 * a[q + 2], lb = 0.299 * b[q] + 0.587 * b[q + 1] + 0.114 * b[q + 2]; L[i] = la; if (Math.abs(la - lb) > 8) { M[i] = 1; n++; } }
-        var sds = [], flat = 0;
+        var L = new Float32Array(W * Hh), M = new Uint8Array(W * Hh), CR = new Float32Array(W * Hh), CB = new Float32Array(W * Hh), i, n = 0;
+        for (i = 0; i < W * Hh; i++) { var q = i * 4, la = 0.299 * a[q] + 0.587 * a[q + 1] + 0.114 * a[q + 2], lb = 0.299 * b[q] + 0.587 * b[q + 1] + 0.114 * b[q + 2]; L[i] = la; CR[i] = a[q] - la; CB[i] = a[q + 2] - la; if (Math.abs(la - lb) > 8) { M[i] = 1; n++; } }
+        var sds = [], flat = 0, chs = [];
         for (var y = 1; y < Hh - 1; y += 2) for (var x = 1; x < W - 1; x += 2) { var c = y * W + x; if (!M[c]) continue; var s1 = 0, s2 = 0, ok = true;
           for (var dy = -1; dy <= 1 && ok; dy++) for (var dx = -1; dx <= 1; dx++) { var j = c + dy * W + dx; if (!M[j]) { ok = false; break; } s1 += L[j]; s2 += L[j] * L[j]; }
-          if (!ok) continue; var sd = Math.sqrt(Math.max(0, s2 / 9 - (s1 / 9) * (s1 / 9))); sds.push(sd); if (sd < 0.6) flat++; }
-        sds.sort(function (p, q2) { return p - q2; });
-        return { coralPx: n, W: W, H: Hh, samples: sds.length, medianStd: sds.length ? +sds[Math.floor(sds.length / 2)].toFixed(3) : 0, p25Std: sds.length ? +sds[Math.floor(sds.length / 4)].toFixed(3) : 0, flatFrac: sds.length ? +(flat / sds.length).toFixed(4) : 1, baked: BAKED.swapped.slice() };
+          if (!ok) continue; var sd = Math.sqrt(Math.max(0, s2 / 9 - (s1 / 9) * (s1 / 9))); sds.push(sd); if (sd < 0.6) flat++;
+          if (y > 2 && x > 2 && y < Hh - 3 && x < W - 3 && (x + y) % 4 === 2) { var r1 = 0, r2 = 0, b1 = 0, b2 = 0, ok5 = true;   // 837 v4 THE CRUST: the colour's own spread over 5 x 5 (red-minus-light and blue-minus-light): neighbours of different colours
+            for (var ey = -2; ey <= 2 && ok5; ey++) for (var ex = -2; ex <= 2; ex++) { var k5 = c + ey * W + ex; if (!M[k5]) { ok5 = false; break; } r1 += CR[k5]; r2 += CR[k5] * CR[k5]; b1 += CB[k5]; b2 += CB[k5] * CB[k5]; }
+            if (ok5) chs.push(Math.sqrt(Math.max(0, r2 / 25 - (r1 / 25) * (r1 / 25)) + Math.max(0, b2 / 25 - (b1 / 25) * (b1 / 25)))); } }
+        sds.sort(function (p, q2) { return p - q2; }); chs.sort(function (p, q2) { return p - q2; });
+        return { coralPx: n, W: W, H: Hh, samples: sds.length, medianStd: sds.length ? +sds[Math.floor(sds.length / 2)].toFixed(3) : 0, p25Std: sds.length ? +sds[Math.floor(sds.length / 4)].toFixed(3) : 0, flatFrac: sds.length ? +(flat / sds.length).toFixed(4) : 1, baked: BAKED.swapped.slice(),
+          chromaN: chs.length, chromaMed: chs.length ? +chs[Math.floor(chs.length / 2)].toFixed(3) : 0, chromaP75: chs.length ? +chs[Math.floor(chs.length * 0.75)].toFixed(3) : 0, chromaP90: chs.length ? +chs[Math.floor(chs.length * 0.9)].toFixed(3) : 0 };
       },
       px: px, inView: inView, cost: cost, anchors: function () { return st.anchors.map(function (a) { return [+a.x.toFixed(2), +a.z.toFixed(2), +a.d.toFixed(2)]; }); }, refill: function () { st.key = ''; }, meshes: function () { var o = {}; Object.keys(LM).forEach(function (k) { o[k] = LM[k].visible; }); Object.keys(POOL).forEach(function (k) { o[k] = POOL[k].visible; }); return o; } } };
     return API;

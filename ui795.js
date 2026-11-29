@@ -534,6 +534,7 @@
 
   /* ---------- the ship log, newest first: a bold title and one plain sentence a player cares about (DRAFTS for Marth's pen) ---------- */
   var SHIPS = [
+    { n: 163, title: 'Coral grows on the rock', line: 'The reef rocks are crusted with coral now: tens of thousands of tiny pieces grown in colonies over the stone, teal and green, with bright clusters at their feet, where before the colour was painted on.' },
     { n: 162, title: 'Reefs of real rock', line: 'Dive at a reef and it is fuller now: twin coral pillars, coral gardens and thickets of elkhorn on mounds of real stone, with its cracks and crevices. The coral grows in soft patches of colour instead of speckles, and the far reef fades into the teal water.' },
     { n: 161, title: 'Long flights over Jamaica', line: 'The towns of Jamaica take far less memory on the phone now, so a long flight over Kingston should no longer close the game. And the clouds are sunlit: white tops, soft grey bellies and a deeper blue sky overhead at noon; the old painted streaks are gone on clear days.' },
     { n: 160, title: 'Nothing on top of anything', line: 'Messages, cards and hints now stack neatly one under another instead of covering each other, and the buttons on both sides keep clear of them. On a short screen a place title waits its turn and shows once the message before it has gone. And the dawn fog moves now: it drifts with the wind of the day, settles into the mountain valleys and thins around her as she flies through it.' },
