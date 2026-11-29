@@ -760,6 +760,16 @@ window.WFR_TEX = (function () {
     c.copy(K[0]).lerp(K[1], sm(-0.25, 0.45, d)); c.lerp(K[2], sm(0.3, 1.8, d)); c.lerp(K[3], sm(2.4, 6, d));
     return c.lerp(K[4], Math.max(sm(SEA806.D0, SEA806.D1, d), 0.55 * sm(6, 10, d)));   // the shelf's fall to the deep, and the lake's deep as before
   };
+  /* 806 seam b's dressing of a sea's fragment program, kept in ONE place (805, Trunks, Nov 28): the 90x repeat broken by a second turned read and a warp
+     (the bump through it too), the ripples calmed and the bump faded with distance. dist: the GLSL for her TRUE distance to the pixel. The home sea (dressSea,
+     below) passes length( vViewPosition ), its program text unchanged; the far sea past it (the page's carib712sea) passes its own true distance: it is a
+     clone of this material whose own onBeforeCompile had dropped this one, so its bump's 90x repeat stood in a grid of stamped glyphs in the sun's glare
+     from the deck up (seams806 B3, the flecks it read as cracks). */
+  SEA806.frag = function (fs, dist) {
+    return 'vec2 uvw806;\n' + fs.replace('#include <bumpmap_pars_fragment>', function () { return THREE.ShaderChunk.bumpmap_pars_fragment.replace(/vUv/g, 'uvw806'); })
+      .replace('#include <map_fragment>', '#ifdef USE_MAP\n  vec4 t2806 = texture2D( map, mat2( 0.8, -0.6, 0.6, 0.8 ) * vUv * 0.377 + vec2( 0.31, 0.67 ) ); uvw806 = vUv + ( t2806.r - 0.89 ) * vec2( 3.0, -2.3 );\n  vec4 texelColor = texture2D( map, uvw806 ) * ( 0.6 + 0.4 * t2806 / 0.89 );\n  texelColor.rgb = mix( texelColor.rgb, vec3( 0.89 ), ' + SEA806.FAR_K.toFixed(2) + ' * smoothstep( ' + SEA806.FAR0.toFixed(1) + ', ' + SEA806.FAR1.toFixed(1) + ', ' + dist + ' ) );\n  texelColor = mapTexelToLinear( texelColor ); diffuseColor *= texelColor;\n#endif')
+      .replace('#include <normal_fragment_maps>', '{ vec3 n806 = normal;\n#include <normal_fragment_maps>\n  normal = normalize( mix( normal, n806, smoothstep( ' + SEA806.BUMP0.toFixed(1) + ', ' + SEA806.BUMP1.toFixed(1) + ', ' + dist + ' ) ) ); }');
+  };
   api.dressSea = function (sea, H, water, renderer) {
     try {
       const T = THREE, N = 150, geo = new T.PlaneGeometry(1400, 1400, N, N);
@@ -788,13 +798,10 @@ window.WFR_TEX = (function () {
       if (SEA806.on) { const prev806 = m.onBeforeCompile;   // 806: opaque past the shelf's edge (before the dithering include, so the climb's own fade still runs after it)
         m.onBeforeCompile = function (sh, r) { if (typeof prev806 === 'function') prev806.call(this, sh, r);
           sh.vertexShader = 'varying vec2 vQ806;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vQ806 = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;');
-          sh.fragmentShader = 'varying vec2 vQ806;\nvec2 uvw806;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '  gl_FragColor.a = mix( gl_FragColor.a, 1.0, smoothstep( ' + SEA806.OPQ0.toFixed(1) + ', ' + SEA806.OPQ1.toFixed(1) + ', max( abs( vQ806.x ), abs( vQ806.y ) ) ) );\n#include <dithering_fragment>')
-            /* 806 seam b: the 90x repeat broken: a second read at 0.377 the size, turned 37 degrees, both shades the first and pushes it about (a warp),
-               so no two tiles are alike and none line up, from above or far off; the bump reads through the same warp. The ripples and their bump calm
-               with distance (no bands in the middle distance, no glitter net far off). */
-            .replace('#include <bumpmap_pars_fragment>', function () { return THREE.ShaderChunk.bumpmap_pars_fragment.replace(/vUv/g, 'uvw806'); })
-            .replace('#include <map_fragment>', '#ifdef USE_MAP\n  vec4 t2806 = texture2D( map, mat2( 0.8, -0.6, 0.6, 0.8 ) * vUv * 0.377 + vec2( 0.31, 0.67 ) ); uvw806 = vUv + ( t2806.r - 0.89 ) * vec2( 3.0, -2.3 );\n  vec4 texelColor = texture2D( map, uvw806 ) * ( 0.6 + 0.4 * t2806 / 0.89 );\n  texelColor.rgb = mix( texelColor.rgb, vec3( 0.89 ), ' + SEA806.FAR_K.toFixed(2) + ' * smoothstep( ' + SEA806.FAR0.toFixed(1) + ', ' + SEA806.FAR1.toFixed(1) + ', length( vViewPosition ) ) );\n  texelColor = mapTexelToLinear( texelColor ); diffuseColor *= texelColor;\n#endif')
-            .replace('#include <normal_fragment_maps>', '{ vec3 n806 = normal;\n#include <normal_fragment_maps>\n  normal = normalize( mix( normal, n806, smoothstep( ' + SEA806.BUMP0.toFixed(1) + ', ' + SEA806.BUMP1.toFixed(1) + ', length( vViewPosition ) ) ) ); }'); }; }
+          /* 806 seam b: the 90x repeat broken: a second read at 0.377 the size, turned 37 degrees, both shades the first and pushes it about (a warp),
+             so no two tiles are alike and none line up, from above or far off; the bump reads through the same warp. The ripples and their bump calm
+             with distance (no bands in the middle distance, no glitter net far off). SEA806.frag above, shared with the far sea since 805 (Nov 28) */
+          sh.fragmentShader = 'varying vec2 vQ806;\n' + SEA806.frag(sh.fragmentShader.replace('#include <dithering_fragment>', '  gl_FragColor.a = mix( gl_FragColor.a, 1.0, smoothstep( ' + SEA806.OPQ0.toFixed(1) + ', ' + SEA806.OPQ1.toFixed(1) + ', max( abs( vQ806.x ), abs( vQ806.y ) ) ) );\n#include <dithering_fragment>'), 'length( vViewPosition )'); }; }
       m.needsUpdate = true;
       const t = m.map, t0 = now();
       if (t) sea.onBeforeRender = function () {   // the drift: slow, two-way, never a jump

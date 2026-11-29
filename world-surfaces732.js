@@ -91,7 +91,10 @@ window.WFR_SURF732 = (function () {
          its slope estimated from the colours (white blotches), a contour of the 8-bit water map (pixel squiggles), blue minus red unguarded (a line in open water) */
       foamMask ? ['  float fl805 = ' + foamMask + ', fg805 = clamp( ' + foamGate + ', 0.0, 1.0 ); vec2 qx805 = dFdx( q754 ), qy805 = dFdy( q754 ); float mx805 = dFdx( fl805 ), my805 = dFdy( fl805 ), dt805 = qx805.x * qy805.y - qx805.y * qy805.x;',
         '  float gl805 = length( vec2( mx805 * qy805.y - my805 * qx805.y, qx805.x * my805 - qy805.x * mx805 ) / ( abs( dt805 ) > 1e-9 ? dt805 : 1e-9 ) );',
-        '  float dm805 = ( fg805 > 0.01 && fg805 < 0.99 && gl805 > 0.0005 ) ? ( fl805 - ' + n(S805.LINE.L0) + ' ) / gl805 : 999.0;'].join('\n') : '',   /* metres from the surf's line, positive seaward; 999 off the coast's blend */
+        '  float dm805 = ( fg805 > 0.01 && fg805 < 0.99 && gl805 > 0.0005 ) ? ( fl805 - ' + n(S805.LINE.L0) + ' ) / gl805 : 999.0;',
+        /* 805h (Trunks, Nov 26): the metres a pixel spans ACROSS the surf line (the screen rate of dm805 itself), not the worst screen axis: a coast running
+           toward her drew its surf as a wide white wedge (Kingston Harbour's dock corners) and a coast across the view a hair. Now ~a pixel or two either way */
+        '  float mn805 = min( length( vec2( mx805, my805 ) ) / max( gl805, 1e-6 ), 4.0 * mpp805 );'].join('\n') : '',   /* metres from the surf's line, positive seaward; 999 off the coast's blend */
       '  float g805 = clamp( ' + mask + ', 0.0, 1.0 ) * step( 0.001, uK754 );',
       '  if ( g805 > 0.001 && uW805.x + uW805.y > 0.001 ) {',
       '    diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( ' + S805.GRADE.DEEP.map(n).join(', ') + ' ), g805 * uW805.y * ( 1.0 - smoothstep( ' + n(S805.GRADE.DEEP_B[0]) + ', ' + n(S805.GRADE.DEEP_B[1]) + ', ' + deep + ' ) ) );',
@@ -100,7 +103,11 @@ window.WFR_SURF732 = (function () {
       '    t805 = mix( t805, fogColor * 0.7, ' + n(S805.GRADE.SKY) + ' );',
       '#endif',
       '    diffuseColor.rgb = mix( diffuseColor.rgb, t805, g805 * uW805.x ); }',
-      '  if ( k754 > 0.002 ) {',
+      /* 805h (Trunks, Nov 28): the block also runs a little way onto the land side of the painted waterline (ground only: the coast's soft mask over 0.3, 755b
+         paints the water from its 0.5), where k754 is 0: every other term here is weighted by k754 or the mask, so there only the surf line's edge draws, faded
+         out by 0.3. Gated on k754 alone, the line was cut along the painted edge's pixel staircase and only its seaward half showed, a dash on every step:
+         Kingston Harbour's DOTTED line (kingston-harbour-inner-60m, the foam on and off at 5x zoom) */
+      '  if ( k754 > 0.002' + (foamMask ? ' || ( fg805 > 0.3 && dm805 < 3.0 && uF805 > 0.0 && uK754 > 0.0 )' : '') + ' ) {',
       '    float b754 = ' + read(1, 'uA754.zw') + ', a754 = ' + read(0, CL806 ? 'uA754.xy' : 'uA754.xy + ( b754 - 0.89 ) * vec2( 2.5, -1.9 )') + ', c754 = ' + read(2, 'uB754.xy') + ', e754 = ' + read(3, 'uB754.zw') + ';',
       '    diffuseColor.rgb *= 1.0 + k754 * clamp( ' + w(0, 'a754') + ' + ' + w(1, 'b754') + ' + ' + w(2, 'c754') + ' + ' + w(3, 'e754') + ', ' + n(-S754.LO) + ', ' + n(S754.HI) + ' );',
       '    float f754 = ' + n(S754.CAP) + ' * smoothstep( 0.955, 0.995, b754 ) * smoothstep( 0.93, 0.97, c754 ) + ' + n(S754.GLINT) + ' * smoothstep( 0.975, 1.0, a754 ) * smoothstep( 0.9, 0.97, b754 );',
@@ -132,22 +139,27 @@ window.WFR_SURF732 = (function () {
          net of thin curving threads of spent foam (the 11 m map's middle contour, LINE.TW wide in metres), thinning out by LINE.NET[1] m. Nothing on the land side.
          Ground only (the open sea has no shore). A first cut drew parallel lines with dotted pixel dashes (fwidth's guess of the gradient): looked at, replaced. */
       '    float e805 = 0.0;',
-      !foamMask ? '' : ['    if ( dm805 > -3.0 && dm805 < ' + n(S805.LINE.T[S805.LINE.T.length - 1] + 5) + ' && uF805 > 0.0 && d754 < 1800.0 ) {',
-      '      float aa805 = 0.75 * mpp805, b1805 = texture2D( uSea754, q754 / 12.0 + uA754.zw ).r - 0.886, b2805 = texture2D( uSea754, q754.yx / 5.0 - uA754.xy ).r - 0.886, n3805 = texture2D( uSea754, q754.yx / 31.0 - uA754.xy ).r;',
-      '      float x805m = dm805 - ' + n(S805.LINE.WASH) + ' * clamp( s805 / 1.9, -1.0, 1.0 ) + ' + n(S805.LINE.BEND) + ' * clamp( b1805 * 25.0, -1.0, 1.0 ), w805l = max( ' + n(S805.LINE.W) + ', 0.9 * mpp805 );',
-      /* the surf line: long runs (the 31 m map), a pixel of antialias, as thin as it is wide in metres */
-      '      float l805 = ( 1.0 - smoothstep( w805l - aa805, w805l + aa805, abs( x805m ) ) ) * smoothstep( 0.872, 0.882, n3805 ) * ( 1.0 - smoothstep( 900.0, 1800.0, d754 ) ); float tf805 = 1.0 - smoothstep( 250.0, 650.0, d754 );',   /* the line holds to ~1.5 km (a pixel of surf from the air); the thin threads go by 650 m */   /* far off the line holds about a pixel, whole (a surf line seen from the air), not thinned away */
+      !foamMask ? '' : ['    if ( dm805 > -3.0 && dm805 < ' + n(S805.LINE.T[S805.LINE.T.length - 1] + 5) + ' && uF805 > 0.0 && d754 < 3000.0 ) {',
+      '      float aa805 = 0.75 * mn805, b1805 = texture2D( uSea754, q754 / 12.0 + uA754.zw ).r - 0.886, b2805 = texture2D( uSea754, q754.yx / 5.0 - uA754.xy ).r - 0.886;',
+      '      float x805m = dm805 - ' + n(S805.LINE.WASH) + ' * clamp( s805 / 1.9, -1.0, 1.0 ) + ' + n(S805.LINE.BEND) + ' * clamp( b1805 * 25.0, -1.0, 1.0 ), w805l = max( ' + n(S805.LINE.W) + ', 0.9 * mn805 );',
+      /* the surf line: long runs, a pixel of antialias, as thin as it is wide in metres. 805h (Nov 26-28; his eye on #156: Kingston Harbour's inner shore a faint DOTTED line, the surf faint in places from 300 m): its runs were the 31 m map cut at its mean, 1-4 m dashes that read as dots from 60 m (measured on kingston-harbour-inner-60m: dashes ~8 px, gaps ~6 px), so the runs are now the swell's own groups (gA805, the 151 m map: breaks of 10-20 m where the sets are low, the same groups that swell the waves offshore); where a pixel spans 0.3-0.9 m and more across the line the runs close into one line that only brightens and dims (a run of a few pixels far off reads as a dot), and it holds to 1.8 km, fading by 3 km (was 0.9-1.8) */
+      '      float l805 = ( 1.0 - smoothstep( w805l - aa805, w805l + aa805, abs( x805m ) ) ) * mix( smoothstep( -0.9, -0.2, gA805 ), 0.6 + 0.4 * smoothstep( -0.9, 0.6, gA805 ), smoothstep( 0.3, 0.9, mn805 ) ) * ( 1.0 - smoothstep( 1800.0, 3000.0, d754 ) ); float tf805 = 1.0 - smoothstep( 250.0, 650.0, d754 );',   /* the line holds to ~1.8 km and fades by 3 km (805h; a pixel or two of surf from the air); the thin threads go by 650 m */   /* far off the line holds about a pixel, whole (a surf line seen from the air), not thinned away */
       /* the spent foam: thin lines behind it, each bent hard by two scales of the map (12 m and 5 m, an offset: the map's 8-bit steps never show), broken into runs */
       S805.LINE.T.map(function (t, j) { var sg = j % 2 ? -1 : 1; return '      l805 = max( l805, ' + n(S805.LINE.TK[j]) + ' * tf805 * ( 1.0 - smoothstep( ' + n(S805.LINE.TW) + ' - aa805, ' + n(S805.LINE.TW) + ' + aa805, abs( x805m - ' + n(t) + ' + ' + n(sg * S805.LINE.TB[0]) + ' * clamp( b1805 * 25.0, -1.0, 1.0 ) + ' + n(S805.LINE.TB[1]) + ' * clamp( b2805 * 25.0, -1.0, 1.0 ) ) ) ) * min( 1.0, ' + n(S805.LINE.TW) + ' / aa805 ) * smoothstep( ' + n(0.878 + 0.003 * j) + ', ' + n(0.886 + 0.003 * j) + ', texture2D( uSea754, q754 / ' + n(37 + 9 * j) + ' + vec2( ' + n(0.31 * (j + 1)) + ', ' + n(0.17 * (j + 1)) + ' ) ).r ) );'; }).join('\n'),
-      '      e805 = l805 * clamp( ' + open + ', 0.0, 1.0 ) * uF805 * ' + n(S805.FOAM) + '; }'].join('\n'),
+      '      e805 = l805 * clamp( ' + open + ', 0.0, 1.0 ) * uF805 * ' + n(S805.FOAM) + ' * smoothstep( 0.3, 0.45, fg805 ); }'].join('\n'),   /* 805h: on the land side the line fades out within the coast's blend, just inside the painted waterline (755b paints it at the soft mask's 0.5) */
       /* 805b RAIN RINGS: in rain, rings open on the water near her (5 m cells, each its own beat and place; more of them the harder it rains) */
-      '    if ( uR805.x > 0.01 ) { vec2 g805 = q754 / 5.0, c805 = floor( g805 ), f805 = fract( g805 ) - 0.5; float h805 = fract( sin( dot( c805, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );',
+      /* 805h (Trunks, Nov 26; Marth, Nov 18, verbatim: "The bird can see much further and the water drops stop. Don't like that"): 805g's far rings eased into an
+         even 3% tint, under one 8-bit step: from 400 m up water805 R2 saw no ring in the top half of the sea (sh3 0 in bands 0-5), so they still stopped.
+         Now the rings are drawn on cells that grow with distance (5 m near, doubling wherever a cell would be under 8 pixels, two sizes blended so no edge shows):
+         every ring stays a few pixels across and at least a pixel thin, to the haze. Same program, no new texture, two cell reads in rain only. */
+      '    if ( uR805.x > 0.01 ) { float lf805 = log2( max( 1.0, mpp805 * 8.0 / 5.0 ) ), kl805 = floor( lf805 ), tl805 = lf805 - kl805, ring805 = 0.0;',
+      '      for ( int i805 = 0; i805 < 2; i805++ ) { float lv805 = kl805 + float( i805 ), C805 = 5.0 * exp2( lv805 ); vec2 g805 = q754 / C805, c805 = floor( g805 ), f805 = fract( g805 ) - 0.5; float h805 = fract( sin( dot( c805 + 17.0 * lv805, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );',
       '      vec2 o805 = ( vec2( fract( h805 * 7.13 ), fract( h805 * 3.71 ) ) - 0.5 ) * 0.5; float ph805 = fract( uR805.y * 0.9 + h805 * 13.7 ), r805 = ph805 * 0.42;',
       /* 805g (Marth, Nov 18, verbatim: "The bird can see much further and the water drops stop. Don't like that"): the rings ran out at 60-170 m. Now they reach as far as the
          sea's own swell fades: each ring line at least ~a pixel wide (rw805, in the 5 m cell's units) and fainter by as much, so a far ring is small and faint and
          its average is the same; where a ring is under ~2 pixels it eases into that average (0.031 of the cells ringing), so there is no edge and no shimmer. */
-      '      float rw805 = max( 0.035, 0.7 * mpp805 / 5.0 ), ring805 = ( 1.0 - smoothstep( 0.0, rw805, abs( length( f805 - o805 ) - r805 ) ) ) * ( 1.0 - ph805 ) * step( h805, uR805.x ) * ( 0.035 / rw805 );',
-      '      ring805 = mix( ring805, 0.031 * uR805.x, smoothstep( 1.2, 2.6, mpp805 ) ) * ( 1.0 - smoothstep( ' + n(S754.FADE0) + ' * s754, ' + n(S754.FADE1) + ' * s754, d754 ) ) * clamp( ' + mask + ', 0.0, 1.0 );',
+      '      float rw805 = max( 0.035, 1.1 * mpp805 / C805 ); ring805 += ( 1.0 - smoothstep( 0.0, rw805, abs( length( f805 - o805 ) - r805 ) ) ) * ( 1.0 - ph805 ) * step( h805, uR805.x ) * clamp( 0.06 / rw805, 0.5, 1.0 ) * ( i805 == 0 ? 1.0 - tl805 : tl805 ); }',
+      '      ring805 *= clamp( ' + mask + ', 0.0, 1.0 );',
       '      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.86, 0.93, 0.98 ), ring805 * 0.55 ); }',
       '    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( ' + n(c[0]) + ', ' + n(c[1]) + ', ' + n(c[2]) + ' ), min( w805 + e805, 0.9 ) );',
       '  } }'].join('\n');
