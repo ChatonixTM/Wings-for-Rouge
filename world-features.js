@@ -95,7 +95,7 @@ window.WFR_FEATURES = (function () {
   /* ---------- state ---------- */
   var THREE = null, scene = null, camera = null, T = null, group = null, mats = null, tex = {}, labelsEl = null, creditEl = null, pool = [];
   var tiles = new Map(), template = null, tjState = 'none', tjTries = 0, tjNext = 0, inflight = 0, fetchFn = null, frameNo = 0, F = null, listeners = [], droppers = [], warm = null, lakeLv = new Map(), lakeVotes = new Map();   // lakeLv: OSM id -> { z: the finest ground zoom its level was read on, h }
-  var stats = { lakeReads: [], fetched: 0, bytes: 0, errors: 0, empty: 0, built: 0, evicted: 0, restale: 0, jobs: 0, sliceMax: 0, updMax: 0, upd: [], buildings: 0, roads: 0, waters: 0, tris: 0, visible: 0, kept: 0, inflight: 0, labels: 0, places: 0, fault: null, lastError: null, recentres: 0, tilejson: null, waits: 0, drape: { jobs: 0, verts: 0, furn: 0, msMax: 0 } };
+  var stats = { lakeReads: [], fetched: 0, bytes: 0, errors: 0, empty: 0, built: 0, evicted: 0, restale: 0, jobs: 0, sliceMax: 0, updMax: 0, upd: [], buildings: 0, roads: 0, waters: 0, tris: 0, visible: 0, kept: 0, inflight: 0, labels: 0, places: 0, fault: null, lastError: null, recentres: 0, tilejson: null, waits: 0, grids798: 0, drape: { jobs: 0, verts: 0, furn: 0, msMax: 0 } };
   function now() { return (typeof performance !== 'undefined' ? performance : Date).now(); }
   function keyOf(z, x, y) { return z + '/' + x + '/' + y; }
   function llOf(z, x, y, px, py, E) { var n = Math.pow(2, z), X = (x + px / E) / n, Y = (y + py / E) / n; return { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * Y))) * R2D, lon: X * 360 - 180 }; }
@@ -350,7 +350,7 @@ window.WFR_FEATURES = (function () {
     var ms = [meshOf(J.gnd, mats.ground, 'features:ground:' + t.key, -9.39), meshOf(mergeRoofs(J), J.wall.f ? mats.city : mats.wall, 'features:walls:' + t.key, -9.385), meshOf(J.roof, mats.roof, 'features:roofs:' + t.key, -9.385)];
     if (J.road && mats.road) ms.push(meshOf(J.road, mats.road, 'features:roads:' + t.key, -9.388)); if (window.WFR_CITY790) { WFR_CITY790.finishTile(t, J); WFR_CITY790.changed(); }   /* 790 A */
     var w = ms[1]; if (w) w.userData.wallN = J.wallN;
-    if (cells && ms[0]) { ms[0].material = [mats.ground]; ms[0].userData.cells = cells; ms[0].geometry.addGroup(0, J.gnd.i.length, 0); ms[0].userData.sig = ''; }   // the same material object (the same program), drawn by groups: a coarse cell steps aside where a finer tile stands
+    if (cells && ms[0]) { ms[0].material = [mats.ground]; ms[0].userData.cells = cells; ms[0].geometry.addGroup(0, J.gnd.i.length, 0); }   // the same material object (the same program), drawn by groups: a coarse cell steps aside where a finer tile stands
     t.meshes = ms.filter(Boolean); t.f = J.f; t.ax = J.ax; t.az = J.az; t.terrZ = J.terrZ; t.places = J.places; t.box = J.terrA; t.gsig = J.sig798; t.drape = null; t.fp = J.fp && J.fp.length ? J.fp : null; t.fpg = null; t.nB = J.nB; t.nR = J.nR; t.nW = J.nW; t.lakes = J.lakes || null;
     t.tris = 0; t.bytes843 = 0; for (var i = 0; i < t.meshes.length; i++) { var m = t.meshes[i]; m.position.set(J.ax, 0, J.az); m.updateMatrix(); m.visible = false; group.add(m); t.tris += m.userData.tris; t.bytes843 += m.userData.bytes843; }
     stats.finMax = Math.max(stats.finMax || 0, now() - f0);   /* 790: the one step a slice cannot cut (the meshes made at once) */
@@ -370,13 +370,17 @@ window.WFR_FEATURES = (function () {
     var at = start.slice(0, K * K), out = new Array(I.length); for (i = 0; i < n; i++) { var o = at[cellOf[i]]++ * 3; out[o] = I[3 * i]; out[o + 1] = I[3 * i + 1]; out[o + 2] = I[3 * i + 2]; }
     G.i = out; return { zf: zf, K: K, x0: x0, y0: y0, start: start };   // cell c's triangles: start[c] .. start[c + 1]
   }
-  function covered(z, x, y) { var f = tiles.get(keyOf(z, x, y)); return !!(f && f.used === frameNo && f.state === 'built' && f.d <= f.show && (!f.meshes.length || f.meshes[0].visible)); }
+  function covered(f) { return !!(f && f.used === frameNo && f.state === 'built' && f.d <= f.show && (!f.meshes.length || f.meshes[0].visible)); }
   function cover() {   // after the visibility pass: each showing coarse ground leaves out the cells a finer tile now draws
-    tiles.forEach(function (t) { var m = t.meshes[0], C2 = m && m.userData.cells; if (!C2 || !m.visible) return;
-      var sig = '', K = C2.K, c; for (c = 0; c < K * K; c++) sig += covered(C2.zf, C2.x0 + c % K, C2.y0 + (c / K | 0)) ? '1' : '0';
-      if (sig === m.userData.sig) return; m.userData.sig = sig; var g = m.geometry, s = -1; g.clearGroups();
-      for (c = 0; c <= K * K; c++) { var off = c === K * K || sig.charCodeAt(c) === 49; if (!off && s < 0) s = c; if (off && s >= 0) { var a = C2.start[s] * 3, b = C2.start[c] * 3; if (b > a) g.addGroup(a, b - a, 0); s = -1; } }
-      stats.cellChanges = (stats.cellChanges || 0) + 1; });
+    tiles.forEach(cover1);
+  }
+  function cover1(t) {   /* 853: nothing made each frame (each cell's key made once, the cells' state in bytes): the text signature cost 2.9 MB of garbage a second over Kingston */
+    var m = t.meshes[0], C2 = m && m.userData.cells; if (!C2 || !m.visible) return;
+    var K = C2.K, N = K * K, c, on = C2.on, ch = !on; if (!on) { on = C2.on = new Uint8Array(N); C2.keys = []; for (c = 0; c < N; c++) C2.keys.push(keyOf(C2.zf, C2.x0 + c % K, C2.y0 + (c / K | 0))); }
+    for (c = 0; c < N; c++) { var v = covered(tiles.get(C2.keys[c])) ? 1 : 0; if (on[c] !== v) { on[c] = v; ch = true; } }
+    if (!ch) return; var g = m.geometry, s = -1; g.clearGroups();
+    for (c = 0; c <= N; c++) { var off = c === N || on[c] === 1; if (!off && s < 0) s = c; if (off && s >= 0) { var a = C2.start[s] * 3, b = C2.start[c] * 3; if (b > a) g.addGroup(a, b - a, 0); s = -1; } }
+    stats.cellChanges = (stats.cellChanges || 0) + 1;
   }
   function mergeRoofs(J) {   // the raised parts' walls and the flat roofs ride in the walls' mesh (one material, one draw), AFTER the standing walls (wallN)
     if (!J.wall.f) { var W2 = J.wall; if (J.wallUp) append(W2, J.wallUp); if (J.roofFlat) append(W2, J.roofFlat); return W2; }   // as it always was (Classic, and the city off)
@@ -459,7 +463,7 @@ window.WFR_FEATURES = (function () {
   }
   function surface798(x, z) {
     var best = null; tiles.forEach(function (t) { if (t.z !== 14 || t.state !== 'built' || !t.box || x < t.box.x0 - 5 || x > t.box.x1 + 5 || z < t.box.z0 - 5 || z > t.box.z1 + 5) return;
-      for (var i = 0; i < t.meshes.length; i++) { var m = t.meshes[i], dl = m.userData.dl; if (!dl || !m.visible) continue; if (!m.userData.sg798) { m.userData.sg798 = grid798(m); sg843.push(m); while (sg843.length > 4) { var o8 = sg843.shift(); if (o8.userData) o8.userData.sg798 = null; } }   /* 843: the last four grids only (each a few MB; the tiles she left had kept theirs) */
+      for (var i = 0; i < t.meshes.length; i++) { var m = t.meshes[i], dl = m.userData.dl; if (!dl || !m.visible) continue; if (!m.userData.sg798) { m.userData.sg798 = grid798(m); stats.grids798++; sg843.push(m); while (sg843.length > 4) { var o8 = sg843.shift(); if (o8.userData) o8.userData.sg798 = null; } }   /* 843: the last four grids only (each a few MB; the tiles she left had kept theirs) */
         var k = m.scale.x, lx = (x - m.position.x) / k, lz = (z - m.position.z) / k, L = m.userData.sg798.get(Math.floor(lx / SG798) + ',' + Math.floor(lz / SG798)); if (!L) continue; var P = m.geometry.attributes.position.array;
         for (var q = 0; q < L.length; q += 3) { var a = 3 * L[q], b = 3 * L[q + 1], c = 3 * L[q + 2], v0x = P[b] - P[a], v0z = P[b + 2] - P[a + 2], v1x = P[c] - P[a], v1z = P[c + 2] - P[a + 2], v2x = lx - P[a], v2z = lz - P[a + 2], den = v0x * v1z - v1x * v0z; if (Math.abs(den) < 1e-9) continue;
           var u = (v2x * v1z - v1x * v2z) / den, v = (v0x * v2z - v2x * v0z) / den; if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue; var y = P[a + 1] + (P[b + 1] - P[a + 1]) * u + (P[c + 1] - P[a + 1]) * v; if (best == null || y > best) best = y; } } });

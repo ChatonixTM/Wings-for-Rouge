@@ -293,6 +293,10 @@ window.WFR_TRAVEL712 = (function () {
 
     var cam = { x: 0, y: 0, z: 0 };
     function distOf(b, top) { var dx = Math.max(b.x0 - cam.x, 0, cam.x - (b.x0 + b.size)), dz = Math.max(b.z0 - cam.z, 0, cam.z - (b.z0 + b.size)); return Math.hypot(dx, dz, Math.max(0, cam.y - top)); }
+    /* 853: a tile's four children (each with its key and box) and its ancestors' keys, made once per tile (the children again after a recentre), never each
+       frame: the walk from the root made them anew every frame, 3.8 MB of garbage a second with her held still over Kingston */
+    function kidsOf(P) { if (P._kf === f && P._kg === stats.recentres) return P._kids; var c = childrenOf(P); for (var i = 0; i < 4; i++) { c[i].key = keyOf(c[i].z, c[i].x, c[i].y); c[i].b = boundsOf(f, c[i].z, c[i].x, c[i].y); } P._kf = f; P._kg = stats.recentres; P._kids = c; return c; }
+    function ancOf(a) { if (!a._anc) { var k = []; for (var dz = 1; dz <= a.z; dz++) k.push(keyOf(a.z - dz, a.x >> dz, a.y >> dz)); a._anc = k; } return a._anc; }
     function update(camPos, o2) {
       cam.x = camPos.x; cam.y = camPos.y; cam.z = camPos.z; var F = farOf(cam.y), opt = o2 || {};
       var root = tiles.get('0/0/0'); drawn.length = 0;
@@ -302,19 +306,19 @@ window.WFR_TRAVEL712 = (function () {
         var best = -1, be = 0;
         for (var i = 0; i < leaves.length; i++) { var L = leaves[i]; if (stuck.has(L.key)) continue; if (L._ef !== stats.updates) { L._ef = stats.updates; L._lim = L.z >= Math.min(limitOf(L), MAXZ + C.VDEPTH); var dd = Math.max(1, distOf(L.b, L.maxH)); L._e = errOf(L) / dd * (FN > 0 && dd > FN ? Math.pow(FN / dd, FP) : 1); }   /* W-TERRAIN (Su 37, Nov 5): past FAR_NEAR the deep set splits less (coarser far tiles, the frame gap within +25% of HEAD); near her untouched; no remote set, no change */ if (L._lim) continue; var e = L._e; if (e > 1 / C.SPLIT && e > be) { be = e; best = i; } }   // W-TERRAIN: the screen error (relief-scaled), the largest first; once a frame per leaf (a split that does not fit no longer ends the walk)
         if (best < 0) break;
-        var P = leaves[best], kids = childrenOf(P), ready = [], need = [];
-        for (i = 0; i < 4; i++) { var t = kids[i], kb = boundsOf(f, t.z, t.x, t.y), kd = distOf(kb, P.maxH); if (kd > F + kb.size * 0.5) continue;   // past the haze and the curve: nothing to draw there
-          var r = tiles.get(keyOf(t.z, t.x, t.y)); if (r && r.mesh) ready.push(r); else need.push({ t: t, d: kd }); }
+        var P = leaves[best], kids = kidsOf(P), ready = [], need = [];
+        for (i = 0; i < 4; i++) { var t = kids[i], kb = t.b, kd = distOf(kb, P.maxH); if (kd > F + kb.size * 0.5) continue;   // past the haze and the curve: nothing to draw there
+          var r = tiles.get(t.key); if (r && r.mesh) ready.push(r); else need.push({ t: t, d: kd }); }
         if (leaves.length - 1 + ready.length + need.length + reserved > DRAWN) { stats.overBudget++; stuck.add(P.key); continue; }   // W-TERRAIN: this split does not fit; a cheaper one (children past the haze) still may: a hard stop here left a z5 beside a z10 over Antigua (a 1.9 km step, seams 1.16). The thrash (1,527 loads for 88 tiles over Everest) is held by the waiting splits' reserve above, not by stopping (node, 30 s circles: 32 loads either way)
         if (need.length) { stuck.add(P.key); waits.push({ ready: ready, need: need }); splitWait.add(P.key); reserved += ready.length + need.length - 1; continue; }   // the PARENT stays drawn while a child loads (no hole, no pop); its leaves are held for it
         protect.add(P.key); leaves.splice(best, 1); for (i = 0; i < ready.length; i++) leaves.push(ready[i]);
       }
       for (i = 0; i < leaves.length; i++) { drawn.push(leaves[i]); protect.add(leaves[i].key); }
-      for (i = 0; i < leaves.length; i++) { var a = leaves[i]; for (var dz = 1; dz <= a.z; dz++) protect.add(keyOf(a.z - dz, a.x >> dz, a.y >> dz)); }   // every drawn tile's ancestors stay: the tree is walked from the root each frame
+      for (i = 0; i < leaves.length; i++) { var anc = ancOf(leaves[i]); for (var dz = 0; dz < anc.length; dz++) protect.add(anc[dz]); }   // every drawn tile's ancestors stay: the tree is walked from the root each frame
       /* the waiting splits, the most needed first, while the budget has room: their children already here are KEPT (else the LRU throws a child away while its
          siblings load, and the split never happens: Antigua's cut was never reached, Oct 29), and only their missing children are asked for */
       for (i = 0; i < waits.length; i++) { var wq = waits[i]; if (protect.size + wq.ready.length + wq.need.length > (o.unbounded ? 1e9 : C.KEPT) - 2) break;
-        for (var q2 = 0; q2 < wq.ready.length; q2++) protect.add(wq.ready[q2].key); for (q2 = 0; q2 < wq.need.length; q2++) { var nt = wq.need[q2].t; protect.add(keyOf(nt.z, nt.x, nt.y)); want(nt, wq.need[q2].d); } }
+        for (var q2 = 0; q2 < wq.ready.length; q2++) protect.add(wq.ready[q2].key); for (q2 = 0; q2 < wq.need.length; q2++) { var nt = wq.need[q2].t; protect.add(nt.key); want(nt, wq.need[q2].d); } }
       for (i = 0; i < drawn.length; i++) if (!drawn[i].real && remoteHas(drawn[i].z) && real(drawn[i].key)) want(drawn[i], distOf(drawn[i].b, drawn[i].maxH));   // W-TERRAIN: back online, a drawn stand-in is fetched for real (the third state: real data, cut while the network was away)
       pump();
       for (i = 0; i < drawn.length; i++) { var nr = tiles.get(drawn[i].key); if (nr && nr !== drawn[i] && nr.mesh) drawn[i] = nr; }   // a stand-in replaced this frame: its real sheet is the drawn one (never a frame's hole)

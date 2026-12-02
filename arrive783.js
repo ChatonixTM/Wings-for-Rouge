@@ -78,13 +78,13 @@ window.WFR_ARRIVE783 = (function () {
   function sm(x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
   function lerp(a, b, t) { return a + (b - a) * t; }
   /* km on a flat patch (good to a few hundred metres at these distances): the gap from a point to the coastline, 0 inside it */
-  function kmXY(lat0, a) { return [(a[1]) * 111.32 * Math.cos(lat0 * Math.PI / 180), a[0] * 110.57]; }
   function inside(poly, lat, lon) { var c = false; for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) { var a = poly[i], b = poly[j]; if ((a[0] > lat) !== (b[0] > lat) && lon < (b[1] - a[1]) * (lat - a[0]) / (b[0] - a[0]) + a[1]) c = !c; } return c; }
-  function nearest(P, lat, lon) {   /* { km, lat, lon }: the nearest point of the coastline */
-    var poly = P.coast, me = kmXY(lat, [lat, lon]), best = { km: 1e9, lat: lat, lon: lon };
-    for (var i = 0; i < poly.length; i++) { var a = kmXY(lat, poly[i]), b = kmXY(lat, poly[(i + 1) % poly.length]), dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy,
-      t = l2 ? Math.max(0, Math.min(1, ((me[0] - a[0]) * dx + (me[1] - a[1]) * dy) / l2)) : 0, px = a[0] + dx * t, py = a[1] + dy * t, d = Math.hypot(me[0] - px, me[1] - py);
-      if (d < best.km) best = { km: d, lat: lerp(poly[i][0], poly[(i + 1) % poly.length][0], t), lon: lerp(poly[i][1], poly[(i + 1) % poly.length][1], t) }; }
+  function nearest(P, lat, lon) {   /* { km, lat, lon }: the nearest point of the coastline. 853: kmXY's sums inline, one answer made (it runs every frame for every place: two arrays a coast point were garbage) */
+    var poly = P.coast, n = poly.length, cx = Math.cos(lat * Math.PI / 180), mx = lon * 111.32 * cx, my = lat * 110.57, bk = 1e9, bi = -1, bt = 0;
+    for (var i = 0; i < n; i++) { var p0 = poly[i], p1 = poly[(i + 1) % n], ax = p0[1] * 111.32 * cx, ay = p0[0] * 110.57, dx = p1[1] * 111.32 * cx - ax, dy = p1[0] * 110.57 - ay, l2 = dx * dx + dy * dy,
+      t = l2 ? Math.max(0, Math.min(1, ((mx - ax) * dx + (my - ay) * dy) / l2)) : 0, ex = mx - (ax + dx * t), ey = my - (ay + dy * t), d = Math.sqrt(ex * ex + ey * ey);
+      if (d < bk) { bk = d; bi = i; bt = t; } }
+    var best = bi < 0 ? { km: 1e9, lat: lat, lon: lon } : { km: bk, lat: lerp(poly[bi][0], poly[(bi + 1) % n][0], bt), lon: lerp(poly[bi][1], poly[(bi + 1) % n][1], bt) };
     if (inside(poly, lat, lon)) best.km = 0; return best;
   }
   function create(o) {
