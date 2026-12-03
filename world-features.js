@@ -14,12 +14,12 @@
    travel frame's render. */
 window.WFR_FEATURES = (function () {
   'use strict';
-  var W = window.WFR_WORLD, R2D = 180 / Math.PI;
+  var W = window.WFR_WORLD, R2D = 180 / Math.PI;   var S853 = function (k, full) { return window.WFR_SAFE853 ? window.WFR_SAFE853.v(k, full) : full; };   /* 853b: the phone's Detail step (safe853.js); at Full every value below is today's, byte for byte */
   var C = {
     TILEJSON: 'https://tiles.openfreemap.org/planet',   // read once at the start: the tiles' dated path is never hard-coded (PLAN_712_S5)
     /* three rings of tiles round her: z14 (buildings and every road) near and low, z12 (the main roads, water, towns) mid, z9 (motorways, big water, cities) far */
-    RINGS: [{ z: 14, r: 2600, show: 3200, agl: 2600 }, { z: 12, r: 15000, show: 18000, agl: 16000 }, { z: 9, r: 120000, show: 150000, agl: 1e9 }],
-    LOADS: 4, KEPT: 56, GEO_MAX: 24 * 1048576, GRACE_MS: 4000, PARK_MS: 4000, SLICE_MS: 4, TRI_MAX: 1500000, LABELS: 8, LABELS820: 4, AREA_MIN: 20, H_DEF: 6, H_MAX: 900, SINK: 1.5, WAIT_MS: 2500, LAYER: 7,
+    RINGS: [{ z: 14, r: S853('feat.z14r', 2600), show: S853('feat.z14show', 3200), agl: 2600 }, { z: 12, r: 15000, show: 18000, agl: 16000 }, { z: 9, r: 120000, show: 150000, agl: 1e9 }],
+    LOADS: 4, KEPT: S853('feat.KEPT', 56), GEO_MAX: S853('feat.GEO_MAX', 24 * 1048576), GRACE_MS: 4000, PARK_MS: 4000, SLICE_MS: 4, TRI_MAX: S853('feat.TRI_MAX', 1500000), LABELS: 8, LABELS820: 4, AREA_MIN: 20, H_DEF: 6, H_MAX: 900, SINK: 1.5, WAIT_MS: 2500, LAYER: 7,
     LIFT: { 14: 0.3, 12: 1.0, 9: 4.0 }, SUB: { 14: 20, 12: 50, 9: 250 }, DRAPE_MS: 0.4,   /* 798: SUB was 30, 120, 800: a straight cut that long bridged the valleys and cut through the ridges of the ground she sees */ WIDEN: { 14: 1, 12: 1.5, 9: 4 },
     CREDIT: 'OpenFreeMap · © OpenMapTiles (openmaptiles.org) · © OpenStreetMap contributors (openstreetmap.org/copyright)'
   };
@@ -609,6 +609,7 @@ window.WFR_FEATURES = (function () {
   var api = { C: C, attach: attach, update: update, peek: peek, meshes: meshes, hud825: function () { return hud820(window.innerWidth, window.innerHeight); }, hit825: hit820,   /* 825: the play screen's buttons (the same cached read), for the place card (places790.js) */
     decodeTile: decodeTile, feature: feature, polygons: polygons, llOf: llOf,
     surface798: surface798, solid808: solid808, lensOut808: lensOut808, fp808: function (x, y, z) { var out = []; tiles.forEach(function (t) { if (t.z !== 14) return; var m = t.meshes[0]; out.push({ key: t.key, st: t.state, fp: t.fp ? t.fp.length : null, box: t.box ? [Math.round(t.box.x0), Math.round(t.box.z0), Math.round(t.box.x1), Math.round(t.box.z1)] : null, m: m ? [Math.round(m.position.x), Math.round(m.position.z)] : null }); }); var hits = []; tiles.forEach(function (t) { if (t.z !== 14 || !t.fp || !t.meshes.length) return; var m = t.meshes[0], k = m.scale.x, lx = (x - m.position.x) / k, lz = (z - m.position.z) / k; t.fp.forEach(function (f) { if (lx < f.x0 - 8 || lx > f.x1 + 8 || lz < f.z0 - 8 || lz > f.z1 + 8) return; var e = nearEdge(f.r, lx, lz, f.clip); hits.push({ key: t.key, in: inPoly(f.r, lx, lz), d: e ? +e.d.toFixed(2) : null, bot: +f.bot.toFixed(1), top: +f.top.toFixed(1), y: +y.toFixed(1), n: f.r.length / 2, clip: f.clip ? Array.prototype.reduce.call(f.clip, function (a, b) { return a + b; }, 0) : null }); }); }); return { tiles: out, hits: hits }; },   /* 808 bench read */ onTile: function (cb) { listeners.push(cb); }, cover: function (fn) { cover820 = typeof fn === 'function' ? fn : null; }, under: function (fn) { under837 = typeof fn === 'function' ? fn : null; }, wantPoi: function (fn) { poiWant = fn; }, onDrop: function (cb) { droppers.push(cb); }, setFetch: function (fn) { fetchFn = fn; }, group: function () { return group; }, materials: function () { return mats; }, attached: function () { return { T: T, scene: scene, warm: warm }; }, version: 1 };   // attached(): what the page handed attach() (the game's script is scoped; the guard reads it here)
+  api.count853 = function () { return [tiles.size, stats.visible || 0, stats.tris || 0]; };   /* 853b: the phone's beat (safe853.js) reads three counters: tiles kept, shown, triangles drawn */
   api.fp838 = function (key) { var t = tiles.get(key); return t && t.fp ? t.fp : null; };   /* 838: a built z14 tile's footprints (tile-local, as its meshes), for the roofs guard (tests/roofs838.js); read only */
   api.hud833 = function () { return hud820(window.innerWidth, window.innerHeight); };   /* 833: Night Vision's names keep clear of the same cards and buttons (820's cached read) */
   return api;

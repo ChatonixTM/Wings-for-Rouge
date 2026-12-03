@@ -718,6 +718,14 @@
         else if (b.id === 'reload795') { try { if (api.save) api.save(); sessionStorage.setItem('wfr.toStart', '0'); } catch (x) { /* fine */ } setTimeout(function () { location.reload(); }, 150); return; }
         store(H.set); pauseSync();
       });
+      /* 853b: Detail, how much of the world is drawn on this phone (safe853.js), in the sky's dress; a tap on another step saves and reloads where she is, as Load it now does */
+      var S8 = window.WFR_SAFE853;
+      if (S8) { var dt = document.createElement('div'); dt.className = 'sky795 d853'; dt.id = 'detail853'; dt.style.order = '15';
+        dt.innerHTML = "<div class='lb'>Detail</div><div class='nt'>How much of the world is drawn around you. Lighter is easier on a phone. A tap reloads right where you are.</div>" +
+          S8.C.NAMES.map(function (n, i) { return "<button type='button' data-d853='" + i + "'><span>" + n + '</span></button>'; }).join('') + "<div class='nt' id='died853' hidden></div>";
+        row.appendChild(dt);
+        dt.addEventListener('click', function (e) { var b = e.target.closest('button[data-d853]'); if (!b || +b.dataset.d853 === S8.step) return; S8.set(+b.dataset.d853);
+          try { if (api.save) api.save(); sessionStorage.setItem('wfr.toStart', '0'); } catch (x) { /* fine */ } setTimeout(function () { location.reload(); }, 150); }); }
       /* the marks, taught */
       var items = [
         { mark: dot('#c8314a', 'arrow'), name: 'The red arrow', line: 'In the round map: the way to your next job. The map turns with you; up is ahead.' },
@@ -771,6 +779,8 @@
         var v = on ? 'true' : 'false'; if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v);
       });
       var rl = $('reload795'); if (rl) rl.hidden = !H.moved;
+      var d8 = $('detail853'), S8 = window.WFR_SAFE853; if (d8 && S8) { [].forEach.call(d8.querySelectorAll('button[data-d853]'), function (b) { var v = +b.dataset.d853 === S8.step ? 'true' : 'false'; if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v); });   /* 853b: the step in use */
+        var dn = $('died853'); if (dn && !dn.dataset.done) { dn.dataset.done = '1'; var rp = S8.report(); dn.textContent = rp || ''; dn.hidden = !rp; } }   /* the last time the phone closed the game, for Marth's screenshot (it changes only on a reload) */
       /* the last two lines said, as panels (Grandma's words are never replayed here) */
       var sd = head.querySelector('.said'), key = TALK.map(function (t) { return t.who + ':' + t.text; }).join('|');
       if (sd.dataset.v !== key) { sd.dataset.v = key; sd.innerHTML = TALK.map(function (t) { var who = /eagle|crow|owl|rouge/i.exec(t.who), face = window.UI795 && UI795.portrait ? UI795.portrait(who ? who[0].toLowerCase() : 'villager') : '';

@@ -534,6 +534,7 @@
 
   /* ---------- the ship log, newest first: a bold title and one plain sentence a player cares about (DRAFTS for Marth's pen) ---------- */
   var SHIPS = [
+    { n: 166, title: 'Detail, for your phone', line: 'Pause › Settings has a new Detail choice: Full, Lighter, Light or Lightest, for how much of the world is drawn around you. If your phone closes the game soon after you start playing and you come straight back, it opens a step lighter and tells you so. If that happens again at Lightest, you wake at home.' },
     { n: 165, title: 'Smoother over Kingston', line: 'Flying over Kingston, the game no longer pauses for a split second to work out the streets under you.' },
     { n: 164, title: 'Cleaner seas', line: 'Out at sea the sun\'s glare no longer shows a grid of stamped wave marks. In Kingston Harbour the surf runs along the shore as one clean line instead of dots, and you can see it from far off. And flying high in the rain, the drops on the water now reach as far as you can see.' },
     { n: 163, title: 'Coral grows on the rock', line: 'The reef rocks are crusted with coral now: tens of thousands of tiny pieces grown in colonies over the stone, teal and green, with bright clusters at their feet, where before the colour was painted on.' },

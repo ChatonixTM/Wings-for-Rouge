@@ -30,7 +30,8 @@
    It never touches the game: tools/wiring/wire-veg.js hands it THREE, the scene, the renderer and TRAVEL712, and calls tick() each travel frame. */
 window.WFR_VEG = (function () {
   'use strict';
-  var C = { NEAR: 200, MID: 2600, NEAR_MAX: 7000, MID_MAX: 24000, G_NEAR: 9, G_MID: 18, MOVE: 30, MOVE_MID: 80, BAND: 480, BAND_MAX: 9000, FALL: 1300, FALL_FAT: 1.8, NEAR_AGL: 900, MID_AGL: 3200, SLICE_MS: 1.6, MID_FAT: 1.35, BM_D: 0.6,
+  var S853 = function (k, full) { return window.WFR_SAFE853 ? window.WFR_SAFE853.v(k, full) : full; };   /* 853b: the phone's Detail step (safe853.js); at Full every value below is today's, byte for byte */
+  var C = { NEAR: 200, MID: S853('veg.MID', 2600), NEAR_MAX: 7000, MID_MAX: 24000, G_NEAR: 9, G_MID: 18, MOVE: 30, MOVE_MID: 80, BAND: S853('veg.BAND', 480), BAND_MAX: 9000, FALL: 1300, FALL_FAT: 1.8, NEAR_AGL: 900, MID_AGL: 3200, SLICE_MS: 1.6, MID_FAT: 1.35, BM_D: 0.6,
     MASK_HI: 256, MASK_LO: 128, MASKS: 96, DIRTY_S: 1.0, ORDER: -9.35, LAYER: 7, SINK: 0.4, SEA: 0.5 };
   var M_LAT = 111320, D2R = Math.PI / 180;
   /* the classes (priority = the number: the forest wins an overlap) */
