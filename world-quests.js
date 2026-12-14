@@ -30,7 +30,7 @@
 window.WFR_QUESTS720 = (function () {
   'use strict';
   var C = { MARK_NEAR: 45, MARK_ISLAND: 60, MARK_TARGET: 160, POOL: 10, GIVER_MOD: 6, PER_PERSON: 3, MAX_ACTIVE: 6, TOUCH: 2.6, TOUCH_Y: 4, DONE_KEEP: 40,
-    FRIEND: [30, 160], FRIEND_WIDE: [12, 420], LOST: [20, 90], LOST_OFF: 1.8, OFFER_EVERY: 0.25, SAVE_V: 1 };
+    FRIEND: [30, 160], FRIEND_WIDE: [12, 420], LOST: [20, 90], LOST_OFF: 1.8, OFFER_EVERY: 0.25, SAVE_V: 1, SHOW: 6 };   // 856: SHOW, the places on the board before More
   var NO_GIVE = { Go: 1, Eli: 1 };   // Go and Eli wait behind 719's gate (PLAN 724 Q4, 724h): they neither ask nor are asked for, yet
   var GIVERS_ISLAND = { Ada: 1, Bo: 1, Cyril: 1, Faye: 1 };
 
@@ -40,7 +40,7 @@ window.WFR_QUESTS720 = (function () {
     follow: 'Follow', start: 'Start', pinned: 'Following', near: '{n} near you {have} a favour to ask. Look for the ❗.',
     far: 'Far away: the whole world opens after the climb.', mapGo: 'Open the map (tap the radar) and choose Fly there.',
     got: '📜 New quest: {t}', fin: '✓ {t}', found: 'You found {g}\'s {i}!', busy: 'Your beak is full of favours. Finish one first.',
-    reward: '+{xp} XP · ✦ {r}', helped: 'helps {g}'
+    reward: '+{xp} XP · ✦ {r}', helped: 'helps {g}', more: 'More quests ({n})'
   };
   var ITEMS = {
     courier: [['✉️', 'letter'], ['🥭', 'mango'], ['💐', 'flowers'], ['🍌', 'bananas']],
@@ -292,6 +292,10 @@ window.WFR_QUESTS720 = (function () {
     '#quests720 .q button{grid-row:1;grid-column:3;min-height:44px;min-width:64px;padding:0 10px;border-radius:999px;border:0;background:#eef6ff;color:#2f5fb0;font:800 13px/1 var(--body,system-ui);touch-action:manipulation}',
     '#quests720 .q.pin .t::before{content:"📌 "}#quests720 .q .on{font:800 12px/1 var(--body,system-ui);color:#2e7d32;grid-row:1;grid-column:3}',
     '#quests720 .q.done{opacity:.72}#quests720 .q.done .t::before{content:"✓ ";color:#2e7d32}#quests720 .q720hint{font-size:13px;line-height:1.4;padding:6px 2px;opacity:.86}',
+    /* 856 (the Dec 3 audit, Standard only): the list scrolls under a header that stays (the ✕ scrolled away with the list after one swipe, and the 📜 hides while the board is open) */
+    'html.ui716 #ui #quests720{display:flex;flex-direction:column;overflow:hidden!important}html.ui716 #ui #quests720[hidden]{display:none!important}html.ui716 #ui #quests720>.top{flex:0 0 auto}',
+    'html.ui716 #ui #quests720Body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}',
+    '#quests720 .q720more{display:block;width:100%;min-height:44px;margin:8px 0 4px;border:0;border-radius:999px;background:#eef6ff;color:#2f5fb0;font:800 13px/1 var(--body,system-ui);touch-action:manipulation}',
     '.q720m{position:fixed;left:0;top:0;z-index:4;pointer-events:none;font-size:26px;line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45));will-change:transform}',
     '.q720m.give{font-size:30px;color:#ffd23f}.q720m.to{font-size:24px;padding:3px 5px;border-radius:12px;background:rgba(255,248,225,.92);box-shadow:0 0 0 2px #e3b75a}',
     '.q720m.lost{font-size:24px;text-shadow:0 0 10px #fff6c2,0 0 18px #ffd23f}'
@@ -327,13 +331,19 @@ window.WFR_QUESTS720 = (function () {
     var L = Math.round(r.left) + 'px', T = Math.round(bot + 8) + 'px'; if (b.style.left !== L) b.style.left = L; if (b.style.top !== T) b.style.top = T; }
   function openBoard(on) {
     if (!st.board) return; on = !!on;
-    if (on) { try { if ($('missions')) $('missions').hidden = true; if (X.openQuick && X.S.quick) X.openQuick(false); } catch (e) { /* the other cards stay as they are */ } refreshBoard(true); st.opens++; st.seen = Q.active.length; }
+    if (on) { try { if ($('missions')) $('missions').hidden = true; if (X.openQuick && X.S.quick) X.openQuick(false); } catch (e) { /* the other cards stay as they are */ } st.more = false; refreshBoard(true); st.opens++; st.seen = Q.active.length; }
     else st.closes++;
-    st.board.hidden = !on; st.open = on; st.btn.setAttribute('aria-expanded', on ? 'true' : 'false'); badge(); }
+    st.board.hidden = !on; st.open = on; st.btn.setAttribute('aria-expanded', on ? 'true' : 'false'); badge();
+    if (on) top720(false); }   /* 856: each open starts at the top, the nearest few first (st.more = false above) */
+  function std720() { return document.documentElement.classList.contains('ui716'); }   /* 856: Standard (a look switch reloads the page); Classic is frozen, so every 856 change is Standard's */
+  function top720(smooth) {   /* 856: the list back to its top (after a Start, where the quest now shows as Following) */
+    if (!std720()) return;
+    [$('quests720Body'), st.board].forEach(function (e) { if (!e) return; try { if (smooth && e.scrollTo) e.scrollTo({ top: 0, behavior: 'smooth' }); else e.scrollTop = 0; } catch (x) { e.scrollTop = 0; } }); }
   function act(id, how) {
+    if (how === 'more') { st.more = true; refreshBoard(true); return; }   /* 856: the rest of the wide world, on her tap */
     if (how === 'pin') { if (Q.active.some(function (a) { return a.id === id; })) Q.pin = id; }
     else if (how === 'start') { var L = LMB[id]; if (L && !Q.lm[id]) { var a = activeLm(id); if (!a) { a = { id: 'lm:' + id, kind: 'lm', lm: id, giver: null, gname: null, e: L.e, title: L.title, line: L.line, legs: [{ k: 'lm', lm: id }], leg: 0, xp: L.xp, runes: L.runes, day: X.S.dawns || 0 }; Q.active.push(a); } Q.pin = a.id; } }
-    saveNow(); hudNow(); refreshBoard(true); }
+    saveNow(); hudNow(); refreshBoard(true); if (how === 'start') top720(true); }   /* 856: she sees it at the top, Following */
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function where(a) {   // a short "where" for a step that is not where she is
     var L = a.legs[a.leg]; if (!L) return ''; if (L.k === 'lm') { var M = LMB[L.lm]; return M.where + '. ' + (X.TR && X.TR.on ? M.line : (X.canWorld && X.canWorld() ? WORDS.mapGo : WORDS.far)); }
@@ -352,11 +362,14 @@ window.WFR_QUESTS720 = (function () {
     h += '<h3>' + WORDS.avail + '</h3>';
     var n = 0; if (X.S.lessons && X.S.lessons.crow && !(X.TR && X.TR.on)) { (X.npcs || []).forEach(function (v) { if (Math.hypot(v.g.position.x - X.S.pos.x, v.g.position.z - X.S.pos.z) < 120 && offers('v:' + v.name)) n++; }); if (X.P && X.P.each) X.P.each(function (id) { if (offers(id)) n++; }); }
     st.near = n; if (Q.active.length >= C.MAX_ACTIVE) h += '<div class="q720hint">' + esc(WORDS.busy) + '</div>'; else if (n) h += '<div class="q720hint">' + esc(fill(WORDS.near, { n: n === 1 ? 'One person' : n + ' people', have: n === 1 ? 'has' : 'have' })) + '</div>';
-    var lmOpen = !X.canWorld || X.canWorld(), here = X.TR && X.TR.on && X.TR.ll ? X.TR.ll : null, LMS = LANDMARKS.slice();   /* 795 (30): the wide world after the climb, the nearest first */
+    var lmOpen = !X.canWorld || X.canWorld(), here = X.TR && X.TR.on && X.TR.ll ? X.TR.ll : std720() && window.WFR_WORLD && WFR_WORLD.HOME ? WFR_WORLD.HOME : null, LMS = LANDMARKS.slice();   /* 795 (30): the wide world after the climb, the nearest first; 856 (Obito): at home (Standard) the nearest to home, so the six shown are the six nearest there too */
     if (!lmOpen) h += '<div class="q720hint">' + esc(WORDS.later || 'The wide world waits past the climb: Paris, New York, the falls.') + '</div>';
     else if (here && isFinite(here.lat)) LMS.sort(function (a, b) { var da = Math.hypot(a.lat - here.lat, (a.lon - here.lon) * Math.cos(here.lat * Math.PI / 180)), db = Math.hypot(b.lat - here.lat, (b.lon - here.lon) * Math.cos(here.lat * Math.PI / 180)); return da - db; });
+    var shown = 0, held = 0;   /* 856: the nearest C.SHOW first, the rest behind More (29 rows made the board 3,457 px tall: one layer of up to 46 MB at DPR 3, on a phone at its limit) */
     for (i = 0; lmOpen && i < LMS.length; i++) { var L = LMS[i]; if (Q.lm[L.id] || activeLm(L.id)) continue; if (L.near790 && !(st.lm[L.id] && st.lm[L.id].d <= L.near790)) continue;   /* 790 D: a named place waits on the board until she is near it */
+      if (!st.more && std720() && shown >= C.SHOW) { held++; continue; } shown++;
       h += row({ e: L.e, title: L.title, line: L.where + '. ' + L.line, xp: L.xp, runes: L.runes }, '', '<button type="button" data-q="' + L.id + '" data-a="start">' + WORDS.start + '</button>'); }
+    if (held) h += '<button type="button" class="q720more" data-q="more" data-a="more">' + esc(fill(WORDS.more, { n: held })) + '</button>';
     if (Q.done.length) { h += '<h3>' + WORDS.done + ' (' + Q.done.length + ')</h3>'; for (i = Q.done.length - 1; i >= Math.max(0, Q.done.length - 8); i--) { var d = Q.done[i]; h += row({ e: d.e, title: d.title, line: d.giver ? 'For ' + d.giver + '.' : 'Seen with your own eyes.', xp: d.xp, runes: d.runes }, 'done', ''); } }
     return h; }
   function refreshBoard(force) { if (!st.board || (!st.open && !force)) { badge(); return; } var b = $('quests720Body'); if (b) { var h = boardHtml(); if (b.innerHTML !== h) b.innerHTML = h; } badge(); }

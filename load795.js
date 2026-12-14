@@ -26,7 +26,7 @@
   /* ---------- the stages: what our page actually loads, in its order ---------- */
   var STAGES = [
     { id: 'wake', chip: 'Wake', name: 'Waking the painter', say: 'Morning, little one. Give the island a moment. It is getting dressed.',
-      files: ['three.min.js', 'toon.js', 'gltf-loader.js', 'skeleton-utils.js', 'meshopt-decoder.js'] },
+      files: ['three.min.js', 'toon.js', 'safe853.js', 'gltf-loader.js', 'skeleton-utils.js', 'meshopt-decoder.js'] },   /* 856: safe853.js (#166) staged in the page's order; unstaged, 106 files loaded of 105 counted */
     { id: 'birds', chip: 'Birds', name: 'Calling the birds', say: 'The birds are coming in. Late, as usual.',
       files: ['models.js', 'people.js', 'villagers.js', 'tex-photos.js', 'textures.js', 'birds.js', 'models758.js', 'birds758.js', 'humans.js', 'folk.js'] },
     { id: 'village', chip: 'Village', name: 'Raising the village', say: 'Waking the village. Most of them were already up.',

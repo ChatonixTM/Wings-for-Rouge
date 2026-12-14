@@ -263,6 +263,11 @@
       'text-align:center!important;font:700 17px/1 var(--h7-head)!important;letter-spacing:.18em!important;text-transform:uppercase!important;color:#fff!important;text-shadow:none!important;' +
       'background:linear-gradient(180deg,#ff5a60,var(--h7-red2))!important;border:1px solid rgba(255,140,145,.7)!important;border-radius:999px!important;box-shadow:0 0 22px -4px rgba(255,59,66,.85),inset 0 1px 0 rgba(255,255,255,.3)!important;transform:none!important}' +
     'html.pz795 #start #go::before,html.pz795 #start #go::after{display:none!important}' +
+    /* 856 (the Dec 3 audit): Resume stays in reach (Settings scrolls the page down and took it off the top), and the page blurs the world once:
+       the screen behind already blurs and darkens it, so the sheet's own glass blur (and the key's) drew a second blur over a 2,700 px column */
+    'html.pz795 #start .sheet>.u716back{position:sticky!important;top:6px!important;z-index:6!important}' +
+    'html.pz795 #start{scroll-padding-top:80px}' +   /* 856 (Obito): the Settings tap scrolls its heading to the top: it lands below the stuck Resume (6 + 52 px + its margin), not under it */
+    'html.pz795 #start .sheet,html.pz795 #start #pzLegend795{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}' +
     'html.pz795 #start #pauseRow > *{min-width:0!important;max-width:100%!important;box-sizing:border-box!important;white-space:normal!important}' +
     'html.pz795 #start #pauseRow{width:100%!important;box-sizing:border-box;display:flex!important;flex-wrap:wrap!important;gap:8px!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;margin:0!important}' +
     /* the rows: glass, a 1 px line, the name in Grotesk, its line in mono, a mint chevron */
