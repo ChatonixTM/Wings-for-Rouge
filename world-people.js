@@ -36,6 +36,9 @@ window.WFR_PEOPLE724 = (function () {
   var C = { MODELS: ['man1', 'man2', 'woman1', 'woman2'], HEIGHT: 1.9, VIEW: 170, NEAR: 26, CAP_NEAR: 4, CAP_FAR: 18, MAX_NEAR: 8, MAX_ALL: 48, REFRESH: 0.25,
     CELL: 64, SHOW: 2.5, HIDE: 4, TEX_W: 2048, LOD_CELL: 0.085, LAYER: 7, GROW: 0.6, BAKE_DELAY: 1500, BAKE_GAP: 250 };
   var CLIPS = [['idle', 12], ['walk', 16], ['wave', 16], ['interact', 16]];   // baked frames per clip; the sit pose is one more frame, posed from the bones
+  /* 854: the townsfolk give way (see854): the same rules as world-life790.js's walkers (its C.WAY). LAT a step aside for someone walking, STILL round someone
+     standing (m), the rest as there. ON false is the plant: none of it (and the chains, the door walkers and the meeting as before 854). DRAFT. */
+  var W854 = { ON: true, T: 3, CLEAR: 0.9, LAT: 0.9, STILL: 1.3, SLOW: 0.25, LAT_V: 0.9, WAIT: 3, LEVEL: 2 };   // LEVEL: as world-life790.js's, a figure's height (another level: not in its way)
   var X = null;
   var st = { inited: false, enabled: true, ready: false, baking: false, bakeErr: null, bakeMs: 0, models: [], root: null, meshes: [], uTime: { value: 0 }, places: [], byId: {},
     set: [], setById: new Map(), born: new Map(), rt: new Map(), refreshT: 0, ms: [], msMax: 0, programsInit: null, programsAfter: null, fault: null, talks: 0, target: null,
@@ -240,11 +243,11 @@ window.WFR_PEOPLE724 = (function () {
     if (sp.kind === 'walk' && !(sp.L > 2)) { sp.kind = 'stand'; sp.clip = 'idle'; sp.path = null; }
     p.spawns.push(sp); return sp;
   }
-  function at(sp, s) {   // the point s metres along a walker's path (and its heading), its side offset applied
-    var P = sp.path, cum = sp.cum, n = cum.length, lo = 0, hi = n - 1; s = Math.max(0, Math.min(sp.L, s));
+  function at(sp, s, ex, o) {   // the point s metres along a walker's path (and its heading), its side offset applied (plus ex, 854's step aside); into o when given
+    var P = sp.path, cum = sp.cum, n = cum.length, lo = 0, hi = n - 1, sd = sp.side + (ex || 0); s = Math.max(0, Math.min(sp.L, s));
     while (hi - lo > 1) { var md = (lo + hi) >> 1; if (cum[md] <= s) lo = md; else hi = md; }
     var seg = Math.max(1e-6, cum[hi] - cum[lo]), t = (s - cum[lo]) / seg, x0 = P[lo * 2], z0 = P[lo * 2 + 1], dx = P[hi * 2] - x0, dz = P[hi * 2 + 1] - z0, l = Math.hypot(dx, dz) || 1;
-    return [x0 + dx * t + (dz / l) * sp.side, z0 + dz * t - (dx / l) * sp.side, Math.atan2(dx, dz)];
+    o = o || [0, 0, 0]; o[0] = x0 + dx * t + (dz / l) * sd; o[1] = z0 + dz * t - (dx / l) * sd; o[2] = Math.atan2(dx, dz); return o;
   }
   function spotsBuild(p, r) {   // generic data spots (lat/lon): squares, streets, beaches
     (p.spots || []).forEach(function (s, si) {
@@ -270,7 +273,7 @@ window.WFR_PEOPLE724 = (function () {
     var fall = []; for (i = 0; i < T.length; i += 7) { if (!fall.length || Math.hypot(fall[fall.length - 2] - T[i], fall[fall.length - 1] - T[i + 1]) > 0.5) fall.push(T[i], T[i + 1]); fall.push(T[i + 3], T[i + 4]); }
     var up = new Float32Array(fall.length); for (i = 0; i < fall.length; i += 2) { up[i] = fall[fall.length - 2 - i]; up[i + 1] = fall[fall.length - 1 - i]; }   // foot to top
     rr = rng(hash(p.id + ':chains'));
-    for (var ch = 0; ch < 3; ch++) { var s0 = rr() * 200; for (k = 0; k < 8; k++) { var sp = person(p, rr, { role: k === 0 ? 'guide' : 'climber', path: up, v: 0.32, side: (k % 2 ? 0.35 : -0.35) + (ch - 1) * 2.4 }); sp.s0 = s0 - k * 1.1; } }   // a guide leads, seven follow a pace behind, hand to hand
+    for (var ch = 0; ch < 3; ch++) { var s0 = rr() * 200, chain = { s0: s0, gap: 1.1, span: 7 * 1.1, paused: 0, kMin: 1 }; for (k = 0; k < 8; k++) { var sp = person(p, rr, { role: k === 0 ? 'guide' : 'climber', path: up, v: 0.32, side: (k % 2 ? 0.35 : -0.35) + (ch - 1) * 2.4 }); sp.s0 = s0 - k * 1.1; sp.chain = chain; sp.ck = k; } }   // a guide leads, seven follow a pace behind, hand to hand (854: and the chain turns back together, posNow)
     rr = rng(hash(p.id + ':bathers'));
     for (i = 0; i < T.length; i += 7) { var pool = Math.abs(T[i + 2] - T[i + 5]) < 2, n = pool ? 5 : 1; for (k = 0; k < n; k++) { var t = rr(), x = T[i] + (T[i + 3] - T[i]) * t, z = T[i + 1] + (T[i + 4] - T[i + 1]) * t, dx = T[i + 3] - T[i], dz = T[i + 4] - T[i + 1], l = Math.hypot(dx, dz) || 1, off = (rr() * 2 - 1) * T[i + 6] * 0.75, u = rr();
       person(p, rr, { role: 'bather', x: x + dz / l * off, z: z - dx / l * off, kind: u < 0.25 ? 'sit' : 'stand', clip: u < 0.25 ? 'sit' : u < 0.45 ? 'wave' : u < 0.6 ? 'interact' : 'idle' }); } }
@@ -350,7 +353,8 @@ window.WFR_PEOPLE724 = (function () {
         var rr = rng(hash(p.id + ':doors')), doors = [], n = 0;
         lls.forEach(function (q) { if (n >= 40 || rr() > 0.35) return; var c = LL(p, q.ll.lat, q.ll.lon), half = q.b.r || (q.b.w && q.b.d ? Math.max(q.b.w, q.b.d) / 2 : 6), a = rr() * Math.PI * 2, x = c.x + Math.cos(a) * (half + 1.5), z = c.z + Math.sin(a) * (half + 1.5), u = rr(); n++;
           doors.push([x, z]); person(p, rr, { role: 'local', x: x, z: z, kind: u < 0.2 ? 'sit' : 'stand', clip: u < 0.2 ? 'sit' : u < 0.45 ? 'interact' : u < 0.55 ? 'wave' : 'idle', yaw: Math.atan2(c.x - x, c.z - z) + Math.PI }); });
-        for (var i = 1; i < doors.length; i++) if (rr() < 0.4 && Math.hypot(doors[i][0] - doors[i - 1][0], doors[i][1] - doors[i - 1][1]) < 120) person(p, rr, { role: 'walker', path: new Float32Array([doors[i - 1][0], doors[i - 1][1], doors[i][0], doors[i][1]]) });
+        for (var i = 1; i < doors.length; i++) if (rr() < 0.4 && Math.hypot(doors[i][0] - doors[i - 1][0], doors[i][1] - doors[i - 1][1]) < 120) { var a0 = doors[i - 1], a1 = doors[i], ddx = a1[0] - a0[0], ddz = a1[1] - a0[1], dL = Math.hypot(ddx, ddz), kk = W854.ON && dL > 4 ? 1.3 / dL : 0;   /* 854: a walker turns 1.3 m short of the one standing at each door (it used to end its run inside them) */
+          person(p, rr, { role: 'walker', path: new Float32Array([a0[0] + ddx * kk, a0[1] + ddz * kk, a1[0] - ddx * kk, a1[1] - ddz * kk]) }); }
         lu.forEach(function (u, ui) { if (!/park|grass|retail|commercial|square|beach/.test(u.kind || '')) return; var c = LL(p, u.lat, u.lon), m = /park|grass|beach/.test(u.kind) ? 5 : 7;
           for (var k = 0; k < m; k++) { var a = rr() * Math.PI * 2, d = Math.sqrt(rr()) * 18, w = rr(); person(p, rr, { role: /beach/.test(u.kind) ? 'beach' : 'local', x: c.x + Math.cos(a) * d, z: c.z + Math.sin(a) * d, kind: w < 0.4 ? 'sit' : 'stand', clip: w < 0.4 ? 'sit' : 'idle' }); } });
       } });
@@ -371,13 +375,16 @@ window.WFR_PEOPLE724 = (function () {
   function herLocal(o) { var S = X.S; if (o.host) { var e = o.host.matrixWorld.elements; return [S.pos.x - e[12], S.pos.z - e[14]]; } return [S.pos.x - o.x, S.pos.z - o.z]; }
   function groundL(p, o, lx, lz) { if (o.host && p.ground) return p.ground(lx, lz); var w = (X.H || X.groundAt)(o.x + lx, o.z + lz); if (p.world && X.groundAt) w = X.groundAt(o.x + lx, o.z + lz); return w; }
   function rtOf(id) { var r = st.rt.get(id); if (!r) { r = { paused: 0, hold: false, holdT: 0, release: 0 }; st.rt.set(id, r); } return r; }
-  function posNow(sp, out) {   // where a townsperson is at the clock now (walkers: back and forth along their run; a held one keeps its spot)
+  function posNow(sp, out, ex) {   // where a townsperson is at the clock now (walkers: back and forth along their run; a held one keeps its spot); ex: 854's step aside
     if (sp.cross && window.WFR_INTERIORS729) return WFR_INTERIORS729.crossPos(sp, st.uTime.value, out);   /* 729: the Scramble crosses on its light */
-    if (sp.kind !== 'walk') { out[0] = sp.x; out[1] = sp.z; out[2] = sp.yaw; return out; }
-    var r = st.rt.get(sp.id), t = st.uTime.value - (r ? r.paused : 0), u = ((sp.s0 + sp.v * t) % (2 * sp.L) + 2 * sp.L) % (2 * sp.L), fwd = u < sp.L, q = at(sp, fwd ? u : 2 * sp.L - u);
-    out[0] = q[0]; out[1] = q[1]; out[2] = fwd ? q[2] : q[2] + Math.PI; return out; }
+    if (sp.kind !== 'walk') { out[0] = sp.x; out[1] = sp.z; out[2] = sp.yaw; out[3] = 1; return out; }
+    var r = st.rt.get(sp.id), t, u, fwd, q, ch = sp.chain;
+    if (ch && W854.ON) {   /* 854: a chain is one body: at the top (and the foot) all eight turn back together, the last one leading down, so nobody walks back through it */
+      var Lc = Math.max(0.5, sp.L - ch.span); t = st.uTime.value - ch.paused; u = ((ch.s0 + sp.v * t) % (2 * Lc) + 2 * Lc) % (2 * Lc); fwd = u < Lc; q = at(sp, (fwd ? u : 2 * Lc - u) + ch.span - sp.ck * ch.gap, ex, AT854); }
+    else { t = st.uTime.value - (r ? r.paused : 0); u = ((sp.s0 + sp.v * t) % (2 * sp.L) + 2 * sp.L) % (2 * sp.L); fwd = u < sp.L; q = at(sp, fwd ? u : 2 * sp.L - u, ex, AT854); }
+    out[0] = q[0]; out[1] = q[1]; out[2] = fwd ? q[2] : q[2] + Math.PI; out[3] = fwd ? 1 : 0; return out; }
 
-  var TMP = [0, 0, 0], W4 = [0, 0, 0, 0];
+  var TMP = [0, 0, 0], W4 = [0, 0, 0, 0], AT854 = [0, 0, 0];   // AT854: posNow's point, kept (copied out at once: no garbage a frame)
   function refresh(acts) {
     var cand = [];
     for (var a = 0; a < acts.length; a++) { var p = acts[a].p, o = acts[a].o; ensureSpawns(p); var h = herLocal(o), R = C.VIEW + 80, i0 = Math.floor((h[0] - R) / C.CELL), i1 = Math.floor((h[0] + R) / C.CELL), j0 = Math.floor((h[1] - R) / C.CELL), j1 = Math.floor((h[1] + R) / C.CELL);
@@ -400,16 +407,89 @@ window.WFR_PEOPLE724 = (function () {
   function animOf(E) {   // the clip a townsperson plays now: its own, or (held by her) a wave then stillness
     var sp = E.sp, M = st.models[sp.model]; if (!M) return; var r = st.rt.get(sp.id), clip = sp.clip, w = -sp.phase, rate = 1;
     if (r && r.hold) { var since = st.uTime.value - r.holdT, wv = M.clips.wave; if (wv && since < wv.dur) { clip = 'wave'; w = r.holdT; } else { clip = sp.kind === 'sit' ? 'sit' : 'idle'; w = r.holdT; } }
-    else if (sp.kind === 'walk') rate = sp.v / (M.vWalk * sp.scale);
+    else if (sp.kind === 'walk') { rate = sp.v / (M.vWalk * sp.scale);
+      if (W854.ON && r && r.k854 != null) {   /* 854: slowing, the walk plays slower from the frame it is on (never a jump); stopped to let someone by, it stands */
+        var kq = r.k854 >= 0.95 ? 1 : Math.round(r.k854 * 5) / 5, T = st.uTime.value;
+        if (kq < 0.2) { if (r.st854 == null) r.st854 = T; clip = 'idle'; w = r.st854; }
+        else { r.st854 = null; var rn = rate * kq; if (r.ar854 == null) { r.ar854 = rate; r.aw854 = w; } if (rn !== r.ar854) { r.aw854 = T - (T - r.aw854) * r.ar854 / rn; r.ar854 = rn; } w = r.aw854; rate = rn; } } }
     var cl = M.clips[clip] || M.clips.idle; if (!cl) return; var key = clip + w + rate; if (E.anim === key) return; E.anim = key;
     var A = st.meshes[E.mi].geometry.getAttribute('aAnim724'); A.setXYZW(E.slot, cl.f0, cl.n, cl.fps * rate, w); A.needsUpdate = true;
   }
+  /* 854 THE TOWNSFOLK SEE EACH OTHER AND GIVE WAY (Marth, Dec 2 2026: "the npc's walk into another. take note of gta 6 and their dynamic world"). Each drawn
+     walker looks 3 s ahead at everyone drawn near it (this module's people, world-life790.js's walkers and the people standing at its stops, through its
+     around854 door, and her when she is at their height) and gives way by world-life790.js's rules: head-on each steps aside a little over half the room
+     (dead ahead, to the side the place keeps: left in Jamaica), catching up it steps out to pass or falls in behind, crossing the second one slows or
+     waits, someone standing is walked round. It steps to the nearest spot clear of everyone near it, so stepping round one never steps into another,
+     and back to its line only as far as the way stays clear (someone standing it has passed, until it is a body past);
+     someone standing that it would reach before its step aside is out, it stops for (a walking line never stops: it slows as one); people more than
+     W854.LEVEL m above or below it are on another level. Its step aside is a sideways offset on its own path (r.av854, eased); its slowing is time held back on its
+     run (r.paused grows by the share it is slowed), so where it stands stays a function of the clock; a chain slows as one. A stand-off that lasts WAIT s
+     ends with it turning back. At most 48 are drawn, so each reads the others directly. */
+  var D854 = { px: 0, pz: 0, py: 0, hx: 0, hz: 0, vx: 0, vz: 0, sp: 1, look: 5, lo: 0, hi: 0, n: 0, cur: 0, stop: 0, q: 1, still: 0, follow: 9, id: '', keep: 1 }, S854 = { decides: 0, steps: 0, slows: 0, waits: 0, turns: 0, stops: 0, life: 0, asks: 0, ms: 0, pruned: 0 }, IV854 = new Float32Array(64), prune854 = 0, CH854 = [];   // CH854: this frame's slowed walking lines, one array kept (no garbage a frame)
+  function con854(ox, oz, ux, uz, mv, oid, oy) {   // one other person, for the walker in D854
+    var D = D854, W = W854, CL = W.CLEAR, RE = CL + W.STILL, dy = oy - D.py; if (dy > W.LEVEL || dy < -W.LEVEL) return;   // on another level (a road over a pool): not in its way
+    var rx = ox - D.px, rz = oz - D.pz, d2 = rx * rx + rz * rz; if (d2 > D.look * D.look) return;
+    var ahead = rx * D.hx + rz * D.hz; if (ahead < -0.8) return;   // well behind it: past
+    var wx = ux - D.vx, wz = uz - D.vz, w2 = wx * wx + wz * wz, tc = w2 > 1e-4 ? -(rx * wx + rz * wz) / w2 : 0; tc = tc < 0 ? 0 : tc > W.T ? W.T : tc;
+    var cx = rx + wx * tc, cz = rz + wz * tc, dm2 = cx * cx + cz * cz; if (dm2 >= RE * RE) return;   // they pass clear, even of the most it would step aside
+    var vj = Math.sqrt(ux * ux + uz * uz); if (vj <= 0.05) mv = false;   // a walker stopped (letting someone by) is walked round like anyone standing
+    if (ahead < -0.2) { if (!mv) { D.still = 1; if (D.n < 32) { var lb = -cx * D.hz + cz * D.hx; IV854[2 * D.n] = lb - CL; IV854[2 * D.n + 1] = lb + CL; D.n++; } } return; }   // just behind it: someone standing it has passed, kept clear of until it is a body past; someone moving behind passes it
+    var cosA = mv ? (ux * D.hx + uz * D.hz) / vj : 0, inway = dm2 < CL * CL;
+    if (mv && cosA > -0.5 && cosA < 0.5) { if (inway) { var aj = -(rx * ux + rz * uz) / vj; if (ahead > aj || (ahead === aj && D.id > oid)) { D.q = Math.min(D.q, d2 < 2.6 ? 0 : W.SLOW); S854.waits++; } } return; }
+    var lr = -cx * D.hz + cz * D.hx, al = lr < 0 ? -lr : lr;
+    if (mv && cosA <= -0.5 && al < CL) { var c = 0.55 * CL + 0.45 * al; if (al > 0.04 ? lr > 0 : D.keep < 0) { if (lr - c < D.hi) D.hi = lr - c; } else if (lr + c > D.lo) D.lo = lr + c; }   // head-on: a little over half the room each
+    else if (D.n < 32) { IV854[2 * D.n] = lr - CL; IV854[2 * D.n + 1] = lr + CL; D.n++; }   // anyone else: it keeps CLEAR of where they will be
+    if (!mv && ahead > 0 && ahead < 1.5 && Math.abs(lr - D.cur) < 0.55) D.stop = 1;   // someone standing, reached before its step aside is out
+    if (inway) { if (!mv) D.still = 1; else if (cosA >= 0.5) { var vf = (ux * D.hx + uz * D.hz) / D.sp; if (vf < D.follow) D.follow = vf; }
+      if (d2 < 1 && dm2 < 0.25) D.q = Math.min(D.q, 0.3); }
+  }
+  function free854(lo, hi, n, pref, cur) {   // as world-life790.js's: where to step from where it is (cur), back to its own line only as far as the way stays clear; NaN when nowhere is free
+    var x0 = cur < lo ? lo : cur > hi ? hi : cur, a = lo, b = hi, best = NaN, bd = 1e9, c, k, s, e, x, d;
+    for (k = 0; k < n; k++) { s = IV854[2 * k]; e = IV854[2 * k + 1]; if (x0 > s + 1e-3 && x0 < e - 1e-3) break; if (e <= x0 + 1e-3) { if (e > a) a = e; } else if (s < b) b = s; }
+    if (k === n) return 0 < a ? a : 0 > b ? b : 0;   // where it is is clear: back toward its line only as far as the way stays clear (never through anyone's room)
+    for (c = 0; c < 2 * n + 2; c++) { x = c < 2 * n ? IV854[c] : c === 2 * n ? lo : hi; if (x < lo || x > hi) continue;   // in someone's room: out by the shortest way
+      for (k = 0; k < n; k++) if (x > IV854[2 * k] + 1e-3 && x < IV854[2 * k + 1] - 1e-3) break;
+      if (k < n) continue; d = x - x0; d = d < 0 ? -d : d; if (d < bd - 1e-3 || (d < bd + 1e-3 && x * pref > best * pref)) { best = x; bd = d; } }
+    return best;
+  }
+  function left854(p) { if (p.left854 == null) { var L7 = window.WFR_LIFE790; p.left854 = L7 && L7.keepsLeft ? !!L7.keepsLeft(p.lat, p.lon) : p.folk === 'jm'; } return p.left854; }   // the side its country keeps: world-life790.js's own table, so both modules pick the same side
+  function life854(x, z, vx, vz, mv, y) { con854(x, z, vx, vz, mv === 1, '', y); S854.life++; }   // world-life790.js's people, from its grid
+  function see854(dt) {
+    var t0 = performance.now(), set = st.set, n = set.length, S = X.S, L7 = window.WFR_LIFE790, W = W854, D = D854, a, b, E, F, r, sp, k, chains = CH854; chains.length = 0;
+    for (a = 0; a < n; a++) { E = set[a]; sp = E.sp; if (sp.kind !== 'walk' || sp.cross || E.bx == null) continue; r = rtOf(sp.id); r.seen = st.uTime.value; if (r.hold) continue;
+      D.px = E.bx; D.pz = E.bz; D.hx = Math.sin(E.yw); D.hz = Math.cos(E.yw); D.sp = sp.v; D.vx = D.hx * sp.v; D.vz = D.hz * sp.v; D.look = Math.min(9, W.T * sp.v + 1.2);
+      D.lo = -W.STILL; D.hi = W.STILL; D.n = 0; D.stop = 0; D.cur = (E.fwd ? -1 : 1) * (r.av854 || 0); D.py = E.wy0; D.q = 1; D.still = 0; D.follow = 9; D.id = sp.id; D.keep = left854(E.p) ? -1 : 1;   // cur: where it has stepped to (own-right m)
+      for (b = 0; b < n; b++) { if (b === a) continue; F = set[b]; if (F.bx == null || (sp.chain && F.sp.chain === sp.chain)) continue;   // a chain's own hands are not in its way
+        var fw = F.sp.kind === 'walk' && !F.sp.cross, rf = fw ? st.rt.get(F.sp.id) : null, kf = rf && rf.k854 != null ? rf.k854 : 1, held = rf && rf.hold;
+        con854(F.bx, F.bz, fw && !held ? Math.sin(F.yw) * F.sp.v * kf : 0, fw && !held ? Math.cos(F.yw) * F.sp.v * kf : 0, fw && !held, F.sp.id, F.wy0); }
+      if (L7 && L7.around854) { S854.asks++; L7.around854(D.px + D.hx * 2.5, D.pz + D.hz * 2.5, D.look, life854); }   // asks: the door used (life: the street's people it found near)
+      if (S && S.pos && Math.abs(S.pos.y - E.wy0) < 2.2) con854(S.pos.x, S.pos.z, 0, 0, false, '', D.py);   // her, at their height (judged here, her own way): walked round, waited for
+      var lim = D.still ? W.STILL : W.LAT, lo = D.lo < -lim ? -lim : D.lo, hi = D.hi > lim ? lim : D.hi, want = lo <= hi ? free854(lo, hi, D.n, D.keep, D.cur) : NaN;
+      if (want !== want) { want = lo > hi ? (lo + hi) / 2 : D.cur < lo ? lo : D.cur > hi ? hi : D.cur; D.q = Math.min(D.q, D.follow < 9 ? Math.max(0, D.follow * 0.95) : W.SLOW); }   // no room to step round: fall in behind, or slow
+      if (D.stop && !sp.chain) { D.q = 0; S854.stops++; }   // a walking line never stops for one: it walks round, and slows as one
+      r.w854 = E.fwd ? -want : want; r.q854 = D.q; S854.decides++; if (want) S854.steps++; if (D.q < 1) S854.slows++; }   // own-right metres to its side (+ is its path's left going forward)
+    /* each eases toward what it decided; slowing holds its clock back (a chain by its slowest hand) */
+    for (a = 0; a < n; a++) { E = set[a]; sp = E.sp; if (sp.kind !== 'walk' || sp.cross) continue; r = st.rt.get(sp.id); if (!r || r.hold) continue;
+      var q = r.q854 == null ? 1 : r.q854; k = r.k854 == null ? 1 : r.k854; k += (q - k) * Math.min(1, dt * (q < k ? 5 : 2)); if (k > 0.999) k = 1; r.k854 = k;
+      var aw = r.av854 || 0, dw = ((r.w854 || 0) - aw) * Math.min(1, dt * 4), lim2 = W.LAT_V * dt; r.av854 = aw + (dw > lim2 ? lim2 : dw < -lim2 ? -lim2 : dw);
+      if (sp.chain) { if (k < sp.chain.kMin) sp.chain.kMin = k; if (chains.indexOf(sp.chain) < 0) chains.push(sp.chain); } else if (k < 1) r.paused += (1 - k) * dt;
+      if (q < 0.2 && k < 0.2 && !sp.chain) { r.wait854 = (r.wait854 || 0) + dt; if (r.wait854 > W.WAIT) {   // a stand-off: it turns back where it stands (its run's clock mirrored)
+          var tt = st.uTime.value - r.paused, u = ((sp.s0 + sp.v * tt) % (2 * sp.L) + 2 * sp.L) % (2 * sp.L); sp.s0 += 2 * sp.L - 2 * u; r.wait854 = 0; r.q854 = 1; r.k854 = 1; S854.turns++; } } else r.wait854 = 0; }
+    for (a = 0; a < chains.length; a++) { var ch = chains[a]; if (ch.kMin < 1) ch.paused += (1 - ch.kMin) * dt; ch.kMin = 1; }
+    if ((prune854 += dt) > 10) { prune854 = 0; var now = st.uTime.value; st.rt.forEach(function (v, id) { if (!v.hold && v.seen != null && now - v.seen > 30) { st.rt.delete(id); S854.pruned++; } }); }   // the runs of those long out of sight
+    S854.ms += performance.now() - t0;
+  }
   function draw(dt) {
-    var S = X.S, t = st.uTime.value;
-    for (var s = 0; s < st.set.length; s++) { var E = st.set[s], sp = E.sp, r = st.rt.get(sp.id);
+    var S = X.S, t = st.uTime.value, s, E, sp, r;
+    for (s = 0; s < st.set.length; s++) { E = st.set[s]; sp = E.sp; r = st.rt.get(sp.id);   /* 854: first where each one walks on its own line, then who gives way, then each is placed */
       if (r && r.hold && r.release && t > r.release) { r.hold = false; r.release = 0; }
-      if (r && r.hold && sp.kind === 'walk') r.paused += dt;
-      posNow(sp, TMP); var gy = E.gy != null ? E.gy : groundL(E.p, E.o, TMP[0], TMP[1]); toWorld(E.o, TMP[0], gy, TMP[1], W4);
+      if (r && r.hold && sp.kind === 'walk') { if (sp.chain && W854.ON) sp.chain.paused += dt; else r.paused += dt; }   // the chain waits with the one she talks to
+      if (W854.ON && sp.cross) { E.bx = E.wx; E.bz = E.wz; E.wy0 = E.wy; E.ux854 = 0; E.uz854 = 0; }   // a Scramble crosser never steps aside: its own line is where it was drawn a frame ago, so its light is asked once a frame (729's crossPos), not twice
+      else if (W854.ON) { posNow(sp, TMP); var gy0 = E.gy != null ? E.gy : groundL(E.p, E.o, TMP[0], TMP[1]); toWorld(E.o, TMP[0], gy0, TMP[1], W4); E.bx = W4[0]; E.by = gy0; E.bz = W4[2]; E.yw = TMP[2] + W4[3]; E.fwd = TMP[3]; E.wy0 = W4[1];
+        var vk = sp.kind === 'walk' && !sp.cross && !(r && r.hold) ? sp.v * (r && r.k854 != null ? r.k854 : 1) : 0; E.ux854 = Math.sin(E.yw) * vk; E.uz854 = Math.cos(E.yw) * vk; } }   // its pace on its own line, for world-life790.js (each854)
+    if (W854.ON) see854(dt || 0);
+    for (s = 0; s < st.set.length; s++) { E = st.set[s]; sp = E.sp; r = st.rt.get(sp.id); var ex = r && r.av854 ? r.av854 : 0;
+      posNow(sp, TMP, ex); var gy = E.gy != null ? E.gy : (ex > 0.04 || ex < -0.04 || E.by == null) ? groundL(E.p, E.o, TMP[0], TMP[1]) : E.by; toWorld(E.o, TMP[0], gy, TMP[1], W4);
       var yaw = TMP[2] + W4[3];
       if (r && r.hold) { var want = Math.atan2(S.pos.x - W4[0], S.pos.z - W4[2]); r.yaw = r.yaw == null ? yaw : r.yaw + Math.atan2(Math.sin(want - r.yaw), Math.cos(want - r.yaw)) * Math.min(1, dt * 6); yaw = r.yaw; } else if (r) r.yaw = null;
       animOf(E);
@@ -477,6 +557,7 @@ window.WFR_PEOPLE724 = (function () {
     q.p.spawns.forEach(function (sp) { if (sp === a || sp.kind === 'walk' || sp.role === 'swimmer') return; var d = Math.hypot(sp.x - a.x, sp.z - a.z); if (d >= d0 && d <= d1) out.push({ id: sp.id, d: d, name: sp.name, title: sp.title, role: sp.role }); });
     return out.sort(function (x, y) { return x.d - y.d || (x.id < y.id ? -1 : 1); }); }
   function each(fn) { for (var s = 0; s < st.set.length; s++) { var e = st.set[s]; if (e.wx != null) fn(e.sp.id, e.wx, e.wy, e.wz, e.sp); } }   // every drawn person, no allocation
+  function each854(fn) { for (var s = 0; s < st.set.length; s++) { var e = st.set[s]; if (e.bx != null) fn(e.bx, e.bz, e.ux854 || 0, e.uz854 || 0, e.wy0); } }   // 854: every drawn person on their own line (no sidestep) and their pace, for world-life790.js
 
   /* ---------- 7. the bench's reads (guards only) ---------- */
   function drawn() {   // what SHIPS: every drawn person read back from the instance buffers
@@ -490,7 +571,8 @@ window.WFR_PEOPLE724 = (function () {
     return { inited: st.inited, ready: st.ready, enabled: st.enabled, fault: st.fault, bakeErr: st.bakeErr, bakeMs: Math.round(st.bakeMs), active: st.activeIds.slice(), set: st.set.length,
       near: st.meshes.filter(function (im) { return im.userData.lod === 0; }).reduce(function (s, im) { return s + im.count; }, 0), draws: draws, tris: tris,
       programsInit: st.programsInit, programsAfter: st.programsAfter, programs: X && X.renderer ? X.renderer.info.programs.length : null, vatPrograms: X && X.renderer ? X.renderer.info.programs.filter(function (q) { return /userData.u724/.test(q.cacheKey || ''); }).length : null,
-      ms: { n: ms.length, med: ms.length ? +ms[ms.length >> 1].toFixed(3) : null, p95: ms.length ? +ms[Math.floor(ms.length * 0.95)].toFixed(3) : null, max: +st.msMax.toFixed(3) },
+      ms: { n: ms.length, mean: ms.length ? +(ms.reduce(function (s, v) { return s + v; }, 0) / ms.length).toFixed(4) : null, med: ms.length ? +ms[ms.length >> 1].toFixed(3) : null, p95: ms.length ? +ms[Math.floor(ms.length * 0.95)].toFixed(3) : null, max: +st.msMax.toFixed(3) },
+      way854: { on: W854.ON, decides: S854.decides, steps: S854.steps, slows: S854.slows, waits: S854.waits, turns: S854.turns, stops: S854.stops, life: S854.life, asks: S854.asks, pruned: S854.pruned, rt: st.rt.size, ms: +S854.ms.toFixed(1) },
       talks: st.talks, lastTalk: st.lastTalk || null, target: st.target ? (st.target.kind === 'town' ? st.target.id : 'island:' + islandName(st.target.g)) : null,
       places: st.places.map(function (p) { return { id: p.id, n: p.spawns ? p.spawns.length : null, sig: p.sig || null }; }), featHooked: st.featHooked, featTiles: st.featTiles, featFault: st.featFault,
       models: st.models.map(function (b) { return b ? { name: b.name, V: b.V, trisNear: b.trisNear, trisFar: b.trisFar, frames: b.frames, tex: [b.W, b.rows], texKB: Math.round(b.texBytes / 1024), vWalk: +b.vWalk.toFixed(3), sat: b.sat, standMinY: b.standMinY } : null; }),
@@ -502,7 +584,7 @@ window.WFR_PEOPLE724 = (function () {
   }
   function rebuild(id) { var p = st.byId[id]; if (p) { p.spawns = null; p.grid = null; st.refreshT = 0; } }   // the bench's revisit: generate the place again from its id
 
-  return { C: C, init: init, tick: tick, near: near, talk: talk, who: who, locate: locate, peers: peers, each: each, addPlace: addPlace, dropPlace: dropPlace, featureTile: featureTile, featureDrop: featureDrop,
-    peek: peek, drawn: drawn, resetMs: function () { st.ms = []; st.msMax = 0; }, testPerson: testPerson, rebuild: rebuild, roster: function (id) { var p = st.byId[id]; if (!p) return null; ensureSpawns(p); return { n: p.spawns.length, sig: p.sig }; },
+  return { C: C, init: init, tick: tick, near: near, talk: talk, who: who, locate: locate, peers: peers, each: each, each854: each854, addPlace: addPlace, dropPlace: dropPlace, featureTile: featureTile, featureDrop: featureDrop,
+    peek: peek, drawn: drawn, resetMs: function () { st.ms = []; st.msMax = 0; }, reset854: function () { for (var k in S854) S854[k] = 0; }, testPerson: testPerson, rebuild: rebuild, roster: function (id) { var p = st.byId[id]; if (!p) return null; ensureSpawns(p); return { n: p.spawns.length, sig: p.sig }; },
     set enabled(v) { st.enabled = !!v; if (!v) st.meshes.forEach(function (im) { im.count = 0; }); st.refreshT = 0; }, get enabled() { return st.enabled; } };
 })();

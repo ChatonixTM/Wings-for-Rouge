@@ -38,7 +38,12 @@ window.WFR_LIFE790 = (function () {
     CAP: { personN: 240, personF: 420, prop: 12, dog: 48, car: 180, carF: 240, bus: 20, tram: 36, train: 48, sail: 12, motor: 12, ferry: 3, pigeon: 300, gull: 72, duck: 40, cart: 24 },   /* 830: the golf carts */
     SCALE: { pigeon: 1.7, gull: 1.4, duck: 1.4, person: 1.12, personFar: 1.3 },   /* a little larger than life, so a figure reads from her height (DRAFT) */
     SCATTER: { R: 30, AGL: 75, R3: 14, AIR: [9, 14], GULL_R: 26 },
-    SIGNAL: { CYCLE: 40, RED: 18, STOP: 7 } };
+    SIGNAL: { CYCLE: 40, RED: 18, STOP: 7 },
+    /* 854: people give way (see854 below). T the look ahead (s); CLEAR the room between two people's middles as they pass (m); LAT the most a walker
+       steps aside for someone walking, STILL for someone standing, WALL toward the wall side of its sidewalk (m); SLOW the pace kept while giving way;
+       LAT_V how fast it steps aside (m/s); CELL the grid (m); WAIT how long a stand-off lasts before one turns back (s); LEVEL the most two people's heights differ and still meet (m: a figure stands 1.8 m to its
+       hair, 2 m at its 1.12 scale; more, and one is on another level, a road above a pool, a bridge). DRAFT, unmeasured on her phone. */
+    WAY: { ON: true, T: 3, CLEAR: 0.9, LAT: 0.8, STILL: 1.2, WALL: 0.5, SLOW: 0.25, LAT_V: 0.9, CELL: 4, WAIT: 3, LEVEL: 2 } };
   var D2R = Math.PI / 180;
   var X = null, st = { inited: false, enabled: true, fault: null, why: null, mode: 'off', t: 0, frame: 0, acc: 0, tgAcc: 0, tgtAcc: 0, f: null, ep: 0, tiles: new Map(), queue: [], cells: new Map(), agents: [], flocks: [], loops: [],
     lists: {}, mesh: {}, U: null, ids: 0, byId: new Map(), ms: [], msMax: 0, placeMs: 0, ingestMs: 0, ingestMax: 0, tilesIn: 0, scatters: 0, gullVeers: 0, lastScatter: null, refMax: 0, placeMax: 0, hooked: false, her: null, hour: 10, night: 0, spawned: 0, hBudget: 0, listenFault: null, hookFault: null };
@@ -398,6 +403,7 @@ window.WFR_LIFE790 = (function () {
     if (kind === 'walker' || kind === 'jogger') { a = newAgent(kind, T, cell); if (!onSample(a, (kind === 'jogger' && cell.path.length) || !cell.walk.length ? cell.path : cell.walk, r)) { a.dead = true; return null; }
       dress(a, r, T); a.d = r() < 0.5 ? 1 : -1; a.side = r() < 0.5 ? 1 : -1; a.off = a.P.kind === 'path' ? a.side * (0.5 + r() * 0.6) : a.side * (a.P.w / 2 + 1.3 + r() * 0.9); var sp0 = pathAt(a.P, a.s, null), tz0 = sp0.tz, tx0 = sp0.tx, px0 = sp0.x, pz0 = sp0.z, offIn = function (o) { return inB(T, px0 - tz0 * o, pz0 + tx0 * o); }; if (offIn(a.off)) { a.off = -a.off; if (offIn(a.off)) { a.off = (a.off > 0 ? 1 : -1) * (a.P.kind === 'path' ? 0 : a.P.w / 2 + 0.5); if (offIn(a.off)) { a.dead = true; return null; } } }   /* the sidewalk side that is not a wall */ a.vm = kind === 'jogger' ? 2.6 + r() * 0.7 : 1.1 + r() * 0.45; a.v = a.vm; a.gait = kind === 'jogger' ? 0.85 : (a.c4 && (a.c4[3] & 1) ? 0.32 : 0.5); a.rate = (kind === 'jogger' ? 2.7 : 1.9) * 3.1416 * a.vm / (kind === 'jogger' ? 2.9 : 1.3); a.mode = 0;
       if (kind === 'jogger' && r() < 0.6) { a.c1 = pick(r, [hex(0xff4f6d), hex(0x2d9cdb), hex(0xf2f2ee), hex(0x1d1d1f), hex(0x9be15d)]); a.c2 = hex(0x1d1d1f); if (a.c4) a.c4 = (a.c4[3] & 2) ? [a.c4[0], a.c4[1], a.c4[2], 2] : null; }
+      if (C.WAY.ON) for (var q854 = 0; q854 < cell.agents.length; q854++) { var o854 = cell.agents[q854]; if (o854 === a || o854.dead || o854.P !== a.P || (o854.k !== 'walker' && o854.k !== 'jogger') || (o854.off >= 0) !== (a.off >= 0) || Math.abs(o854.s - a.s) > 2) continue; a.s += (a.s >= o854.s ? 1 : -1) * 2.5; break; }   /* 854: never born on top of someone on its sidewalk */
       if (kind === 'walker' && r() < (cell.lu === 'core' ? 0.06 : 0.13)) { var dg = newAgent('dog', T, cell); dg.owner = a; a.dog = dg; dg.c1 = pick(r, DOGS); dg.gait = 0.7; dg.rate = a.rate * 1.6; dg.mode = 0; dg.size = 0.75 + r() * 0.5; }
       return a; }
     if (kind === 'car' || kind === 'bus') { a = newAgent(kind, T, cell); if (!onSample(a, kind === 'bus' ? cell.bus : carList(cell, r), r)) { a.dead = true; return null; } a.d = r() < 0.5 ? 1 : -1; lane(a, r);
@@ -547,8 +553,8 @@ window.WFR_LIFE790 = (function () {
     if (a.fade !== a.fadeTo) { a.fade += (a.fadeTo > a.fade ? 1 : -1) * dt * 1.5; if (a.fade >= a.fadeTo && a.fadeTo === 1) a.fade = 1; if (a.fade <= 0 && a.fadeTo === 0) { a.fade = 0; a.dead = true; if (a.dog) a.dog.dead = true; return; } }
     if (a.k === 'dog') { if (!a.owner || a.owner.dead) { a.dead = true; return; } return; }
     if (!P) { if (a.mode === 1 && a.scared && t - a.scared > 4) a.scared = 0; return; }
-    if (a.k === 'walker' || a.k === 'jogger') { var v = a.vm * (a.boost && t - a.scared < 3 ? a.boost : 1); a.v = v; a.s += a.d * v * dt;
-      if (a.s < 0 || a.s > P.len) { var c = P.kind !== 'golf' && Math.random() < 0.5 ? carryOn(a, P.kind === 'path' ? 'path' : 'road') : null; if (c) { moveTo(a, c); a.off = (a.off >= 0 ? 1 : -1) * (a.P.kind === 'path' ? 0.8 : a.P.w / 2 + 1.6); } else { a.d = -a.d; a.s = Math.max(0, Math.min(P.len, a.s)); a.off = -a.off * (Math.random() < 0.5 ? 1 : -1); } } return; }
+    if (a.k === 'walker' || a.k === 'jogger') { var v = a.vm * (a.boost && t - a.scared < 3 ? a.boost : 1) * ease854(a, dt); a.v = v; a.s += a.d * v * dt;
+      if (a.s < 0 || a.s > P.len) { var c = P.kind !== 'golf' && Math.random() < 0.5 ? carryOn(a, P.kind === 'path' ? 'path' : 'road') : null; if (c) { moveTo(a, c); a.off = (a.off >= 0 ? 1 : -1) * (a.P.kind === 'path' ? 0.8 : a.P.w / 2 + 1.6); } else { a.d = -a.d; a.s = Math.max(0, Math.min(P.len, a.s)); if (!C.WAY.ON) a.off = -a.off * (Math.random() < 0.5 ? 1 : -1); } } return; }   /* 854: at its run's end it turns back on its own sidewalk (it used to jump to the other side of the street, sometimes onto someone) */
     /* vehicles */
     var vt = a.vm, ahead;
     if (a.dwell > 0) { a.dwell -= dt; a.v = 0; if (a.dwell <= 0 && a.atEnd) { a.atEnd = false; a.d = -a.d; a.lastStop = -1; } return; }
@@ -592,7 +598,7 @@ window.WFR_LIFE790 = (function () {
   function step808(b, on, dt) {
     var want = 0; if (on && b.k === 'walker' || on && b.k === 'jogger') { var h = b.T.her(), dx = h[0] - (b.mx || 0), dz = h[1] - (b.mz || 0), d = Math.sqrt(dx * dx + dz * dz);
       if (d < 3.5) { var tx = (b.htx || 0) * b.d, tz = (b.htz || 0) * b.d, ahead = dx * (b.htx || 0) + dz * (b.htz || 0), lr = dx * -tz + dz * tx;
-        if (ahead > -0.8 && Math.abs(lr) < 1.0) { var cur = b.off + (b.av808 || 0), herLat = cur + lr; want = herLat - (lr > 0 ? 1.0 : -1.0) - b.off; } else if (Math.abs(lr) < 1.0 && ahead <= -0.8) want = b.av808 || 0; } }
+        if (ahead > -0.8 && Math.abs(lr) < 1.0) { var cur = b.off + (b.av808 || 0) + (b.av854 || 0), herLat = cur + lr; want = herLat - (lr > 0 ? 1.0 : -1.0) - b.off - (b.av854 || 0); }   /* 854: its give-way step is part of where it is */ else if (Math.abs(lr) < 1.0 && ahead <= -0.8) want = b.av808 || 0; } }
     b.av808 = (b.av808 || 0) + (want - (b.av808 || 0)) * Math.min(1, dt * 6);
   }
   function solid808(pos, pad, body) {   // she is set back out of a person (a walker's or a jogger's middle within pad + 0.25 m)
@@ -606,6 +612,91 @@ window.WFR_LIFE790 = (function () {
       var L = Math.hypot(her.x - cam.x, her.y + 0.5 - cam.y, her.z - cam.z); for (var s2 = 0.2; s2 <= L; s2 += 0.2) { var f = Math.min(1, s2 / L), x = cam.x + (her.x - cam.x) * f, z = cam.z + (her.z - cam.z) * f; if ((x - a.lx) * (x - a.lx) + (z - a.lz) * (z - a.lz) > 0.2) { cam.set(x, cam.y + (her.y + 0.5 - cam.y) * f, z); st.lens808 = (st.lens808 || 0) + 1; return true; } } }
     return false;
   }
+  /* 854 PEOPLE SEE EACH OTHER AND GIVE WAY (Marth, Dec 2 2026, his iPhone on live #164: "the npc's walk into another. take note of gta 6 and their
+     dynamic world"; the bar is a world that lives like that one, never its look or its people). Every drawn walker and jogger looks 3 s ahead at everyone
+     drawn near it (walkers, joggers, people standing at the stops and round a busker, world-people.js's townsfolk, and her when she is on foot) and gives
+     way as people do. Meeting someone head-on, each steps aside a little over half the room needed (away from where the other will be; dead ahead, to the
+     side the country keeps: left where cars keep left, as in Jamaica). Catching someone up, it steps out to pass, or with no room falls in behind at their
+     pace. Crossing someone's way, the one who would come second slows (or waits, when close) and lets them by. Someone standing in its way is walked
+     round. It steps to the nearest spot clear of everyone near it (CLEAR from where each will be), not only of the one in its way, so stepping round
+     one never steps into another, and back to its line only as far as the way stays clear (someone standing it has passed is kept clear of until
+     it is a body past); with no such spot it holds where it is and falls in behind or slows. Someone standing that it would reach before its step aside is out,
+     it stops for. People more than C.WAY.LEVEL m above or below it (a road over a pool, a bridge) are on another level and not in its way.
+     A sidestep is at most C.WAY.LAT m (STILL round someone standing, WALL toward the wall side of its sidewalk), eased at LAT_V m/s; slowing
+     shortens its steps and slows their beat (the shader's phase is carried, never a pop); a stand-off that lasts WAIT s ends with one turning back.
+     Each decides from everyone's OWN line (where they would be with no sidestep), so two people passing never chase each other's step. Cheap: one grid
+     of everyone drawn (cells of C.WAY.CELL m, a fixed hash, no allocation a frame); a walker reads the 9 cells round the point 2.5 m ahead of it; the
+     far ring (140 to 420 m, a few pixels tall on her phone) decides every sixth frame and eases between (Toronto, the densest street read: deciding
+     every third frame, 71% of the decisions were out there; every sixth, 50%). C.WAY.ON false is the plant: none of it, as before 854. */
+  var G854 = null, W854 = { decides: 0, far: 0, steps: 0, slows: 0, waits: 0, turns: 0, stops: 0, n: 0, her: 0, p724: 0, ms: 0 }, IV854 = new Float32Array(64);   // IV854: the sideways spans (own-right m from its own line) a walker keeps out of, [from, to] pairs, made once
+  function free854(lo, hi, n, pref, cur) {   // where to step in [lo, hi], from where it is (cur): its own line (0) when the way there is clear; NaN when nowhere is free
+    var x0 = cur < lo ? lo : cur > hi ? hi : cur, a = lo, b = hi, best = NaN, bd = 1e9, c, k, s, e, x, d;
+    for (k = 0; k < n; k++) { s = IV854[2 * k]; e = IV854[2 * k + 1]; if (x0 > s + 1e-3 && x0 < e - 1e-3) break; if (e <= x0 + 1e-3) { if (e > a) a = e; } else if (s < b) b = s; }
+    if (k === n) return 0 < a ? a : 0 > b ? b : 0;   // where it is is clear: back toward its line only as far as the way stays clear (never through anyone's room)
+    for (c = 0; c < 2 * n + 2; c++) { x = c < 2 * n ? IV854[c] : c === 2 * n ? lo : hi; if (x < lo || x > hi) continue;   // in someone's room: out by the shortest way
+      for (k = 0; k < n; k++) if (x > IV854[2 * k] + 1e-3 && x < IV854[2 * k + 1] - 1e-3) break;
+      if (k < n) continue; d = x - x0; d = d < 0 ? -d : d; if (d < bd - 1e-3 || (d < bd + 1e-3 && x * pref > best * pref)) { best = x; bd = d; } }
+    return best;
+  }
+  function hash854(i, j) { return (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) & 1023; }
+  function put854(a, x, z, vx, vz, mv, y) { var G = G854, i = G.n; if (i >= G.cap) return -1; G.x[i] = x; G.z[i] = z; G.y[i] = y; G.vx[i] = vx; G.vz[i] = vz; G.mv[i] = mv; G.a[i] = a; var h = hash854(Math.floor(x / C.WAY.CELL), Math.floor(z / C.WAY.CELL)); G.next[i] = G.head[h]; G.head[h] = i; G.n++; return i; }
+  function add724(x, z, ux, uz, y) { if (put854(null, x, z, ux, uz, ux || uz ? 4 : 2, y) >= 0) W854.p724++; }   // world-people.js's townsfolk on their own line: 4 walking (given way to as walkers are), 2 standing
+  function see854() {
+    var W = C.WAY; if (!W.ON) return; var t0 = performance.now(), Ls = st.lists, i, b, L, mk, S = X.S;
+    if (!G854) { var cap = C.CAP.personN + C.CAP.personF + 80; G854 = { head: new Int32Array(1024), next: new Int32Array(cap), x: new Float32Array(cap), z: new Float32Array(cap), y: new Float32Array(cap), vx: new Float32Array(cap), vz: new Float32Array(cap), mv: new Uint8Array(cap), a: new Array(cap), cap: cap, n: 0 }; }
+    var G = G854; G.head.fill(-1); G.n = 0;
+    for (mk = 0; mk < 2; mk++) { L = mk ? Ls.personF : Ls.personN; for (i = 0; i < L.length; i++) { b = L[i]; if (b.dead || b.lx == null) continue;
+      var mv = b.P && (b.k === 'walker' || b.k === 'jogger') ? 1 : 0, hx = Math.sin(b.yaw), hz = Math.cos(b.yaw), sh = mv ? (b.av854 || 0) * b.d : 0;   // its own line: where it is less its sidestep (own-right metres; the path's right is its own right going forward)
+      put854(b, b.lx + hz * sh, b.lz - hx * sh, mv ? hx * b.v : 0, mv ? hz * b.v : 0, mv, b.ly); } }
+    if (window.WFR_PEOPLE724 && WFR_PEOPLE724.each854) WFR_PEOPLE724.each854(add724);
+    if (S && S.pos && foot808Now()) { put854(null, S.pos.x, S.pos.z, 0, 0, 3, S.pos.y); W854.her++; }   // her, on foot: walked round and waited for too (808 still steps them round her)
+    W854.n = G.n; var fr = st.frame;
+    for (i = 0; i < G.n; i++) { if (G.mv[i] !== 1) continue; b = G.a[i]; if (b.dist > C.P_NEAR && (b.id + fr) % 6) { b.f854 = fr; continue; } decide854(b, i); }
+    W854.ms += performance.now() - t0;
+  }
+  function decide854(b, i) {
+    var W = C.WAY, G = G854, px = G.x[i], pz = G.z[i], py = G.y[i], hx = Math.sin(b.yaw), hz = Math.cos(b.yaw), sp = b.vm * (b.boost && st.t - b.scared < 3 ? b.boost : 1), vx = hx * sp, vz = hz * sp;   // its own pace, not its slowed one: the way it wants to go
+    var look = Math.min(9, W.T * sp + 1.2), ax = px + hx * 2.5, az = pz + hz * 2.5, i0 = Math.floor(ax / W.CELL), j0 = Math.floor(az / W.CELL), CL = W.CLEAR, RE = CL + W.STILL;
+    var lo = -W.STILL, hi = W.STILL, n = 0, q = 1, still = 0, stop = 0, follow = 9, cur = (b.av854 || 0) * b.d, kerb = b.P.kind === 'path' ? (b.T.left ? -1 : 1) : -(b.off >= 0 ? 1 : -1) * b.d, keep = b.T.left ? -1 : 1;   // cur: where it has stepped to (own-right m)
+    for (var di = -1; di <= 1; di++) for (var dj = -1; dj <= 1; dj++) for (var j = G.head[hash854(i0 + di, j0 + dj)]; j >= 0; j = G.next[j]) {
+      if (j === i) continue; var dy = G.y[j] - py; if (dy > W.LEVEL || dy < -W.LEVEL) continue;   // on another level (a road over a pool, a bridge): not in its way
+      var rx = G.x[j] - px, rz = G.z[j] - pz, d2 = rx * rx + rz * rz; if (d2 > look * look) continue;
+      var ahead = rx * hx + rz * hz; if (ahead < -0.8) continue;   // well behind it: past
+      var ux = G.vx[j], uz = G.vz[j], wx = ux - vx, wz = uz - vz, w2 = wx * wx + wz * wz, tc = w2 > 1e-4 ? -(rx * wx + rz * wz) / w2 : 0; tc = tc < 0 ? 0 : tc > W.T ? W.T : tc;
+      var cx = rx + wx * tc, cz = rz + wz * tc, dm2 = cx * cx + cz * cz; if (dm2 >= RE * RE) continue;   // they pass clear of each other, even of the most it would step aside
+      var vj = Math.sqrt(ux * ux + uz * uz), mvj = (G.mv[j] === 1 || G.mv[j] === 4) && vj > 0.05, cosA = mvj ? (ux * hx + uz * hz) / vj : 0, inway = dm2 < CL * CL;   // a walker stopped (letting someone by) is walked round like anyone standing
+      if (ahead < -0.2) { if (!mvj) { still = 1; if (n < 32) { var lb = -cx * hz + cz * hx; IV854[2 * n] = lb - CL; IV854[2 * n + 1] = lb + CL; n++; } } continue; }   // just behind it: someone standing that it has passed it keeps clear of until it is a body past (only then back to its line); someone moving behind passes it
+      if (mvj && cosA > -0.5 && cosA < 0.5) {   // crossing its way: the one who would come second lets the other by
+        if (inway) { var aj = -(rx * ux + rz * uz) / vj; if (ahead > aj || (ahead === aj && (!G.a[j] || b.id > G.a[j].id))) { q = Math.min(q, d2 < 2.6 ? 0 : W.SLOW); W854.waits++; } }
+        continue; }
+      var lr = -cx * hz + cz * hx, al = lr < 0 ? -lr : lr;   // where the other will be, to its right (+) or left
+      if (mvj && cosA <= -0.5 && al < CL) { var c = 0.55 * CL + 0.45 * al; if (al > 0.04 ? lr > 0 : keep < 0) { if (lr - c < hi) hi = lr - c; } else if (lr + c > lo) lo = lr + c; }   // head-on: each takes a little over half the room, away from the other (dead ahead, to the side the country keeps)
+      else if (n < 32) { IV854[2 * n] = lr - CL; IV854[2 * n + 1] = lr + CL; n++; }   // anyone else: it keeps CLEAR of where they will be
+      if (!mvj && ahead > 0 && ahead < 1.5 && Math.abs(lr - cur) < 0.55) stop = 1;   // someone standing that it would reach before its step aside is out: it stops for them
+      if (inway) { if (!mvj) still = 1; else if (cosA >= 0.5) { var vf = (ux * hx + uz * hz) / sp; if (vf < follow) follow = vf; }   // the one it catches up: their pace, a share of its own
+        if (d2 < 1 && dm2 < 0.25) q = Math.min(q, 0.3); }   // nearly touching already: slow while it steps
+    }
+    var lim = still ? W.STILL : W.LAT; if (lo < -lim) lo = -lim; if (hi > lim) hi = lim;
+    if (b.P.kind !== 'path') { var wl = (b.off >= 0 ? 1 : -1) * b.d * W.WALL; if (wl > 0) { if (wl < hi) hi = wl; } else if (wl > lo) lo = wl; }   // the wall side of its sidewalk: no further than WALL
+    var want = lo <= hi ? free854(lo, hi, n, still ? kerb : keep, cur) : NaN;
+    if (want !== want) { want = lo > hi ? (lo + hi) / 2 : cur < lo ? lo : cur > hi ? hi : cur; q = Math.min(q, follow < 9 ? Math.max(0, follow * 0.95) : W.SLOW); }   // no room to step round: fall in behind, or slow
+    if (stop) { q = 0; W854.stops++; }
+    var o = b.d * want;   // own-right metres to the path's sideways (its right going forward)
+    b.w854 = o; b.q854 = q; b.f854 = st.frame; W854.decides++; if (b.dist > C.P_NEAR) W854.far++; if (o) W854.steps++; if (q < 1) W854.slows++;
+  }
+  function ease854(a, dt) {   // each step: toward what it last decided (a sidestep, a pace); not decided for a few frames (not drawn), back to its own line and pace
+    if (st.frame - (a.f854 == null ? -1e9 : a.f854) > 6) { a.w854 = 0; a.q854 = 1; }
+    var k = a.k854 == null ? 1 : a.k854, q = a.q854 == null ? 1 : a.q854; k += (q - k) * Math.min(1, dt * (q < k ? 5 : 2)); if (k > 0.999) k = 1; a.k854 = k;
+    var aw = a.av854 || 0, dw = ((a.w854 || 0) - aw) * Math.min(1, dt * 4), lim = C.WAY.LAT_V * dt; a.av854 = aw + (dw > lim ? lim : dw < -lim ? -lim : dw);
+    if (q < 0.2 && k < 0.2) { a.wait854 = (a.wait854 || 0) + dt; if (a.wait854 > C.WAY.WAIT) { a.d = -a.d; a.wait854 = 0; a.q854 = 1; W854.turns++; } } else a.wait854 = 0;   // a stand-off: it turns back
+    if (k < 1) a.ph854 = ((a.ph854 || 0) + (k - 1) * a.rate * dt) % 6283.185307179586;   // the legs' beat slows with it (the shader's phase carried)
+    return k;
+  }
+  function around854(x, z, r, fn) {   // 854's door for world-people.js: this module's people drawn within r m of a point this frame (their own line, their pace), her excluded
+    var G = G854; if (!G || !G.n || !C.WAY.ON) return 0; var cs = C.WAY.CELL, i0 = Math.floor((x - r) / cs), i1 = Math.floor((x + r) / cs), j0 = Math.floor((z - r) / cs), j1 = Math.floor((z + r) / cs), n = 0;
+    for (var ci = i0; ci <= i1; ci++) for (var cj = j0; cj <= j1; cj++) for (var k = G.head[hash854(ci, cj)]; k >= 0; k = G.next[k]) { if (G.mv[k] > 1) continue; var dx = G.x[k] - x, dz = G.z[k] - z; if (dx * dx + dz * dz > r * r) continue; fn(G.x[k], G.z[k], G.vx[k], G.vz[k], G.mv[k], G.y[k]); n++; }
+    return n;
+  }
   function place() {
     if (!st.inited || !st.enabled) return; var t0 = performance.now();
     try {
@@ -615,11 +706,11 @@ window.WFR_LIFE790 = (function () {
       /* people */
       var tn808 = performance.now(), dt808 = Math.min(0.1, (tn808 - (st.pl808 || tn808)) / 1000), foot808 = foot808Now(); st.pl808 = tn808;
       ['personN', 'personF'].forEach(function (mk) { var L = Ls[mk], im2 = M[mk]; for (var q = 0; q < L.length; q++) { var b = L[q], p;
-        if (b.P) { if (mk === 'personN') step808(b, foot808, dt808); p = placeOn(b, b.s, b.off + (b.av808 || 0), 0.04); b.yaw = p.yaw; } else { toLocal(b.T, b.mx, b.mz, Q2); p = { x: Q2[0], y: (b.gy || 0) + 0.02, z: Q2[1] }; b.yaw = yawOf(b.T, Math.sin(b.yaw0), Math.cos(b.yaw0)); if (b.mode === 1 && b.scared) b.yaw += Math.PI; }
+        if (b.P) { if (mk === 'personN') step808(b, foot808, dt808); p = placeOn(b, b.s, b.off + (b.av808 || 0) + (b.av854 || 0), 0.04); b.yaw = p.yaw; } else { toLocal(b.T, b.mx, b.mz, Q2); p = { x: Q2[0], y: (b.gy || 0) + 0.02, z: Q2[1] }; b.yaw = yawOf(b.T, Math.sin(b.yaw0), Math.cos(b.yaw0)); if (b.mode === 1 && b.scared) b.yaw += Math.PI; }
         b.lx = p.x; b.ly = p.y; b.lz = p.z; if (b.fade <= 0.001 && b.fadeTo === 1) b.fade = 0.001; var sc = Math.min(1, b.fade * 3) * (b.size || 1) * (mk === 'personN' ? C.SCALE.person : C.SCALE.personFar);
-        put(im2, n[mk], p.x, p.y, p.z, b.yaw, sc); attr(im2, n[mk], b.ph, b.gait, b.rate, b.mode, b.c1, b.c2, b.c3, b.c4); n[mk]++;
-        if (b.dog && !b.dog.dead && n.dog < M.dog.userData.cap && b.dist < C.P_NEAR * 1.6) { var g = b.dog, gp = placeOn(b, b.s - b.d * 1.4, b.off + (b.off > 0 ? -0.55 : 0.55), 0.02); g.lx = gp.x; g.ly = gp.y; g.lz = gp.z; g.yaw = gp.yaw; g.mx = b.mx; g.mz = b.mz;
-          put(M.dog, n.dog, gp.x, gp.y, gp.z, gp.yaw, (g.size || 1) * Math.min(1, b.fade * 3)); attr(M.dog, n.dog, b.ph * 1.3, 0.7, b.rate * 1.5, 0, g.c1, g.c1, g.c1); n.dog++; } } });
+        put(im2, n[mk], p.x, p.y, p.z, b.yaw, sc); attr(im2, n[mk], b.ph + (b.ph854 || 0), b.k854 < 1 ? b.gait * Math.min(1, b.k854 * 1.6) : b.gait, b.rate, b.mode, b.c1, b.c2, b.c3, b.c4); n[mk]++;   /* 854: slowing, its steps shorten and their beat slows with it */
+        if (b.dog && !b.dog.dead && n.dog < M.dog.userData.cap && b.dist < C.P_NEAR * 1.6) { var g = b.dog, gp = placeOn(b, b.s - b.d * 1.4, b.off + (b.off > 0 ? -0.55 : 0.55) + (b.av854 || 0), 0.02); g.lx = gp.x; g.ly = gp.y; g.lz = gp.z; g.yaw = gp.yaw; g.mx = b.mx; g.mz = b.mz;
+          put(M.dog, n.dog, gp.x, gp.y, gp.z, gp.yaw, (g.size || 1) * Math.min(1, b.fade * 3)); attr(M.dog, n.dog, (b.ph + (b.ph854 || 0)) * 1.3, 0.7, b.rate * 1.5, 0, g.c1, g.c1, g.c1); n.dog++; } } });
       for (i = 0; i < Ls.prop.length; i++) { a = Ls.prop[i]; put(M.prop, n.prop, a.lx, a.ly, a.lz, a.yaw, 1); attr(M.prop, n.prop, 0, 0, 0, 1, W1, W1, W1); n.prop++; }
       /* cars and buses */
       ['car', 'carF', 'bus'].forEach(function (mk) { var L = Ls[mk], im2 = M[mk]; for (var q = 0; q < L.length; q++) { var b = L[q], p = placeOn(b, b.s, b.lane * b.d, 0.32); b.lx = p.x; b.ly = p.y; b.lz = p.z; b.yaw = p.yaw;
@@ -702,6 +793,7 @@ window.WFR_LIFE790 = (function () {
         var ti = performance.now(), until = ti + C.INGEST_MS; while (st.queue.length && performance.now() < until) { if (ingest(st.queue[0], until)) st.queue.shift(); } var im = performance.now() - ti; st.ingestMs += im; if (im > st.ingestMax) st.ingestMax = im;
         st.acc -= dt; if (st.acc <= 0) { st.acc = C.REFRESH; var tr = performance.now(); st.nRef = (st.nRef || 0) + 1; refresh(); tr = performance.now() - tr; if (tr > st.refMax) st.refMax = tr; }
         for (var i = 0; i < st.agents.length; i++) { var a = st.agents[i]; if (!a.dead) stepAgent(a, dt); }
+        see854();   /* 854: who gives way to whom, from where everyone was drawn last frame */
         stepFlocks(dt);
         treat830();
       }
@@ -724,7 +816,7 @@ window.WFR_LIFE790 = (function () {
     var lu = {}, cellsN = 0; st.cells.forEach(function (c) { cellsN++; lu[c.lu] = (lu[c.lu] || 0) + 1; }); var paths = { tram: 0, train: 0, road: 0, path: 0, river: 0 }, wat = { polys: 0, big: 0, cls: {}, loops: 0, gulls: 0, ducks: 0 }; st.tiles.forEach(function (T) { T.paths.forEach(function (P) { paths[P.kind] = (paths[P.kind] || 0) + 1; }); T.water.forEach(function (w) { wat.polys++; if (w.area >= 60000) wat.big++; wat.cls[w.cls] = (wat.cls[w.cls] || 0) + 1; }); (T.cells || []).forEach(function (c) { wat.loops += c.loops.length; wat.gulls += c.gulls.length; wat.ducks += c.ducks.length; }); });
     return { inited: st.inited, enabled: st.enabled, fault: st.fault, why: st.why, mode: st.mode, t: +st.t.toFixed(2), hour: +st.hour.toFixed(2), night: +st.night.toFixed(2), tiles: st.tiles.size, tilesIn: st.tilesIn, queue: st.queue.length, cells: cellsN, lu: lu, paths: paths,
       agents: st.agents.length, byKind: byK, water: wat, flocks: fl, loops: st.loops.length, n: n, draws: draws, tris: Math.round(tris), caps: C.CAP, scatters: st.scatters, gullVeers: st.gullVeers, lastScatter: st.lastScatter, agl: st.agl != null ? +st.agl.toFixed(1) : null,
-      ms: { n: ms.length, med: q(0.5), p95: q(0.95), max: +st.msMax.toFixed(3) }, ingest: { ms: +st.ingestMs.toFixed(1), max: +st.ingestMax.toFixed(2) }, refMax: +(st.refMax || 0).toFixed(2), nRef: st.nRef || 0, filled: st.filled, nActive: st.cells.size, frame: st.frame, placeMax: +(st.placeMax || 0).toFixed(2), programs: X && X.renderer ? X.renderer.info.programs.filter(function (p) { return /life790/.test(p.cacheKey || ''); }).length : null, listenFault: st.listenFault, hookFault: st.hookFault,
+      ms: { n: ms.length, mean: ms.length ? +(ms.reduce(function (s, v) { return s + v; }, 0) / ms.length).toFixed(4) : null, med: q(0.5), p95: q(0.95), max: +st.msMax.toFixed(3) }, ingest: { ms: +st.ingestMs.toFixed(1), max: +st.ingestMax.toFixed(2) }, refMax: +(st.refMax || 0).toFixed(2), nRef: st.nRef || 0, filled: st.filled, nActive: st.cells.size, frame: st.frame, placeMax: +(st.placeMax || 0).toFixed(2), programs: X && X.renderer ? X.renderer.info.programs.filter(function (p) { return /life790/.test(p.cacheKey || ''); }).length : null, listenFault: st.listenFault, hookFault: st.hookFault, way854: { on: C.WAY.ON, decides: W854.decides, far: W854.far, steps: W854.steps, slows: W854.slows, waits: W854.waits, turns: W854.turns, n: W854.n, her: W854.her, p724: W854.p724, stops: W854.stops, ms: +W854.ms.toFixed(1) },
       g830: (function () { var g = { courses: 0, greens: 0, dts: 0, golfCells: 0, regions: {} }; st.tiles.forEach(function (T) { g.courses += T.golf.length; g.greens += T.greens.length; g.dts += T.dts.length; if (T.reg) g.regions[T.reg] = (g.regions[T.reg] || 0) + 1; (T.cells || []).forEach(function (c) { if (c.golfPts.length) g.golfCells++; }); }); g.treated = st.treated || 0; g.lastTreat = st.lastTreat || null; return g; })() }; }
   function drawn(kind) {   // what SHIPS: read back from the instance buffers, with each point's lat/lon
     var out = [], f = st.f; for (var k in st.mesh) { if (kind && k !== kind) continue; var im = st.mesh[k], A = im.instanceMatrix.array; if (!im.visible) continue; for (var i = 0; i < im.count; i++) { var o = i * 16, x = A[o + 12], z = A[o + 14], ll = f ? WFR_WORLD.toLatLon(f, x, z) : null; var ga = im.geometry.attributes; out.push({ k: k, x: x, y: A[o + 13], z: z, s: Math.hypot(A[o], A[o + 1], A[o + 2]), lat: ll && ll.lat, lon: ll && ll.lon, mode: ga.iA790.array[i * 4 + 3], wear: ga.iC4790.array[i * 4 + 3], head: [ga.iC4790.array[i * 4], ga.iC4790.array[i * 4 + 1], ga.iC4790.array[i * 4 + 2]], c1: [ga.iC1790.array[i * 3], ga.iC1790.array[i * 3 + 1], ga.iC1790.array[i * 3 + 2]], c2: [ga.iC2790.array[i * 3], ga.iC2790.array[i * 3 + 1], ga.iC2790.array[i * 3 + 2]] }); } } return out; }
@@ -736,6 +828,6 @@ window.WFR_LIFE790 = (function () {
         if (!best || d < best.d) best = { d: +d.toFixed(2), kind: P.kind, cls: P.cls, sub: P.sub || null, w: P.w }; } }); });
     return best; }
   function tramLines() { var n = 0, sub = 0, len = 0; st.tiles.forEach(function (T) { T.paths.forEach(function (P) { if (P.kind === 'tram') { n++; len += P.len; if (P.sub === 'tram' || P.sub === 'light_rail') sub++; } }); }); return { n: n, fromMap: sub, km: +(len / 1000).toFixed(2) }; }
-  return { C: C, init: init, tick: tick, peek: peek, drawn: drawn, outfit830: function (reg, r) { var a = {}; outfit830(reg, r, a); a.skin = hex(pick(r, SKIN830[REGSKIN[reg]] || SKIN.all)); return a; }, dts830: function () { var o = []; st.tiles.forEach(function (T) { T.dts.forEach(function (P) { var w = T.ll(P.win[0], P.win[1]); o.push({ name: P.name, tile: T.key, win: [w.lat, w.lon], len: Math.round(P.len), stops: Array.from(P.stops).map(function (v) { return +v.toFixed(1); }) }); }); }); return o; }, near: near, solid808: solid808, lensOut808: lensOut808, get: get, flocksNear: flocksNear, pathsNear: pathsNear, onLine: onLine, tramLines: tramLines, hourOf: hourOf, resetMs: function () { st.ms = []; st.msMax = 0; st.ingestMax = 0; st.refMax = 0; st.placeMax = 0; },
+  return { C: C, init: init, tick: tick, peek: peek, drawn: drawn, outfit830: function (reg, r) { var a = {}; outfit830(reg, r, a); a.skin = hex(pick(r, SKIN830[REGSKIN[reg]] || SKIN.all)); return a; }, dts830: function () { var o = []; st.tiles.forEach(function (T) { T.dts.forEach(function (P) { var w = T.ll(P.win[0], P.win[1]); o.push({ name: P.name, tile: T.key, win: [w.lat, w.lon], len: Math.round(P.len), stops: Array.from(P.stops).map(function (v) { return +v.toFixed(1); }) }); }); }); return o; }, near: near, solid808: solid808, lensOut808: lensOut808, around854: around854, keepsLeft: function (lat, lon) { return inBoxes(LEFT, lat, lon); }, reset854: function () { for (var k in W854) W854[k] = 0; }, get: get, flocksNear: flocksNear, pathsNear: pathsNear, onLine: onLine, tramLines: tramLines, hourOf: hourOf, resetMs: function () { st.ms = []; st.msMax = 0; st.ingestMax = 0; st.refMax = 0; st.placeMax = 0; },
     set enabled(v) { st.enabled = !!v; if (!v) for (var k in st.mesh) { st.mesh[k].count = 0; st.mesh[k].visible = false; } }, get enabled() { return st.enabled; } };
 })();
