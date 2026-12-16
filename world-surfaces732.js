@@ -67,22 +67,68 @@ window.WFR_SURF732 = (function () {
     S805.LINE = { L0: 0.03, W: 0.45, WASH: 1.5, BEND: 0.9, T: [3, 6.5, 10.5], TW: 0.16, TK: [0.75, 0.6, 0.45], TB: [2.6, 1.1] };   /* 805g (DRAFT, metres): the surf line where the ground colour's blue minus red is L0 (sand below 0, the sea's water above ~0.1), its half width W, its wash WASH, its bend BEND; the spent-foam lines T behind it, TW half wide, their strengths TK, bent TB by the 12 m and 5 m maps */
   S805.GRADE = { HOME_KM: [25, 60], DEEP: [0.6, 0.8, 0.72], DEEP_B: [0.6, 0.7], STORM: [0.2, 0.29, 0.3], SKY: 0.3, DEEP_K: 1 };
   S805.WAVES = { L: [110, 79, 61, 46, 35, 27, 21], TURN: [0, 24, -31, 47, -55, 12, -18], W: [0.742, 0.571, 0.467, 0.371, 0.297, 0.245, 0.2], G: 0.45, P: 0.8 };
+  /* 805 STEP A, LIGHT IT (Itachi's plan on row 805, "the sea is painted, not lit"; Su 42, Dec 1 2026). Standard only: Classic's program text is unchanged, byte for byte.
+     The seven waves become a surface, not paint: each wave's slope is summed exactly beside its sine (its height times k times the cosine), so every pixel of
+     the sea has a true normal. A wave too fine for the pixel (under ~2.5 pixels a wavelength), or past 754's fade far off, leaves the normal and hands its
+     mean-square slope to the roughness, so the sun's path widens with distance the way a real glitter path does (the idea of LEAN/Toksvig variance
+     transfer; no code taken). Then, before the air's fog: Schlick's Fresnel (F0 0.02, water), the sky in the water (the air's colour at the horizon, then the
+     sky dome's own stops, which the page passes once a game-second), the sun or the moon where she really sees it (SKY_DIR: the shadow light never drops
+     under ~14 deg, so a low sun's path would sit in the wrong place), and teal light through the thin backs of the crests, strongest looking toward the sun.
+     Borrowed: the shape of three.js r128 Water.js (MIT: Fresnel over a reflected sky, a sun term on the bent normal), minus its mirror pass. No texture, no
+     new program, no new memory. One GLSL for the travel sea, the far sea and the island's home sea (textures.js), so no seam steps.
+     H: metres of sea per unit of the waves' sum (times the mood's swell, uD805b.z: 1 clear to 2.4 storm); M0: the mean-square slope of the chop too small to
+     draw (times the swell); VAR: the seven waves' own mean-square slope per unit of H (all of it lost far off; 1.19: their groups' mean swell, squared);
+     FILT: a wave leaves the normal from L/6 to L/2.5 metres a pixel; NV: the least view cosine the sun's term divides by (no blow-up at the horizon); CREST:
+     the waves' sum over which a crest backs teal; K: the sky's, the sun's and the crests' strengths and the share of the painted swell light kept, LIVE in uL805
+     (a bench or his eye retunes them without a recompile; 0 0 0 1 is the guard's plant: the sea exactly as it was before step A). Every number DRAFT.
+     M0 WAS 0.004 (a glassy calm), and the gate's seams806 B1 caught it (Su 42, Dec 1): from 260 m straight down the sun drew a few crisp white loops on the seven
+     long waves, a swimming pool's glints (stripe 2.96 / 4.26 against master's 0.25, limit 1), where master drew one broad glare. A real sea's chop is far rougher:
+     Cox and Munk's sun-glitter measurements give a mean-square slope of 0.003 + 0.00512 x the wind (m/s), 0.029 at a 5 m/s trade wind, and the seven waves draw
+     only 0.011 of it (VAR at a clear day's swell), so the chop we never draw is about 0.02 at 5 m/s and 0.025 at a typical Caribbean trade wind of 6-7 m/s (their total 0.036 at 6.5 m/s).
+     At 0.02 the sun from 260 m became a field of soft glints across the waves (real glitter; B1 open sea 0.90, east shore 1.27: B1 reads the glints' lean along
+     the crests). 0.025 is the trade wind's own number, not a guard's. A storm's 2.4 swell makes it 0.06 plus the waves' 0.063: Cox and Munk's figure near 23 m/s.
+     M0 FOLLOWS THE PIXEL (Su 42's hand-over, Dec 2; the deep sea's milky haze Obito flagged): 0.025 put ALL the chop in the roughness even where a pixel is 3 cm
+     wide, so a high sun spread one broad lobe over the near deep sea (its saturation 0.39 against the painted sea's 0.999). In Phillips' saturation range the
+     chop's slope variance is the same in every octave, so only the waves too short for the pixel to draw (under FILT[0] x mpp, where the seven waves leave the
+     normal too) are roughness: the share ln(FILT[0] x mpp / CH[0]) / ln(CH[1] / CH[0]), from the 1 cm capillaries to the seven waves' shortest, never under
+     CH[2]: ~0.0094 at 3 cm a pixel, 0.017 at 0.3 m (seams806 B1's 260 m view), the whole 0.025 past 3.5 m. Written once a pixel to gM805, which the late
+     block and the rings' Fresnel estimate (fe805) read. ONLY WHERE THE SEA DRAWS ITS RIPPLES (Dec 2, the finisher): the far and home seas carry a ripple bump
+     in their normal, so the pixel shows that chop there; the ground's travel sea draws none (its normal is up, the seven waves only), so its chop stays whole
+     in the roughness. Measured 6 m off Portland Point at dusk: the footprint's 0.0094 made the near swells mirrors, their backs crisp dark bands across the
+     sun's path. SEA_H (m): the water laid over the ground (lakes, lagoons, rivers) is lit only this near the sea. HI (deg; Obito's REDIRECT, Dec 2): on the
+     travel sea only, the lit sun fades out as the sun climbs from HI[0] to HI[1] and 754's painted glints come back by the same fade (gH805). That sea draws
+     no ripples, so toward a high sun its glitter could only be smeared into a haze (saturation 0.41 from 30 m against the painted 0.91); the ripple bump that
+     would let it sparkle is owed on 805. Low suns keep the lit path; the far and home seas are unchanged.
+     SOFT, FAR (Su 45, Dec 16; Obito asked for the flicker over HOME): looking low toward the sun the glint came out up to ~60 times white, so the path clipped to
+     flat white cut-outs with stair-stepped edges, and far off a thin dark gap between two of them blinked: over a 45-frame dusk flight at 120 m, 0.25% of
+     the sea's samples flashed for one frame (0.10% by over 80 levels), the painted sea 0.00. Now the sun is laid over the sea like light on film, by two standard curves (borrowed): Reinhard's,
+     s / (1 + s / SOFT), then the film exposure curve, 1 - exp(-s), in each colour, so the core is hot, the edges are soft and keep the sun's colour, and nothing clips. And the seven
+     waves leave the normal sooner (FAR, pixels a wavelength: whole above FAR[0], gone under FAR[1]), since a glint this sharp turns on and off inside a
+     tenth of a wave; their slope goes to the roughness as before. The chop's own share (gm805) still reads FILT. Same flight after: one-frame flashes
+     0.11% against the painted sea's 0.03%, all of them the rims of dark gaps sliding by a pixel (Obito, Dec 16); noon at 260 m 0.71% of jumps of any kind against
+     the painted sea's 1.39%. sun805 L5 holds the colour; no check holds FAR (owed on 805). */
+  S805.LIT = { ON: !CL806, H: 1.0, F0: 0.02, M0: 0.025, FILT: [6, 2.5], FAR: [16, 6], SOFT: 7, NV: 0.1, CREST: [0.3, 1.6], TEAL: [0.0, 0.11, 0.085], K: [1, 1, 1, 0.5], CH: [0.01, Math.min.apply(null, S805.WAVES.L), 0.3], SEA_H: [2, 5], HI: [15, 30] };
+  S805.LIT.VAR = 0.5 * 1.19 * S805.LIT.H * S805.LIT.H * S805.WAVES.L.reduce(function (s, L, j) { var wk = S805.WAVES.W[j] * 2 * Math.PI / L; return s + wk * wk; }, 0);
+  function hi805(n) { var H = S805.LIT.HI; return 'smoothstep( ' + n(Math.sin(H[0] * Math.PI / 180)) + ', ' + n(Math.sin(H[1] * Math.PI / 180)) + ', uSun805.y )'; }   /* 0 under HI[0] deg of sun, 1 over HI[1] (Obito, Dec 2) */
+  function gm805(n, whole) { var C = S805.LIT.CH; return 'gM805 = ' + n(S805.LIT.M0) + ' * uD805b.z' + (whole ? ';' : ' * clamp( log( max( mpp805, 0.0001 ) * ' + n(S805.LIT.FILT[0] / C[0]) + ' ) * ' + n(1 / Math.log(C[1] / C[0])) + ', ' + n(C[2]) + ', 1.0 );'); }   /* M0 by the pixel's footprint (above), needs mpp805; whole on a sea that draws no ripples (the ground's) */
   var U805 = { uD805a: { value: [1, 0, 1, 0] }, uD805b: { value: [1, 0, 1, 0] }, uP805: { value: [0, 0, 0, 0] }, uF805: { value: 0 }, uR805: { value: [0, 0] }, uV805: { value: 0 }, uS805: { value: new Float32Array(28) }, uW805: { value: [0, 0, 0, 0] } }, w805 = { a: 0, cap: 0, foam: 0, dir: 0, light: 0, rain: 0, river: 0, grey: 0, sets: 0 };   /* still until the page sets a mood: Classic (frozen) never does. uS805: the seven waves (x, z of the way each runs, its phase, unused) */
+  if (S805.LIT.ON) { U805.uSun805 = { value: [0, 1, 0, 0] }; U805.uSkyA805 = { value: [0.62, 0.74, 0.86] }; U805.uSkyB805 = { value: [0.42, 0.62, 0.86] }; U805.uSkyC805 = { value: [0.25, 0.47, 0.8] }; U805.uL805 = { value: S805.LIT.K.slice() }; }   /* step A (Standard only): the sun or the moon toward her sky's real one (w: its strength through the cloud; 0 until the page passes it), the dome's stops at ~5 deg, ~32 deg and the zenith (a day sky until the page passes them), the live strengths */
   function set805() { var d = w805.dir, D = U805.uD805a.value, E = U805.uD805b.value, P = U805.uP805.value, Q = U805.uS805.value, V = S805.WAVES;
     for (var i = 0; i < 3; i++) { var a = d + S805.TURN[i] * Math.PI / 180, x = Math.sin(a), z = Math.cos(a), k = 2 * Math.PI / S805.L[i], w = Math.sqrt(9.81 * k), ph = ((x * o754[0] + z * o754[1]) * k - w * t754) % (2 * Math.PI);
       if (i < 2) { D[i * 2] = x; D[i * 2 + 1] = z; } else { E[0] = x; E[1] = z; } P[i] = ph; }
     for (var j = 0; j < 7; j++) { var aj = d + V.TURN[j] * Math.PI / 180, xj = Math.sin(aj), zj = Math.cos(aj), kj = 2 * Math.PI / V.L[j], wj = Math.sqrt(9.81 * kj); Q[j * 4] = xj; Q[j * 4 + 1] = zj; Q[j * 4 + 2] = ((xj * o754[0] + zj * o754[1]) * kj - wj * t754) % (2 * Math.PI); Q[j * 4 + 3] = 0; }
     E[2] = w805.a; E[3] = w805.cap; P[3] = w805.light; U805.uF805.value = w805.foam; U805.uR805.value[0] = w805.rain; U805.uR805.value[1] = t754 % 1000; U805.uV805.value = w805.river; U805.uW805.value[0] = w805.grey; U805.uW805.value[1] = w805.sets ? S805.GRADE.DEEP_K : 0; }   /* 805f: uW805 x the weather's grey, y the deep's grade */
-  var HEAD754 = 'uniform sampler2D uSea754; uniform vec4 uA754; uniform vec4 uB754; uniform float uK754; uniform vec4 uD805a; uniform vec4 uD805b; uniform vec4 uP805; uniform float uF805; uniform vec2 uR805; uniform float uV805; uniform vec4 uS805[ 7 ]; uniform vec4 uW805;\n';
+  var HEAD754 = 'uniform sampler2D uSea754; uniform vec4 uA754; uniform vec4 uB754; uniform float uK754; uniform vec4 uD805a; uniform vec4 uD805b; uniform vec4 uP805; uniform float uF805; uniform vec2 uR805; uniform float uV805; uniform vec4 uS805[ 7 ]; uniform vec4 uW805;\n' + (S805.LIT.ON ? 'uniform vec4 uSun805; uniform vec3 uSkyA805; uniform vec3 uSkyB805; uniform vec3 uSkyC805; uniform vec4 uL805; vec2 gS805; float gV805; float gK805; float gC805; float gM805; float gH805;\n' : '');   /* step A: the live uniforms, and six globals the waves write and the late block reads (the surface's slope, the roughness it could not draw, the lit weight, the crests, the chop's roughness at this pixel, the travel sea's high-sun fade) */
   function set754() { if (typeof set805 === 'function') set805(); for (var i = 0; i < 4; i++) { var r = S754.R[i], x = o754[0] + S754.V[i][0] * t754, z = o754[1] + S754.V[i][1] * t754, a = (r[0] * x + r[1] * z) / S754.L[i], b = (r[0] * z - r[1] * x) / S754.L[i], o = i < 2 ? U754.uA754.value : U754.uB754.value, k = (i % 2) * 2; o[k] = a - Math.floor(a); o[k + 1] = b - Math.floor(b); } }
-  function text754(q, eye, mask, open, deep, foamMask, foamGate) {   // the GLSL: q the world xz (vec2), eye the true camera (vec3), mask 1 on the sea, open 1 by the open sea (the shore foam's; '1.0' if not given). Writes diffuseColor
+  function text754(q, eye, mask, open, deep, foamMask, foamGate, litMask) {   // the GLSL: q the world xz (vec2), eye the true camera (vec3), mask 1 on the sea, open 1 by the open sea (the shore foam's; '1.0' if not given). Writes diffuseColor. litMask (step A, Standard only): where the water is lit, if not mask (754's ripples skip the shallows; the light must not)
     open = open || '1.0'; deep = deep || '9.0';   /* deep (805f): the ground's depth read, its colour's green over blue (deep under DEEP_B); the home sea passes none: never deep */
     var n = function (x) { return (+x).toFixed(7); }, read = function (i, o) { var r = S754.R[i]; return 'texture2D( uSea754, vec2( ' + n(r[0]) + ' * q754.x + ' + n(r[1]) + ' * q754.y, ' + n(-r[1]) + ' * q754.x + ' + n(r[0]) + ' * q754.y ) * ' + n(1 / S754.L[i]) + ' + ' + o + ' ).r'; }, w = function (i, v) { return n(S754.W[i]) + ' * ( ' + v + ' - ' + n(S754.MEAN) + ' )'; }, c = S754.FOAM;
     return ['{ vec2 q754 = ' + q + '; float s754 = max( 1.0, ' + eye + '.y / ' + n(S754.HS) + ' ), d754 = length( vec3( q754.x - ' + eye + '.x, ' + eye + '.y, q754.y - ' + eye + '.z ) );',
       '  float k754 = uK754 * ( ' + mask + ' ) * ( 1.0 - smoothstep( ' + n(S754.FADE0) + ' * s754, ' + n(S754.FADE1) + ' * s754, d754 ) );',
       /* 805f: the deep's teal-green and the weather's grey, at every distance (the far sea too), before the swell's light, the white tops and the foam */
       /* 805g: the metres a pixel spans, and (ground only) the metres from the soft waterline, positive seaward: screen derivatives, read here at the top level (never inside a branch) */
-      '  float mpp805 = max( length( dFdx( q754 ) ), length( dFdy( q754 ) ) );',
+      '  float mpp805 = max( length( dFdx( q754 ) ), length( dFdy( q754 ) ) );' + (!S805.LIT.ON ? '' :   /* step A: 754's fade alone (the waves leave the normal with it), the globals' starting values (flat, all the waves' slope lost to the roughness), and the lit weight: the sea's own mask once the page has set a mood. Never the fade: the far sea reflects the sky most of all */
+        '\n  float fd805 = 1.0 - smoothstep( ' + n(S754.FADE0) + ' * s754, ' + n(S754.FADE1) + ' * s754, d754 ); gS805 = vec2( 0.0 ); gC805 = 0.0; gV805 = ' + n(S805.LIT.VAR) + ' * uD805b.z * uD805b.z; gK805 = clamp( ' + (litMask || mask) + ', 0.0, 1.0 ) * step( 0.001, uK754 ) * step( 0.001, uD805b.z ); ' + gm805(n, !!litMask) + ' gH805 = ' + (litMask ? hi805(n) : '0.0') + ';'),   /* litMask: the ground's call, the one sea with no ripple bump (its late block's normal is up), so its roughness keeps the whole chop */
       /* 805g: the surf is measured on the ground's own vertex colour, blue minus red (foamMask): linear inside each triangle, so its gradient in the WORLD (the
          screen-to-world Jacobian) is exact, the same at every pixel of a triangle and at its edges, and the metres to the line are true; it is read only inside the
          coast's own blend (foamGate, 755b's soft sea mask, 0.01-0.99), so open water never draws a line. Tried and cut on the way, each looked at at 60 m and 300 m:
@@ -107,19 +153,19 @@ window.WFR_SURF732 = (function () {
          paints the water from its 0.5), where k754 is 0: every other term here is weighted by k754 or the mask, so there only the surf line's edge draws, faded
          out by 0.3. Gated on k754 alone, the line was cut along the painted edge's pixel staircase and only its seaward half showed, a dash on every step:
          Kingston Harbour's DOTTED line (kingston-harbour-inner-60m, the foam on and off at 5x zoom) */
-      '  if ( k754 > 0.002' + (foamMask ? ' || ( fg805 > 0.3 && dm805 < 3.0 && uF805 > 0.0 && uK754 > 0.0 )' : '') + ' ) {',
+      '  if ( k754 > 0.002' + (S805.LIT.ON ? ' || gK805 > 0.002' : '') + (foamMask ? ' || ( fg805 > 0.3 && dm805 < 3.0 && uF805 > 0.0 && uK754 > 0.0 )' : '') + ' ) {',   /* step A: the lit water's waves run on the shallows too (every paint line in here is k754's, so nothing paints there; only the normal is made) */
       '    float b754 = ' + read(1, 'uA754.zw') + ', a754 = ' + read(0, CL806 ? 'uA754.xy' : 'uA754.xy + ( b754 - 0.89 ) * vec2( 2.5, -1.9 )') + ', c754 = ' + read(2, 'uB754.xy') + ', e754 = ' + read(3, 'uB754.zw') + ';',
       '    diffuseColor.rgb *= 1.0 + k754 * clamp( ' + w(0, 'a754') + ' + ' + w(1, 'b754') + ' + ' + w(2, 'c754') + ' + ' + w(3, 'e754') + ', ' + n(-S754.LO) + ', ' + n(S754.HI) + ' );',
-      '    float f754 = ' + n(S754.CAP) + ' * smoothstep( 0.955, 0.995, b754 ) * smoothstep( 0.93, 0.97, c754 ) + ' + n(S754.GLINT) + ' * smoothstep( 0.975, 1.0, a754 ) * smoothstep( 0.9, 0.97, b754 );',
+      '    float f754 = ' + n(S754.CAP) + ' * smoothstep( 0.955, 0.995, b754 ) * smoothstep( 0.93, 0.97, c754 ) + ' + n(S754.GLINT) + (S805.LIT.ON ? ' * ( 1.0 - uL805.y * ( 1.0 - gH805 ) )' : '') + ' * smoothstep( 0.975, 1.0, a754 ) * smoothstep( 0.9, 0.97, b754 );',
       '    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( ' + n(c[0]) + ', ' + n(c[1]) + ', ' + n(c[2]) + ' ), k754 * min( f754, 1.0 ) );',
       /* 805: the swells (their light, the sun on their crests, white tops in a storm) and the foam where the sea meets the land */
       /* 805e: seven waves; gA the 151 m map, gB the 613 m map, each about -1.5..1.5 (the map: mean 0.886, sd 0.024, measured): one swells a wave's group, the other bends its crest */
       '    float gA805 = clamp( ( b754 - 0.886 ) * 40.0, -1.5, 1.5 ), gB805 = clamp( ( c754 - 0.886 ) * 40.0, -1.5, 1.5 ), s805 = 0.0;',
-      S805.WAVES.L.map(function (L, j) { var V = S805.WAVES, g = j % 2 ? 'gA805' : 'gB805', h = j % 2 ? 'gB805' : 'gA805', sg = j % 3 === 1 ? ' - ' : ' + ';
+      S805.LIT.ON ? waves805lit(n) : S805.WAVES.L.map(function (L, j) { var V = S805.WAVES, g = j % 2 ? 'gA805' : 'gB805', h = j % 2 ? 'gB805' : 'gA805', sg = j % 3 === 1 ? ' - ' : ' + ';
         return '    s805 += ' + n(V.W[j]) + ' * clamp( 1.0 + ' + n(V.G) + ' * ' + g + ', 0.3, 1.7 ) * sin( dot( q754, uS805[ ' + j + ' ].xy ) * ' + n(2 * Math.PI / L) + ' + uS805[ ' + j + ' ].z' + sg + n(V.P) + ' * ' + h + ' );'; }).join('\n'),
-      '    diffuseColor.rgb *= 1.0 + k754 * uD805b.z * ' + n(S805.LIGHT) + ' * s805;',
-      '    diffuseColor.rgb += vec3( -0.01, 0.03, 0.018 ) * ( k754 * uD805b.z * uP805.w * smoothstep( 0.2, 1.4, s805 ) );',   /* 805e: the crests a lighter teal-green (DRAFT) */
-      '    diffuseColor.rgb += vec3( 0.95, 0.97, 1.0 ) * ( k754 * uD805b.z * uP805.w * ' + n(S805.GLINT) + ' * smoothstep( 1.1, 1.7, s805 ) * smoothstep( 0.9, 0.98, b754 ) );',
+      '    diffuseColor.rgb *= 1.0 + k754 * uD805b.z * ' + n(S805.LIGHT) + (S805.LIT.ON ? ' * uL805.w' : '') + ' * s805;',   /* step A: the painted swell light kept at uL805.w (the lit surface carries the waves now; a crest's thinner water stays a little lighter) */
+      '    diffuseColor.rgb += vec3( -0.01, 0.03, 0.018 ) * ( k754 * uD805b.z * uP805.w * smoothstep( 0.2, 1.4, s805 )' + (S805.LIT.ON ? ' * ( 1.0 - uL805.z )' : '') + ' );',   /* step A: the painted teal gives way to the crests' real backlight (uL805.z) */   /* 805e: the crests a lighter teal-green (DRAFT) */
+      '    diffuseColor.rgb += vec3( 0.95, 0.97, 1.0 ) * ( k754 * uD805b.z * uP805.w * ' + n(S805.GLINT) + (S805.LIT.ON ? ' * ( 1.0 - uL805.y * ( 1.0 - gH805 ) )' : '') + ' * smoothstep( 1.1, 1.7, s805 ) * smoothstep( 0.9, 0.98, b754 ) );',
       /* 805e: the white tops broken (the 37 m map's flecks), not whole crests gated by the 613 m map (which clumped them on the lattice) */
       '    float w805 = k754 * uD805b.w * ' + n(S805.CAP) + ' * smoothstep( 0.95, 1.55, s805 ) * smoothstep( 0.884, 0.93, a754 );',
       /* 805e: foam streaks lying along the wind (rough weather only): the water map's top flecks read long down the wind (45 m) and narrow across it (5 m),
@@ -152,6 +198,7 @@ window.WFR_SURF732 = (function () {
          even 3% tint, under one 8-bit step: from 400 m up water805 R2 saw no ring in the top half of the sea (sh3 0 in bands 0-5), so they still stopped.
          Now the rings are drawn on cells that grow with distance (5 m near, doubling wherever a cell would be under 8 pixels, two sizes blended so no edge shows):
          every ring stays a few pixels across and at least a pixel thin, to the haze. Same program, no new texture, two cell reads in rain only. */
+      (!S805.LIT.ON ? '' : '    float fe805; { float nf805 = clamp( ' + eye + '.y / max( d754, 0.05 ), 0.0, 1.0 ), mf805 = gM805 + gV805, gf805 = ( 1.0 - nf805 ) * ( 1.0 - nf805 ) * sqrt( 0.5 * mf805 ), cf805 = 1.0 - min( nf805 + gf805, 1.0 ); fe805 = ( ' + n(S805.LIT.F0) + ' + ' + n(1 - S805.LIT.F0) + ' * cf805 * cf805 * cf805 * cf805 * cf805 ) * gK805 * uL805.x; }\n') +   /* step A: the share of the paint the late block's reflection will cover here (its own Fresnel for the flat sea: the same F0, roughness and grazing shift) */
       '    if ( uR805.x > 0.01 ) { float lf805 = log2( max( 1.0, mpp805 * 8.0 / 5.0 ) ), kl805 = floor( lf805 ), tl805 = lf805 - kl805, ring805 = 0.0;',
       '      for ( int i805 = 0; i805 < 2; i805++ ) { float lv805 = kl805 + float( i805 ), C805 = 5.0 * exp2( lv805 ); vec2 g805 = q754 / C805, c805 = floor( g805 ), f805 = fract( g805 ) - 0.5; float h805 = fract( sin( dot( c805 + 17.0 * lv805, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );',
       '      vec2 o805 = ( vec2( fract( h805 * 7.13 ), fract( h805 * 3.71 ) ) - 0.5 ) * 0.5; float ph805 = fract( uR805.y * 0.9 + h805 * 13.7 ), r805 = ph805 * 0.42;',
@@ -159,28 +206,116 @@ window.WFR_SURF732 = (function () {
          sea's own swell fades: each ring line at least ~a pixel wide (rw805, in the 5 m cell's units) and fainter by as much, so a far ring is small and faint and
          its average is the same; where a ring is under ~2 pixels it eases into that average (0.031 of the cells ringing), so there is no edge and no shimmer. */
       '      float rw805 = max( 0.035, 1.1 * mpp805 / C805 ); ring805 += ( 1.0 - smoothstep( 0.0, rw805, abs( length( f805 - o805 ) - r805 ) ) ) * ( 1.0 - ph805 ) * step( h805, uR805.x ) * clamp( 0.06 / rw805, 0.5, 1.0 ) * ( i805 == 0 ? 1.0 - tl805 : tl805 ); }',
-      '      ring805 *= clamp( ' + mask + ', 0.0, 1.0 );',
+      '      ring805 *= clamp( ' + mask + ', 0.0, 1.0 );' + (!S805.LIT.ON ? '' : '\n' +
+      /* step A (Standard only): the lit sea lays the sky's reflection over the paint, so a ring painted here showed by (1 - Fresnel) of its old strength; far off
+         that halved the rings water805 R2 counts (band 2 at 1,500 m: 0.035 on master, 0.017 lit) and broke #164's "the drops on the water now reach as far as you
+         can see". The rings are an art device (a real ring is far under a pixel there), so they are boosted by exactly what the reflection takes: the late block's
+         own Fresnel for the flat sea at this pixel (the same F0, roughness and grazing shift), so a lit ring shows as strong as #164's. Clear weather: never run */
+      '      ring805 = min( ring805 / max( 1.0 - fe805, 0.4 ), 1.0 / 0.55 );'),
       '      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.86, 0.93, 0.98 ), ring805 * 0.55 ); }',
-      '    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( ' + n(c[0]) + ', ' + n(c[1]) + ', ' + n(c[2]) + ' ), min( w805 + e805, 0.9 ) );',
+      /* step A (Standard only): the white tops and the surf lines are whitewater lying on the surface too, and the reflection thinned them by the same share as
+         the rings; boosted by that exact share, so they show as strong as before step A (#164's far surf line among them). NOT a witness for this: water805 C1's
+         white-top count, which counts the storm's rain rings, not white tops (with every white top removed it stays green, on master too: row 852) */
+      '    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( ' + n(c[0]) + ', ' + n(c[1]) + ', ' + n(c[2]) + ' ), min( ' + (S805.LIT.ON ? '( w805 + e805 ) / max( 1.0 - fe805, 0.4 )' : 'w805 + e805') + ', 0.9 ) );',
       '  } }'].join('\n');
   }
   function deep805() {   /* 805f: the ground's depth read (green over blue), plus 9 (never deep) within HOME_KM of home; the pixel's latitude and longitude from 779's frame (world-look755b.js) */
     var H = (window.WFR_WORLD && window.WFR_WORLD.HOME) || { lat: 16.5, lon: -77.0 }, k = S805.GRADE.HOME_KM, c = Math.cos(H.lat * Math.PI / 180);
     return 'vColor.g / max( vColor.b, 0.01 ) + 9.0 * ( 1.0 - smoothstep( ' + k[0].toFixed(1) + ', ' + k[1].toFixed(1) + ', 111.2 * length( vec2( uOcA779.x + uOcA779.z * vW712t.x + uOcA779.w * vW712t.y - ' + H.lat.toFixed(4) + ', ( uOcA779.y + uOcB779.x * vW712t.x + uOcB779.y * vW712t.y - ' + H.lon.toFixed(4) + ' ) * ' + c.toFixed(5) + ' ) ) ) )'; }
   function uniforms754(sh) { for (var k in U754) sh.uniforms[k] = U754[k]; for (var k2 in U805) sh.uniforms[k2] = U805[k2]; }
+  /* 805 STEP A, LIGHT IT: the GLSL, kept in one place (S805.LIT above says what each number is). Standard only: in Classic none of this is ever written. */
+  var n805 = function (x) { return (+x).toFixed(7); };
+  function rd754(i, o) { var r = S754.R[i], n = n805; return 'texture2D( uSea754, vec2( ' + n(r[0]) + ' * q754.x + ' + n(r[1]) + ' * q754.y, ' + n(-r[1]) + ' * q754.x + ' + n(r[0]) + ' * q754.y ) * ' + n(1 / S754.L[i]) + ' + ' + o + ' ).r'; }   /* 754's layer read (text754's own, for the home sea's block) */
+  function waves805lit(n) {   /* the seven waves, the same sum s805 term for term, each with its exact slope; a wave too fine for the pixel (FAR) or past 754's fade (fd805) leaves the normal, and its mean-square slope goes to the roughness (gV805). Needs q754, mpp805, fd805, gA805, gB805, s805 declared */
+    var V = S805.WAVES, Fl = S805.LIT.FAR;
+    return ['    float hl805 = ' + n(S805.LIT.H) + ' * uD805b.z; gV805 = 0.0;'].concat(V.L.map(function (L, j) { var g = j % 2 ? 'gA805' : 'gB805', h = j % 2 ? 'gB805' : 'gA805', sg = j % 3 === 1 ? ' - ' : ' + ', k = n(2 * Math.PI / L);
+      return '    { float pj805 = dot( q754, uS805[ ' + j + ' ].xy ) * ' + k + ' + uS805[ ' + j + ' ].z' + sg + n(V.P) + ' * ' + h + ', aj805 = ' + n(V.W[j]) + ' * clamp( 1.0 + ' + n(V.G) + ' * ' + g + ', 0.3, 1.7 ), kj805 = aj805 * ' + k + ' * hl805, fj805 = fd805 * ( 1.0 - smoothstep( ' + n(L / Fl[0]) + ', ' + n(L / Fl[1]) + ', mpp805 ) );\n' +
+        '      s805 += aj805 * sin( pj805 ); gS805 += ( kj805 * fj805 * cos( pj805 ) ) * uS805[ ' + j + ' ].xy; gV805 += 0.5 * kj805 * kj805 * ( 1.0 - fj805 * fj805 ); }'; }), ['    gC805 = smoothstep( ' + n(S805.LIT.CREST[0]) + ', ' + n(S805.LIT.CREST[1]) + ', s805 ) * fd805;']).join('\n');
+  }
+  function late805(q, eye, eyeH, nb) {   /* the late block, before the air's fog: q the world xz, eye the true camera, eyeH her height over the water, nb the surface's own normal in the world (the ground has none: up; a Phong sea's carries its near ripples' bump) */
+    var n = n805, L = S805.LIT, F0 = n(L.F0), F1 = n(1 - L.F0);
+    return ['  if ( gK805 > 0.002 ) {',
+      '    vec3 v805 = normalize( vec3( ' + eye + '.x - ' + q + '.x, max( ' + eyeH + ', 0.05 ), ' + eye + '.z - ' + q + '.y ) );',   // to her eye, the sea flat at the water's level (754's own d754)
+      '    vec3 n805 = normalize( ' + nb + ' + vec3( -gS805.x, 0.0, -gS805.y ) );',   // the true surface: the seven waves' slopes on the surface's own normal
+      /* Schlick's Fresnel (F0 0.02, water) and the reflected ray, on a sea rougher than the pixel shows: seen low, the facets she can see lean toward her (the
+         rest hide behind them), so a rough sea far off reflects less, and a higher, bluer sky, than a mirror would (Bruneton, Neyret and Holzschuch 2010, the idea
+         only): the view cosine and the ray's height are raised by the unseen slope (its RMS along her view, sqrt(m/2)), most at a grazing look, none looking down.
+         Without it the far sea went nearly as pale as the air (74% sky at 5 km from 300 m, worked by hand Dec 1) */
+      '    float nv805 = clamp( dot( n805, v805 ), 0.0, 1.0 ), m805 = gM805 + gV805, gz805 = ( 1.0 - nv805 ) * ( 1.0 - nv805 ) * sqrt( 0.5 * m805 ), c805 = 1.0 - min( nv805 + gz805, 1.0 ), fr805 = ' + F0 + ' + ' + F1 + ' * c805 * c805 * c805 * c805 * c805;',
+      '    vec3 r805 = reflect( -v805, n805 ); float ry805 = clamp( r805.y + 2.0 * gz805, 0.0, 1.0 );',
+      '#ifdef USE_FOG',
+      '    vec3 sk805 = fogColor;',
+      '#else',
+      '    vec3 sk805 = uSkyA805;',
+      '#endif',
+      '    sk805 = mix( mix( mix( sk805, uSkyA805, smoothstep( 0.0, 0.094, ry805 ) ), uSkyB805, smoothstep( 0.094, 0.536, ry805 ) ), uSkyC805, smoothstep( 0.536, 1.0, ry805 ) );',   // the dome's own stops (the page's skyTick: the air at the horizon, ~5 deg, ~32 deg, the zenith)
+      '    vec3 lc805 = vec3( 0.0 );',
+      '#if NUM_DIR_LIGHTS > 0',
+      '    lc805 = directionalLights[ 0 ].color;',   // the sun's (or at night the moon's) colour and strength, as the game lights everything else
+      '#endif',
+      '    vec3 l805 = uSun805.xyz, h805 = normalize( l805 + v805 + vec3( 0.0, 0.0001, 0.0 ) );',
+      '    float nh805 = clamp( dot( n805, h805 ), 0.01, 1.0 ), nn805 = nh805 * nh805, t805 = min( ( 1.0 - nn805 ) / nn805, 40.0 * m805 ), vh805 = 1.0 - clamp( dot( v805, h805 ), 0.0, 1.0 );',
+      /* Beckmann on the half vector (tan^2 kept under 40 m, where it is 0 anyway, so a phone's mediump never makes 0/0), Schlick on it, over 4 n.v; its pi cancels three's light units (irradiance = pi x colour).
+         THE SWELLS' BACKS (Su 42's #165 finisher, Dec 2): the sun was cut by step( n.l ), all or nothing, so at a low sun every swell's back slope (the sun under
+         its own tangent) showed as a flat dark shape with a hard edge across the path: the "dark holes" left after the shallows fix. Not the water laid over the
+         ground: with every overlay hidden at the same moment, 0 of the path's cells changed, dawn and dusk, at sun805's spot. Now Smith's shadowing for this
+         roughness (Walter et al. 2007's fit for Beckmann; the formula only): the chop's facets see the sun fade out smoothly as the slope turns away, so a back
+         slope darkens softly, as on a real swell, and a sea under a high sun is untouched (1.0 once the sun stands ~10-17 deg over the slope, by its roughness) */
+      '    float nl805 = dot( n805, l805 ), al805 = max( nl805, 0.0 ) / sqrt( m805 * max( 1.0 - nl805 * nl805, 0.0001 ) ), sh805 = al805 < 1.6 ? ( 3.535 * al805 + 2.181 * al805 * al805 ) / ( 1.0 + 2.276 * al805 + 2.577 * al805 * al805 ) : 1.0;',
+      '    float sp805 = uL805.y * uSun805.w * ( ' + F0 + ' + ' + F1 + ' * vh805 * vh805 * vh805 * vh805 * vh805 ) * exp( -t805 / m805 ) * ( 1.0 + t805 ) * ( 1.0 + t805 ) / ( 4.0 * m805 * max( nv805, ' + n(L.NV) + ' ) ) * smoothstep( -0.02, 0.06, l805.y ) * sh805 * ( 1.0 - gH805 );',
+      '    float bk805 = clamp( dot( -v805, l805 ), 0.0, 1.0 ); bk805 *= bk805 * bk805;',   // looking toward the sun: the light through the crests' thin backs
+      '    vec3 tl805 = vec3( ' + L.TEAL.map(n).join(', ') + ' ) * ( uL805.z * gC805 * ( 0.3 + 0.7 * bk805 ) * ( 1.0 - fr805 ) * smoothstep( -0.05, 0.1, l805.y ) );',
+      /* the sky over the water by Fresnel, alpha-aware (the home sea is see-through near the island: the reflection lies on top of what shows through), then the sun and the crests on top */
+      '    float a0805 = gl_FragColor.a, f805 = fr805 * gK805 * uL805.x, a1805 = f805 + ( 1.0 - f805 ) * a0805;',
+      /* the sun over it all (SOFT above): its light rises softly and never clips, and covers what is under it by as much as it shines */
+      '    vec3 su805 = lc805 * sp805; su805 = gK805 * ( 1.0 - exp( -su805 / ( 1.0 + max( su805.r, max( su805.g, su805.b ) ) * ' + n(1 / L.SOFT) + ' ) ) );',
+      '    a1805 = mix( a1805, 1.0, max( su805.r, max( su805.g, su805.b ) ) );',
+      '    gl_FragColor.rgb = ( min( f805 * sk805 + ( 1.0 - f805 ) * a0805 * gl_FragColor.rgb + gK805 * lc805 * tl805, vec3( 1.0 ) ) * ( 1.0 - su805 ) + su805 ) / max( a1805, 0.001 );',
+      '    gl_FragColor.a = a1805; }'].join('\n');
+  }
+  function litWire805(fs, q, eye, eyeH, nb, phong, who) {   /* wire the late block before the fog; on a Phong sea its own highlight goes where the sea is lit, so the sun is drawn once, where it really is */
+    var a = '#include <aomap_fragment>', f = '#include <fog_fragment>';
+    if (fs.indexOf(f) < 0 || (phong && fs.indexOf(a) < 0)) { st.faults.push('sea805 lit: an anchor is missing on the ' + who + ', not lit'); return fs; }
+    if (phong) fs = fs.replace(a, 'reflectedLight.directSpecular *= 1.0 - gK805 * uL805.y;\n' + a);
+    n754.lit = (n754.lit || 0) + 1;
+    return fs.replace(f, late805(q, eye, eyeH, nb) + '\n' + f);
+  }
+  function litHome805(sh, water) {   /* the island's home sea (textures.js dressSea calls this from its own onBeforeCompile, Standard only): the same waves, sky, sun and crests as the far sea and the travel sea, so the seams never step (climb712's fade, seams806). Her eye under the water: nothing changes (the bright ceiling stays as it was) */
+    if (!S805.LIT.ON || !ON || !sh || !sh.uniforms) return false;
+    var fs = sh.fragmentShader, a = '#include <aomap_fragment>', f = '#include <fog_fragment>', q = 'vQ806', n = n805, eh = '( cameraPosition.y - ' + n(water || 0) + ' )', L = S805.LIT;
+    if (fs.indexOf(a) < 0 || fs.indexOf(f) < 0 || fs.indexOf('varying vec2 ' + q + ';') < 0 || fs.indexOf('#include <normal_fragment_begin>') < 0) { st.faults.push('sea805 lit: an anchor is missing on the home sea, not lit'); return false; }
+    uniforms754(sh);
+    var waves = ['{ vec2 q754 = ' + q + '; float s754 = max( 1.0, ' + eh + ' / ' + n(S754.HS) + ' ), d754 = length( vec3( q754.x - cameraPosition.x, ' + eh + ', q754.y - cameraPosition.z ) );',
+      '  float mpp805 = max( length( dFdx( q754 ) ), length( dFdy( q754 ) ) ), fd805 = 1.0 - smoothstep( ' + n(S754.FADE0) + ' * s754, ' + n(S754.FADE1) + ' * s754, d754 );',
+      '  float b754 = ' + rd754(1, 'uA754.zw') + ', c754 = ' + rd754(2, 'uB754.xy') + ', s805 = 0.0;',   // the 151 m and 613 m layers: the waves' groups and bends, as on the far sea
+      '  gS805 = vec2( 0.0 ); gC805 = 0.0; gV805 = ' + n(L.VAR) + ' * uD805b.z * uD805b.z; gK805 = step( 0.001, uK754 ) * step( 0.001, uD805b.z ) * step( 0.0, ' + eh + ' ); ' + gm805(n) + ' gH805 = 0.0;',
+      '  if ( gK805 > 0.0 && fd805 > 0.002 ) { float gA805 = clamp( ( b754 - 0.886 ) * 40.0, -1.5, 1.5 ), gB805 = clamp( ( c754 - 0.886 ) * 40.0, -1.5, 1.5 );',
+      waves805lit(n),
+      '  } }',
+      'reflectedLight.directSpecular *= 1.0 - gK805 * uL805.y;'].join('\n');
+    sh.fragmentShader = HEAD754 + fs.replace(a, waves + '\n' + a).replace(f, late805(q, 'cameraPosition', eh, 'inverseTransformDirection( normal, viewMatrix )') + '\n' + f);
+    n754.lit = (n754.lit || 0) + 1;
+    return true;
+  }
+  function hex805(h, o) { var v = typeof h === 'number' ? h : parseInt(String(h).replace('#', ''), 16); if (!isFinite(v)) return; o[0] = ((v >> 16) & 255) / 255; o[1] = ((v >> 8) & 255) / 255; o[2] = (v & 255) / 255; }
   function patch754(sh, map) {   // the open sea's Phong program (the page calls this from its onBeforeCompile; the key carib712sea-phong stays)
     var a = 'vR712k = smoothstep( 700.0, 3000.0, d712 );', b = '#include <color_fragment>';
     if (!ON) return false; if (!map || sh.vertexShader.indexOf(a) < 0 || sh.fragmentShader.indexOf(b) < 0) { st.faults.push('sea754: an anchor or the water map is missing, not patched'); return false; }
     U754.uSea754.value = map; U754.uK754.value = S754.AMP; uniforms754(sh); set754(); n754.patched++;
     sh.vertexShader = 'varying vec2 vW754;\n' + sh.vertexShader.replace(a, a + ' vW754 = position.xz;');
     sh.fragmentShader = HEAD754 + 'varying vec2 vW754; uniform vec3 uEye712;\n' + sh.fragmentShader.replace(b, b + '\n' + text754('vW754', 'uEye712', '1.0'));
+    if (S805.LIT.ON) sh.fragmentShader = litWire805(sh.fragmentShader, 'vW754', 'uEye712', 'uEye712.y', 'inverseTransformDirection( normal, viewMatrix )', true, 'far sea');   /* step A: the far sea lit (its bump, faded flat by 180 m, under the waves' slopes) */
     return true;
   }
   var sea754 = { patch: patch754, shift: function (dx, dz) { o754[0] -= dx; o754[1] -= dz; n754.shifts++; set754(); if (window.WFR_LOOK755B) window.WFR_LOOK755B.shift(dx, dz); }, tick: function (t) { t754 = t; set754(); },
     amp: function (k) { U754.uK754.value = U754.uSea754.value ? S754.AMP * k : 0; },
     mood805: function (a, cap, foam, dir, light, rain, river, grey) { rain = rain || 0; river = river == null ? foam : river; grey = grey || 0; if (w805.a === a && w805.cap === cap && w805.foam === foam && w805.dir === dir && w805.light === light && w805.rain === rain && w805.river === river && w805.grey === grey && w805.sets) return; w805.a = a; w805.cap = cap; w805.foam = foam; w805.dir = dir; w805.light = light; w805.rain = rain; w805.river = river; w805.grey = grey; w805.sets++; set805(); },   /* 805; 805b: rain; 805d: the rivers; 805f: the weather's grey (0 clear) */
     grade805: function (k) { S805.GRADE.DEEP_K = k; set805(); },   /* 805f (bench): the deep's grade, 1 as built; water805 D1 reads it with and without */
-    peek805: function () { return { S: S805, mood: Object.assign({}, w805), D: U805.uD805a.value.slice().concat(U805.uD805b.value.slice()), P: U805.uP805.value.slice(), foam: U805.uF805.value }; }, peek: function () { return { on: ON, amp: U754.uK754.value, patched: n754.patched, shifts: n754.shifts, off: o754.slice() }; } };
+    sun805: function (x, y, z, k) { if (!S805.LIT.ON) return; var s = U805.uSun805.value; s[0] = +x || 0; s[1] = +y || 0; s[2] = +z || 0; s[3] = k == null ? 1 : Math.max(0, Math.min(1, +k || 0)); },   /* step A: the sun or the moon where she sees it (the page's SKY_DIR, each frame); k its strength through the cloud (1 - WX.k) */
+    sky805: function (a, b, c) { if (!S805.LIT.ON) return; hex805(a, U805.uSkyA805.value); hex805(b, U805.uSkyB805.value); hex805(c, U805.uSkyC805.value); },   /* step A: the sky dome's stops at ~5 deg, ~32 deg and the zenith (the page's skyTick, once a game-second) */
+    lit805: function (sky, sun, teal, paint) { if (!S805.LIT.ON) return null; var K = U805.uL805.value; if (sky != null) K[0] = +sky; if (sun != null) K[1] = +sun; if (teal != null) K[2] = +teal; if (paint != null) K[3] = +paint; return K.slice(); },   /* step A (bench, his eye): the live strengths; lit805(0, 0, 0, 1) is the plant, the sea exactly as it was before step A; lit805() reads them */
+    lit: litHome805,   /* step A: textures.js's home sea */
+    peek805: function () { return { S: S805, mood: Object.assign({}, w805), D: U805.uD805a.value.slice().concat(U805.uD805b.value.slice()), P: U805.uP805.value.slice(), foam: U805.uF805.value, lit: S805.LIT.ON ? { K: U805.uL805.value.slice(), sun: U805.uSun805.value.slice(), sky: [U805.uSkyA805.value.slice(), U805.uSkyB805.value.slice(), U805.uSkyC805.value.slice()], wired: n754.lit || 0 } : null }; }, peek: function () { return { on: ON, amp: U754.uK754.value, patched: n754.patched, shifts: n754.shifts, off: o754.slice() }; } };
   function canvasTex(fill, size) { var c = document.createElement('canvas'); c.width = c.height = size; var g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = fill; g.fillRect(0, 0, size, size); var t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return { t: t, c: c, g: g }; }
   function load(src, done, fail) { var im = new Image(); im.onload = function () { try { done(im); } catch (e) { fail(e); } }; im.onerror = function () { fail(new Error('decode')); }; im.src = src; }
 
@@ -204,7 +339,11 @@ window.WFR_SURF732 = (function () {
     sh.fragmentShader = (window.WFR_LOOK755B ? window.WFR_LOOK755B.head() : '') + HEAD754 + 'uniform vec3 uEye712t; uniform sampler2D uGr732; uniform vec3 uGrK732; uniform float uDet732; varying float vD732; varying vec2 vR805;\n' + sh.fragmentShader
       .replace(fA, [
         'float sh732 = 1.0;',
-        'float m754 = uDet732 * smoothstep( 0.0, 0.03, diffuseColor.b - diffuseColor.g ) * smoothstep( 0.05, 0.12, diffuseColor.b - diffuseColor.r );',   // 754: the sea by its colour: blue over green and over red (737's ramp and the photo's water; the land never is)
+        'float m754 = uDet732 * smoothstep( 0.0, 0.03, diffuseColor.b - diffuseColor.g ) * smoothstep( 0.05, 0.12, diffuseColor.b - diffuseColor.r );' + (!S805.LIT.ON ? '' : ' float mL805 = uDet732 * max( smoothstep( 0.05, 0.12, diffuseColor.b - diffuseColor.r ), smoothstep( 0.05, 0.12, vColor.b - vColor.r ) );' +
+          (window.WFR_LOOK755B && window.WFR_LOOK755B.head() ? ' mL805 = max( mL805, ( 1.0 - uDet732 ) * smoothstep( 0.05, 0.12, vColor.b - vColor.r ) * ( 1.0 - smoothstep( ' + f(S805.LIT.SEA_H[0]) + ', ' + f(S805.LIT.SEA_H[1]) + ', vH755.x ) ) );' : '')),   /* step A (Su 42's hand-over, Dec 2): the water laid over the ground (world-features.js's lakes, lagoons and rivers, uDet732 0, shared with the grey roads) stayed painted while the sea round it was lit; lit now where it is blue over red and within SEA_H m of the sea (755b's vH755.x: its vertices' height), so no mountain lake or river changes. NOT the dark shape in the low sun's path off Portland Point the hand-over blamed on it: hiding every such mesh at the same moment changes 0 of the path's cells (the finisher, Dec 2); that shape was the swells' backs (late805's shadowing, and the ground's roughness: gm805) */   // 754: the sea by its colour: blue over green and over red (737's ramp and the photo's water; the land never is)
+        /* step A (Su 42, Dec 1; Obito's REDIRECT on #165): the light used 754's mask, and "blue over green" calls the turquoise shallows not-sea (green as much as
+           blue), so a low sun's path had flat, stair-stepped holes on every shoal south of Jamaica. Water is water: mL805 lights it wherever it is blue over red,
+           in the photo or in 737's ramp (the vertex colour: smooth, no texel steps; the shore foam's own test), never sand or green land (red over blue) */
         window.WFR_LOOK755B ? window.WFR_LOOK755B.text('m754', 'uDet755', 'uEye712t', 'vD732') : '',   // 755b: the sea in the main sea's colours, the land in the photos' grain and the island's palette
         '{ float k732 = uDet732 * ( 1.0 - m754 ) * ( 1.0 - smoothstep( ' + f(C.FADE0) + ', ' + f(C.FADE1) + ', vD732 ) )' + (window.WFR_LOOK755B && window.WFR_LOOK755B.head() ? ' * ( 1.0 - 0.75 * sand755o )' : '') + ';',   /* 805g: the ground photo's grain and relief lie lighter on sand (755b's sand755o): an even beach, not a blotched one */   // grain and relief fade with true distance; 754: a grass photo never lay right on the water
         '  if ( k732 > 0.002 ) {',
@@ -218,7 +357,7 @@ window.WFR_SURF732 = (function () {
         '    sh732 = clamp( ( max( dot( n732, L732 ), 0.0 ) + 0.08 ) / ( max( L732.y, 0.0 ) + 0.08 ), ' + f(C.SH_LO) + ', ' + f(C.SH_HI) + ' );',   // the sun on the bumped normal over the sun on the flat
         '#endif',
         '  } }',
-        text754('vW712t', 'uEye712t', 'm754', window.WFR_LOOK755B && window.WFR_LOOK755B.head() ? 'clamp( vB822 * 5.0, 0.0, 1.0 ) * ( 1.0 - smoothstep( ' + f(S805.SHORE.H[0]) + ', ' + f(S805.SHORE.H[1]) + ', vH755.x ) * max( 1.0 - smoothstep( 0.06, 0.2, 1.0 - vH755.y ), smoothstep( 0.3, 0.6, vW825 ) ) )' : '0.0', window.WFR_LOOK755B && window.WFR_LOOK755B.head() ? deep805() : '9.0', 'vColor.b - vColor.r', window.WFR_LOOK755B && window.WFR_LOOK755B.head() ? 'm754f' : 'm754'),   /* 805f: the depth read, faded out round home (25-60 km: the island's sea meets the travel sea at the gate, 20 km, exactly as before); 805 foam fix: the shore's foam only by the open sea (vB822: 822's beach leave, world712-travel.js, 0 more than 3 km from deep water) and never where the ground stands above the sea (vH755.x over H m: water drawn on land, e.g. Biscayne Bay's flattened 2 m plateau, Miami), unless the shore is steep (a cliff keeps its surf) and the water is the sea's own, not 825's land cover's (vW825) */   /* 805e (Nov 18, Kingston's Palisadoes): the leave is 1 on the sea's vertices and 0 on a land vertex that is no beach (a spit with an airport, a town, a cliff), so across the last cell before such a shore it fell to ~0.1 just where the foam's line sits, and an open coast had no surf at all; read x5 (clamped), it is whole along every shore within 3 km of deep water and still 0 far inland */
+        text754('vW712t', 'uEye712t', 'm754', window.WFR_LOOK755B && window.WFR_LOOK755B.head() ? 'clamp( vB822 * 5.0, 0.0, 1.0 ) * ( 1.0 - smoothstep( ' + f(S805.SHORE.H[0]) + ', ' + f(S805.SHORE.H[1]) + ', vH755.x ) * max( 1.0 - smoothstep( 0.06, 0.2, 1.0 - vH755.y ), smoothstep( 0.3, 0.6, vW825 ) ) )' : '0.0', window.WFR_LOOK755B && window.WFR_LOOK755B.head() ? deep805() : '9.0', 'vColor.b - vColor.r', window.WFR_LOOK755B && window.WFR_LOOK755B.head() ? 'm754f' : 'm754', 'max( m754, mL805 )'),   /* 805f: the depth read, faded out round home (25-60 km: the island's sea meets the travel sea at the gate, 20 km, exactly as before); 805 foam fix: the shore's foam only by the open sea (vB822: 822's beach leave, world712-travel.js, 0 more than 3 km from deep water) and never where the ground stands above the sea (vH755.x over H m: water drawn on land, e.g. Biscayne Bay's flattened 2 m plateau, Miami), unless the shore is steep (a cliff keeps its surf) and the water is the sea's own, not 825's land cover's (vW825) */   /* 805e (Nov 18, Kingston's Palisadoes): the leave is 1 on the sea's vertices and 0 on a land vertex that is no beach (a spit with an airport, a town, a cliff), so across the last cell before such a shore it fell to ~0.1 just where the foam's line sits, and an open coast had no surf at all; read x5 (clamped), it is whole along every shore within 3 km of deep water and still 0 far inland */
         /* 805c RIVERS AND LAKES MOVE: the street map's rivers and lakes (world-features.js: its water colour, laid over the ground with uDet732 = 0) shimmer as they
            run: two of the sea's water maps drift across them at a river's pace, and the sun glints on the crests. A lake's drift is the same way everywhere;
            a river's runs down its own line (805e, below). Only once the page has set the sea's mood (Classic never does) */
@@ -233,6 +372,7 @@ window.WFR_SURF732 = (function () {
         '    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.9, 0.95, 1.0 ), r805 * 0.55 * smoothstep( 0.91, 0.98, ra805 ) * smoothstep( 0.85, 0.96, rb805 ) ); } }',
         fA].join('\n'))
       .replace(fB, 'reflectedLight.directDiffuse *= sh732;\n' + fB);   // the relief lights only the sun's share (the sky's fill stays even)
+    if (S805.LIT.ON) sh.fragmentShader = litWire805(sh.fragmentShader, 'vW712t', 'uEye712t', 'uEye712t.y', 'vec3( 0.0, 1.0, 0.0 )', false, 'ground');   /* step A: the travel sea lit, per pixel (the ground's Lambert lights per vertex, so the light on the water is all here) */
     st.compiled++;
   }
   /* the walls' program (key 'travel712farfeat') is shared by the walls and the pitched clay roofs, and the flat roofs ride in the walls' mesh:

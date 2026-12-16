@@ -801,7 +801,8 @@ window.WFR_TEX = (function () {
           /* 806 seam b: the 90x repeat broken: a second read at 0.377 the size, turned 37 degrees, both shades the first and pushes it about (a warp),
              so no two tiles are alike and none line up, from above or far off; the bump reads through the same warp. The ripples and their bump calm
              with distance (no bands in the middle distance, no glitter net far off). SEA806.frag above, shared with the far sea since 805 (Nov 28) */
-          sh.fragmentShader = 'varying vec2 vQ806;\n' + SEA806.frag(sh.fragmentShader.replace('#include <dithering_fragment>', '  gl_FragColor.a = mix( gl_FragColor.a, 1.0, smoothstep( ' + SEA806.OPQ0.toFixed(1) + ', ' + SEA806.OPQ1.toFixed(1) + ', max( abs( vQ806.x ), abs( vQ806.y ) ) ) );\n#include <dithering_fragment>'), 'length( vViewPosition )'); }; }
+          sh.fragmentShader = 'varying vec2 vQ806;\n' + SEA806.frag(sh.fragmentShader.replace('#include <dithering_fragment>', '  gl_FragColor.a = mix( gl_FragColor.a, 1.0, smoothstep( ' + SEA806.OPQ0.toFixed(1) + ', ' + SEA806.OPQ1.toFixed(1) + ', max( abs( vQ806.x ), abs( vQ806.y ) ) ) );\n#include <dithering_fragment>'), 'length( vViewPosition )');
+          if (window.WFR_SURF732 && WFR_SURF732.sea754 && WFR_SURF732.sea754.lit) WFR_SURF732.sea754.lit(sh, water); }; }   /* 805 step A (Su 42, Dec 1 2026): the home sea lit by the same waves, sky, sun and crests as the far sea and the travel sea (world-surfaces732.js), so no seam steps; Standard only */
       m.needsUpdate = true;
       const t = m.map, t0 = now();
       if (t) sea.onBeforeRender = function () {   // the drift: slow, two-way, never a jump
