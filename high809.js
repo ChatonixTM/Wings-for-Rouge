@@ -37,11 +37,11 @@ window.WFR_HIGH809 = (function () {
   'use strict';
   var MI = 1609.344;
   var C = { FAST_Y: 2500, FAST_V: 1000, CLIMB: 1000, DOME_MI: 3100, EDGE_MI: 12000, FT: 3.28084, MPH: 2.236936, K: 1 / 800, SKY0: 20000, SKY1: 200000,
-    DISC0: 120000, DISC1: 300000, STAR0: 60000, STAR1: 600000, RISE_Y: 100000, NSTARS: 1800, GAP: 20000, SUN_MI: 3000, LIGHT_MI: 32, JUNE_MI: 4600, DEC_MI: 7800, MONTH: 29.530589, TILT: 23.44, CITY_MS: 500, AHEAD_S: 6 };
+    DISC0: 120000, DISC1: 300000, LOAD_Y: 70000, DROP_Y: 40000, RETRY_MS: 20000, STAR0: 60000, STAR1: 600000, RISE_Y: 100000, NSTARS: 1800, GAP: 20000, SUN_MI: 3000, LIGHT_MI: 32, JUNE_MI: 4600, DEC_MI: 7800, MONTH: 29.530589, TILT: 23.44, CITY_MS: 500, AHEAD_S: 6 };
   C.DOME = C.DOME_MI * MI; C.EDGE = C.EDGE_MI * MI; C.DEG = C.EDGE / 180;   /* the disc: 12,000 mi from the Pole to the rim, every degree from the Pole 66.7 mi */
   var TODAY = [[1800, 60], [6000, 600], [20000, 6000], [60000, 18000]], FAST = [[1800, 60], [C.FAST_Y, C.FAST_V], [20000, 6000], [60000, 18000]];
   var PAPER = { src: 'assets/gleason/gleason-1892-disc-2048.jpg', cx: 1009, cy: 1021, r: 869, s: 4.7765, a: -89.775 * Math.PI / 180, px: 2048 };   /* world712-mapview.js PAPER725 */
-  var X = null, st = { on: false, city: 0, cityWant: 0, cityAt: 0, cityName: '', ll: null, topNamed: false, rises: 0, hk: 0, sk: 0, ceil: C.DOME, frames: 0, tex: false, hid: false, err: null };
+  var X = null, st = { on: false, city: 0, cityWant: 0, cityAt: 0, cityName: '', ll: null, topNamed: false, rises: 0, hk: 0, sk: 0, ceil: C.DOME, frames: 0, tex: false, texAt: 0, hid: false, err: null };
 
   function smooth(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   function curve(K, y) { if (y <= K[0][0]) return K[0][1]; if (y >= K[K.length - 1][0]) return K[K.length - 1][1];
@@ -131,7 +131,7 @@ window.WFR_HIGH809 = (function () {
   }
   function rise() {
     var S = X.S, T = X.T; if (!T || !T.on || S.mode !== 'fly') return; var c = st.ceil, left = c - 1000 - S.pos.y; if (left <= 0) return;
-    S.pos.y = c - 1000; S.pitch = 0; st.rises++;
+    S.pos.y = c - 1000; S.pitch = 0; st.rises++; st.paperAt = 0; paper(true);   /* 859: the pill jumps the climb, so the scan is asked for at once */
     /* 7: the clock moves by what the climb would have taken at the game's own pace (its dawns counted the way the clock counts them, crossing 150) */
     var secs = left / C.CLIMB, CY = X.cycle || 2700, u = secs * (X.daySpeed || 4.5) * (S.timeScale == null ? 1 : S.timeScale), c0 = S.clock;
     var n = Math.floor((c0 + u - 150) / CY) - Math.floor((c0 - 150) / CY); S.clock = (c0 + u) % CY; S.lastClock = S.clock; S.dawns = (S.dawns || 0) + Math.max(0, n);
@@ -170,8 +170,7 @@ window.WFR_HIGH809 = (function () {
     var disc = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ map: tex, vertexColors: true, side: THREE.BackSide, opacity: 0 }, blend)));
     disc.renderOrder = -8.4; disc.frustumCulled = false; disc.visible = false;
     var discG = new THREE.Group(); discG.add(disc);
-    if (location.protocol === 'file:') st.err = 'paper: a file page cannot hand the scan to WebGL'; else { var im = new Image(); im.onload = function () { tex.image = im; tex.needsUpdate = true; st.tex = true; try { if (X.renderer.initTexture) X.renderer.initTexture(tex); } catch (e) { /* uploaded on its first draw */ } };
-    im.onerror = function () { st.err = 'paper'; }; im.src = PAPER.src; }
+    if (location.protocol === 'file:') st.err = 'paper: a file page cannot hand the scan to WebGL';   /* 859: the scan itself comes with the climb (paper()) */
     /* the stars set in the dome: points on the dome's own surface over the whole disc, its turn once a day round the Pole */
     var n = C.NSTARS, p = new Float32Array(n * 3), s7 = 809, rnd = function () { s7 = (s7 * 16807) % 2147483647; return s7 / 2147483647; };
     for (var k = 0; k < n; k++) { var rr = C.EDGE * Math.sqrt(rnd()) * 0.995, aa = rnd() * Math.PI * 2; p[k * 3] = Math.cos(aa) * rr; p[k * 3 + 1] = domeAt(rr); p[k * 3 + 2] = Math.sin(aa) * rr; }
@@ -189,13 +188,28 @@ window.WFR_HIGH809 = (function () {
     /* compiled now, at load (the page's own renderer.compile): never a program in play */
     try { g.visible = true; disc.visible = true; X.renderer.compile(X.scene, X.camera); } catch (e) { /* the first frame compiles instead */ } g.visible = false;
   }
+  /* 859 (the room for a bigger city): the scan, held only while she is high. It is read and sent to the card from C.LOAD_Y (a climb is never faster than 1 km/s, so it has 50 s before the disc first
+     shows at C.DISC0; a notch over 60 km because "Fly there" cruises 60 km over the ground and never needs it) and let go under C.DROP_Y: the card's copy, the image and its decoded picture. Until
+     it is there st.tex is false, which keeps the disc hidden and the ground whole as it always did; if it comes late (a save that wakes her up there) the disc fades in over a second, never a pop.
+     One Texture object all along, so never a new program; offline it comes from the worker's own install list, as before */
+  var NOTHING = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';   /* one clear pixel: an image given this lets its big picture go at once */
+  function paper(want) {
+    var L = st.L; if (!L || want === !!L.im) return;
+    if (!want) { var im0 = L.im; L.im = null; st.tex = false; im0.onload = im0.onerror = null; L.tex.dispose(); L.tex.image = undefined; im0.src = NOTHING; st.drops = (st.drops || 0) + 1; return; }
+    if (location.protocol === 'file:' || performance.now() < (st.paperAt || 0)) return;
+    var im = L.im = new Image(); st.loads = (st.loads || 0) + 1;
+    im.onload = function () { if (L.im !== im) return; L.tex.image = im; L.tex.needsUpdate = true; st.tex = true; st.texAt = performance.now(); if (st.err === 'paper') st.err = null; try { if (X.renderer.initTexture) X.renderer.initTexture(L.tex); } catch (e) { /* uploaded on its first draw */ } };
+    im.onerror = function () { if (L.im !== im) return; L.im = null; st.err = 'paper'; st.paperAt = performance.now() + C.RETRY_MS; };   /* asked again while she is still high */
+    im.src = PAPER.src;
+  }
   var DEEP = null, BLACK = null;
   function frame(camera) {
     if (!X || !st.L) return; st.frames++;
     var S = X.S, T = X.T, L = st.L, out = !!(T && T.on), y = S.pos.y;
     if (out && T.f) { try { st.ll = X.W.toLatLon(T.f, S.pos.x, S.pos.z); } catch (e) { st.ll = null; } }
     st.ceil = out ? ceilHere() : C.DOME - C.GAP;
-    var sk = out && !X.classic() ? smooth(C.SKY0, C.SKY1, y) : 0, hk = out && st.tex ? smooth(C.DISC0, C.DISC1, y) : 0, rk = out ? smooth(C.STAR0, C.STAR1, y) : 0; st.sk = sk; st.hk = hk;
+    if (out && y > C.LOAD_Y) paper(true); else if (!out || y < C.DROP_Y) paper(false);   /* 859 */
+    var sk = out && !X.classic() ? smooth(C.SKY0, C.SKY1, y) : 0, hk = out && st.tex ? smooth(C.DISC0, C.DISC1, y) * Math.min(1, (performance.now() - st.texAt) / 1000) : 0, rk = out ? smooth(C.STAR0, C.STAR1, y) : 0; st.sk = sk; st.hk = hk;
     L.g.visible = sk > 0.001;
     /* 6: the world's own ground fades out over the disc (it would only be fog from up here), then goes */
     var gm = T && T.st && T.st.material, hide = hk >= 0.999;
@@ -253,7 +267,7 @@ window.WFR_HIGH809 = (function () {
   }
   function climb(vy) { return st.on ? Math.min(vy, C.CLIMB) : vy; }
   function top(def) { return st.on ? st.ceil : def; }
-  function peek() { return { on: st.on, city: +st.city.toFixed(3), cityWant: st.cityWant, cityName: st.cityName, ceil: Math.round(st.ceil), sk: +st.sk.toFixed(3), hk: +st.hk.toFixed(3), tex: st.tex, rises: st.rises,
+  function peek() { return { on: st.on, city: +st.city.toFixed(3), cityWant: st.cityWant, cityName: st.cityName, ceil: Math.round(st.ceil), sk: +st.sk.toFixed(3), hk: +st.hk.toFixed(3), tex: st.tex, paper: st.L ? { held: !!st.L.im, loads: st.loads || 0, drops: st.drops || 0 } : null, rises: st.rises,
     alt: st.alt && !st.alt.hidden ? st.alt.textContent : null, rise: st.rise && !st.rise.hidden ? st.rise.textContent : null, frames: st.frames, err: st.err, sun: st.sun ? { doy: st.sun.n, dec: +(st.sun.dec / D2R).toFixed(2), H: +(st.sun.H / D2R).toFixed(2), age: +st.sun.age.toFixed(2), el: +(st.sun.el / D2R).toFixed(2), lit: +st.sun.lit.toFixed(3), portal: st.portal } : null, skyC: st.skyC == null ? null : Math.round(st.skyC), lastRise: st.lastRise || null, faded: !!st.faded, litShare: st.litShare == null ? null : +st.litShare.toFixed(3), sunVis: !!(st.L && st.L.sunS.visible), phaseTex: !!(st.pt && X.moonDisc && X.moonDisc.material.map === st.pt), knots: window.WFR_TRAVEL712 ? WFR_TRAVEL712.C.KNOTS.map(function (k) { return k.slice(); }) : null }; }
   return { C: C, init: init, frame: frame, climb: climb, top: top, peek: peek, install: install, domeAt: domeAt, rise: rise, sky: sky, skyClock: skyClock, clockHere: function () { return X ? skyClock(X.S.clock) : 0; }, nightLight: function () { return st.on && st.nl ? st.nl : null; }, sunAt: function (c) { return X ? sunAt(c) : null; } };
 })();

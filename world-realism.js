@@ -38,7 +38,7 @@
    localStorage 'wfr.realism' = 'off': nothing at all (the game as it was); 'notone': everything but the tone map (the guard's plant).   */
 window.WFR_REALISM = (function () {
   'use strict';
-  var C = { EXPO: 0.62, PROBE: 0.7, ENV: 0.3, SAT: 1.25, ROD: 0.5, LIFT: 0.22, PCL: true, DAY_HEMI: 0.38, DAY_SKY: [0xe4 / 255, 0xef / 255, 0xff / 255] };   // DRAFT, tuned on the four guard scenes
+  var C = { EXPO: 0.62, PROBE: 0.7, ENV: 0.3, SAT: 1.25, ROD: 0.5, EYE: [0.06, 0.40], LIFT: 0.22, PCL: true, DAY_HEMI: 0.38, DAY_SKY: [0xe4 / 255, 0xef / 255, 0xff / 255] };   // DRAFT, tuned on the four guard scenes
   var MODE = (function () { try { return localStorage.getItem('wfr.realism') || 'on'; } catch (e) { return 'on'; } })();
   try { var TUNE = JSON.parse(localStorage.getItem('wfr.realism.C') || 'null'); if (TUNE && localStorage.getItem('wfr.debug') === '1') for (var tk in TUNE) if (tk in C) C[tk] = TUNE[tk]; } catch (e) { /* the bench's tuning only (debug saves) */ }
   var ON = MODE !== 'off';
@@ -60,9 +60,11 @@ window.WFR_REALISM = (function () {
       S.emissivemap_fragment = S.emissivemap_fragment + linEText();
       /* THE NIGHT rides in the uniform toneMappingExposure (1 + night amount, set by tick; the exposure itself is the baked EXPO). At night the eye
          loses colour (rod vision): LIT surfaces lean to a moonlit blue-grey by the night amount, brightness kept (the tint's luma is 1). Lit = every
-         shader that includes <lights_pars_begin>; the sky, the stars and the glows (unlit) keep their colour. */
+         shader that includes <lights_pars_begin>; the sky, the stars and the glows (unlit) keep their colour.
+         859 (Su 45, Dec 16): the eye does that in the DARK only. Where there is light it keeps its colours, so a lit window, a lamp's pool, a tail light do too (EYE: from where to where the
+         colours come back, by the light that reaches the eye): every one had gone grey at night, the amber windows a beige. The dark ground is as it was. The guard's control is the bench's tuning, EYE [9, 10]: the old rule */
       S.lights_pars_begin = S.lights_pars_begin + '\n#define WFR_LIT732\n';
-      S.tonemapping_fragment = '#if defined( TONE_MAPPING ) && defined( WFR_LIT732 )\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * vec3( 0.9, 1.0, 1.25 ), clamp( toneMappingExposure - 1.0, 0.0, 1.0 ) * ' + (+C.ROD).toFixed(4) + ' );\n#endif\n' + S.tonemapping_fragment;
+      S.tonemapping_fragment = '#if defined( TONE_MAPPING ) && defined( WFR_LIT732 )\n\t{ float l859 = dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ); gl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( l859 ) * vec3( 0.9, 1.0, 1.25 ), clamp( toneMappingExposure - 1.0, 0.0, 1.0 ) * ' + (+C.ROD).toFixed(4) + ' * ( 1.0 - smoothstep( ' + (+C.EYE[0]).toFixed(3) + ', ' + (+C.EYE[1]).toFixed(3) + ', l859 ) )' + ' ); }\n#endif\n' + S.tonemapping_fragment;
       var f = function (x) { return (+x).toFixed(4); };
       S.tonemapping_pars_fragment = S.tonemapping_pars_fragment.replace(aces, function (m, a, b) {
         return a.replace(/color \*= toneMappingExposure$/, 'color *= ' + f(C.EXPO)) + ' / 0.6;' + b +

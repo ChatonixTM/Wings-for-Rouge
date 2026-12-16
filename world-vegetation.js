@@ -31,7 +31,7 @@
 window.WFR_VEG = (function () {
   'use strict';
   var S853 = function (k, full) { return window.WFR_SAFE853 ? window.WFR_SAFE853.v(k, full) : full; };   /* 853b: the phone's Detail step (safe853.js); at Full every value below is today's, byte for byte */
-  var C = { NEAR: 200, MID: S853('veg.MID', 2600), NEAR_MAX: 7000, MID_MAX: 24000, G_NEAR: 9, G_MID: 18, MOVE: 30, MOVE_MID: 80, BAND: S853('veg.BAND', 480), BAND_MAX: 9000, FALL: 1300, FALL_FAT: 1.8, NEAR_AGL: 900, MID_AGL: 3200, SLICE_MS: 1.6, MID_FAT: 1.35, BM_D: 0.6,
+  var C = { NEAR: 200, MID: S853('veg.MID', 2600), NEAR_MAX: 1600, MID_MAX: 24000, G_NEAR: 9, G_MID: 18, MOVE: 30, MOVE_MID: 80, BAND: S853('veg.BAND', 480), BAND_MAX: 9000, FALL: 1300, FALL_FAT: 1.8, NEAR_AGL: 900, MID_AGL: 3200, SLICE_MS: 1.6, MID_FAT: 1.35, BM_D: 0.6,
     MASK_HI: 256, MASK_LO: 128, MASKS: 96, DIRTY_S: 1.0, ORDER: -9.35, LAYER: 7, SINK: 0.4, SEA: 0.5 };
   var M_LAT = 111320, D2R = Math.PI / 180;
   /* the classes (priority = the number: the forest wins an overlap) */
@@ -322,7 +322,10 @@ window.WFR_VEG = (function () {
     var sp = speciesGeos(THREE, renderer, lin), md = midGeos(THREE, lin), mat = makeMaterial(THREE, u), group = new THREE.Group(); group.name = 'veg712';
     function mk(geo, cap, name) { var im = new THREE.InstancedMesh(geo, mat, cap); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
       im.count0802 = cap; im.count = 0; im.frustumCulled = false; im.renderOrder = C.ORDER; im.layers.set(C.LAYER); im.name = name; im.castShadow = false; im.receiveShadow = false; group.add(im); return im; }
-    var near = sp.geos.map(function (g, i) { return mk(g, i < 6 ? C.NEAR_MAX : Math.round(C.NEAR_MAX * 0.72), 'veg:near:' + KN802[i]); }), mid = md.geos.map(function (g, i) { return mk(g, i < 2 ? C.MID_MAX : Math.round(C.MID_MAX * 0.6), 'veg:mid:' + MN802[i]); }), band = md.geos.map(function (g, i) { return mk(g, i < 2 ? C.BAND_MAX : Math.round(C.BAND_MAX * 0.6), 'veg:band:' + MN802[i]); });   /* 802: the new shapes' own caps (put() drops a tree past a cap) */
+    /* 859 (the room for a bigger city): a near shape's slots, 7,000 -> 1,600, and the SAME for every shape (the newer ones had 0.72 of it). Inside C.NEAR the 9 m lattice has ~1,551
+       points and step() keeps 0.9 of them at most: 1,438 trees, the most any of 560 all-forest spots asked for. But ONE shape can be nearly all of them (fir 1,342; the broadleaf of a
+       Jamaican ridge 1,229; a mangrove shore 1,281), so a 0.72 share (1,152) would have thinned Jamaica. Past its slots put() drops the tree, as ever. tests/mem859.js holds the count */
+    var near = sp.geos.map(function (g, i) { return mk(g, C.NEAR_MAX, 'veg:near:' + KN802[i]); }), mid = md.geos.map(function (g, i) { return mk(g, i < 2 ? C.MID_MAX : Math.round(C.MID_MAX * 0.6), 'veg:mid:' + MN802[i]); }), band = md.geos.map(function (g, i) { return mk(g, i < 2 ? C.BAND_MAX : Math.round(C.BAND_MAX * 0.6), 'veg:band:' + MN802[i]); });   /* 802: the new shapes' own caps (put() drops a tree past a cap) */
     scene.add(group);   // in the scene from load (always visible, counts 0): the island's camera never sees layer 7, and renderer.compile reaches it with everything else
     /* instance colours: a near-white variation per tree, the tropics a deeper green, the palettes of trees.js as ratios to each species' base */
     var PAL = WFR_TREES.palettes || {}, ratios = KINDS.map(function (k, i) { var base = CROWN[i] ? srgb(THREE, CROWN[i], lin) : null, list = (PAL[k] || []).map(function (h) { var c = srgb(THREE, h, lin); return base ? [c.r / base.r, c.g / base.g, c.b / base.b] : [1, 1, 1]; });

@@ -33,7 +33,8 @@ window.WFR_SAFE853 = (function () {
   var WORDS = {
     line: 'Your phone closed the game here last time, so the world is drawn a little lighter now. Pause › Settings › Detail changes it.',
     home: 'Your phone closed the game again, so you woke at home. Pause › Settings › Detail changes how much is drawn.',
-    report: 'Last closed by the phone'
+    report: 'Last closed by the phone',
+    still: 'The picture has stopped', stillBody: 'Your game is saved. Start again, and all you have is still yours.', again: 'Start again', stopped: 'The picture stopped'   // DRAFTS
   };
   /* 859 (audit round 2, Dec 15 2026): THE SCREENS the beat can name, the one on top first: [its id, its words in the report's line (DRAFTS)]. Before this a
      crash while opening Quests read like one in flight (ph names a held card only from the next frame on, and What to do only as 'paused'). Open means the
@@ -94,7 +95,21 @@ window.WFR_SAFE853 = (function () {
   /* 859: the last error the game threw, and how many. The main loop goes on past one now, so it no longer shows itself as a still picture: the beat keeps it, and so does the record of a death */
   var errs = 0, err = '';
   function tripped(e, file, line) { errs++; err = (String(e && (e.stack ? e.name + ': ' + e.message : e.message || e) || 'unknown').replace(/^Uncaught /, '') + (file ? ' at ' + String(file).split('/').pop().split('?')[0] + ':' + (line || '?') : '')).slice(0, 160); }
-  addEventListener('error', function (e) { if (e && (e.error || e.message)) tripped(e.error || e.message, e.filename, e.lineno); });
+  addEventListener('error', function (e) { if (e && (e.error || e.message)) { tripped(e.error || e.message, e.filename, e.lineno); still(); } });
+  /* 859 (Obito, Dec 16 2026): A STILL PICTURE SAYS SO. One error costs one frame; but when every frame throws before it draws, sound and buttons live on over a picture that never moves again,
+     and nobody is told. Two seconds of errors with not one picture drawn between them (the renderer counts its pictures): a card, one button. It goes by itself if the picture moves again. */
+  var STILL = { MS: 2000, N: 20 }, run9 = null, card9 = null;
+  function drawn() { return X && X.renderer && X.renderer.info ? X.renderer.info.render.frame : -1; }
+  function still() { if (quiet() || card9 || !X || seen() !== 'visible') return; var f = drawn(), t = performance.now();
+    if (!run9 || run9.f !== f || t - run9.t1 > 500) run9 = { f: f, t0: t, t1: t, n: 1 }; else { run9.n++; run9.t1 = t; } if (f >= 0 && run9.n >= STILL.N && t - run9.t0 >= STILL.MS) stopped(f); }
+  function stopped(f) {
+    beat(seen()); var b = json(K.BEAT); if (b) { b.still = 1; b.was = b.now = step; put(K.DIED, JSON.stringify(b)); }   // the Detail page's line can tell of it
+    var el = function (tag, css, text) { var e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; return e; }, go = function () { location.reload(); };
+    card9 = el('div', 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483000;width:min(320px,84vw);box-sizing:border-box;padding:20px;border-radius:18px;background:rgba(11,16,34,.97);border:1px solid rgba(232,196,106,.8);box-shadow:0 12px 40px rgba(0,0,0,.5);color:#fff;text-align:center;font-family:inherit;line-height:1.4');
+    card9.id = 'still859'; card9.setAttribute('role', 'alertdialog'); card9.setAttribute('aria-label', WORDS.still); card9.appendChild(el('div', 'font-size:19px;font-weight:700', WORDS.still)); card9.appendChild(el('div', 'font-size:15px;margin:8px 0 16px;color:#dfe6f5', WORDS.stillBody));
+    var btn = card9.appendChild(el('button', 'display:block;width:100%;min-height:48px;border:0;border-radius:14px;background:#e3b63a;color:#1a1408;font-family:inherit;font-size:17px;font-weight:700', WORDS.again)); btn.type = 'button'; btn.addEventListener('pointerup', go); btn.addEventListener('click', go); document.body.appendChild(card9);
+    var iv = setInterval(function () { if (drawn() > f + 5) { clearInterval(iv); if (card9) card9.remove(); card9 = null; run9 = null; } }, 300);
+  }
   addEventListener('unhandledrejection', function (e) { tripped(e && e.reason); });
   function seen() { return document.visibilityState === 'visible' ? 'visible' : 'hidden'; }
   document.addEventListener('visibilitychange', function () { if (seen() === 'visible') shownAt = Date.now(); });   // first, so the beat below counts from this showing
@@ -126,7 +141,7 @@ window.WFR_SAFE853 = (function () {
     var d = json(K.DIED); if (!d || !isFinite(d.t)) return null;
     var hm = new Date(d.t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     var at = isFinite(d.lat) ? d.lat.toFixed(4) + ', ' + d.lon.toFixed(4) + (isFinite(d.y) ? ' at ' + d.y + ' m' : '') : 'not in the wide world';
-    return WORDS.report + ' (' + hm + '): ' + told(d) + ', ' + Math.round((d.up || 0) / 60) + ' min after it opened, ' + at + '. City tiles ' + (d.fk != null ? d.fk : '?') +
+    return (d.still ? WORDS.stopped : WORDS.report) + ' (' + hm + '): ' + told(d) + ', ' + Math.round((d.up || 0) / 60) + ' min after it opened, ' + at + '. City tiles ' + (d.fk != null ? d.fk : '?') +
       ' (' + (d.fv != null ? d.fv : '?') + ' shown, ' + (d.ft != null ? Math.round(d.ft / 1000) + 'k' : '?') + ' triangles), ground tiles ' + (d.tk != null ? d.tk : '?') +
       '; ' + (d.geo != null ? d.geo : '?') + ' shapes, ' + (d.tex != null ? d.tex : '?') + ' pictures, ' + (d.prog != null ? d.prog : '?') + ' programs' + (d.lost ? ', ' + d.lost + ' lost views' : '') +
       (d.en ? '. ' + d.en + (d.en === 1 ? ' error: ' : ' errors, the last: ') + String(d.er || '?') : '') +   // 859

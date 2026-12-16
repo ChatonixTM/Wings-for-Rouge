@@ -177,6 +177,69 @@ window.WFR_TRAFFIC = (function () {
   }
   function fail(where, e) { st.fault = where + ': ' + (e && e.message || e); st.enabled = false; clearAll(); }   // a fault takes the traffic away, never the game
 
+  /* ---------- 859 / 778 · THE CITY UNDER HER (Marth, Dec 15 2026, board row 859: "i want it to look and play like a bigger gta"): what a street sounds like
+     to a bird. sounds.js makes the sound (bed859, bell859); this says how much, and only from what is really there: WFR_LIFE790.near(), twice a second.
+       the hum    every car, bus, streetcar and person within R, each fainter with distance (her height counts), added up nearly as sounds add (RISE: a
+                  little steeper than the square root, so a rush hour is felt and a night is thin). BUSY is the fullest street there is: the sum this game
+                  really puts over Toronto at 8 a.m. (28; Kingston 13, at noon 9, at 3 a.m. 3; a small town's main street 4 to 10: measured Dec 15). A few
+                  lone cars on a country road are under KNOWN and stay silent. It thins from FULL m up and is gone at TOP
+       the bell   a streetcar's wait running out is it setting off: read every frame for the few near her, and rung by that one change alone
+       a pass     the nearest two cars or buses within PASS_R, by how close and how fast, from their side (PASS: 0 takes it out)
+     Its own fault switch: a fault here takes the city's sound away, never the traffic or the game. Never in Classic. Every number DRAFT, his ear decides. */
+  var C859 = { R: 400, COUNT: 0.5, STEP: 0.1, FULL: 60, TOP: 400, HALF: 70, W: { car: 1, bus: 2, streetcar: 2, person: 0.1 }, KNOWN: [3, 10], BUSY: 28, RISE: 0.6, TALK: 0.35, INSIDE: 0.3, BELL_R: 160, PASS_R: 26, PASS_V: 5, PASS: 1 };
+  var K859 = ['car', 'bus', 'streetcar', 'person'], ASK859 = { L: 0, lp: 420, pan: 0, tc: 0.6 }, OFF859 = { L: 0, tc: 0.1 };
+  var h859 = { on: true, fault: null, held: false, count: 0, step: 0, k: 0, L: 0, pan: 0, agl: null, n: 0, sum: 0, trams: [], cars: [], slot: [null, null], asks: 0, ms: 0, msN: 0, msMax: 0 };
+  function far859(S, a) { return Math.hypot(a.lx - S.pos.x, a.ly - S.pos.y, a.lz - S.pos.z); }
+  function side859(S, dx, dy, dz) { var y = (S.camYaw === undefined ? S.yaw : S.camYaw) + (S.camOff || 0); return (dz * Math.sin(y) - dx * Math.cos(y)) / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1); }   // -1 her left .. 1 her right: the birds' homes' own sum (the page's birdHomes), with the height in it: what is right under her is in both ears
+  function open859(S) {   // how much of the street she may hear now, 0 none. The page runs inside one function, so its holds are read from the state it hands this file and from the marks it leaves on the page
+    var m = S.mode, R = document.documentElement.classList, e;
+    if (document.hidden || (X.classic && X.classic()) || S.quick || m === 'paused' || m === 'menu' || m === 'event' || m === 'swim') return 0;   // away · Classic · the Pouch · Pause, the map, a held card · the menu · the story · under water
+    if (R.contains('sheet823') || R.contains('cine781') || R.contains('cine')) return 0;   // a full board · a framed scene · the opening
+    if ((e = document.getElementById('story')) && !e.hidden) return 0;
+    if ((e = document.getElementById('chain829')) && !e.hidden) return 0;
+    return (S.talking || R.contains('talk782') ? C859.TALK : 1) * (S.inside || S.insideTH || (window.WFR_INTERIORS729 && WFR_INTERIORS729.k1()) || (window.WFR_SACRED831 && WFR_SACRED831.inside(S.pos)) ? C859.INSIDE : 1);
+  }
+  function count859(S, agl) {   // who is near, what they add up to, and on which side
+    var H = h859, L = WFR_LIFE790.near(S.pos.x, S.pos.z, C859.R, K859), old = H.trams, h2 = C859.HALF * C859.HALF, i, a, dx, dz, w; H.asks++;
+    H.n = 0; H.sum = 0; H.pan = 0; H.trams = []; H.cars = [];
+    for (i = 0; i < L.length; i++) {
+      a = L[i]; if (!(a.fade > 0) || a.dist > C859.R) continue;   // not drawn (new, or over the drawing cap: half of Toronto's streetcars): near() has it at an old place or the frame's corner, but a.dist is true
+      dx = a.lx - S.pos.x; dz = a.lz - S.pos.z; w = (C859.W[a.what] || 0) * a.fade / (1 + (dx * dx + dz * dz + agl * agl) / h2);
+      H.n += a.what === 'person' ? 0.5 : 1; H.sum += w; H.pan += w * side859(S, dx, agl, dz);
+      if (a.what === 'streetcar') { if (a.dist < C859.BELL_R) H.trams.push(old.filter(function (r) { return r.a === a; })[0] || { a: a, was: a.dwell > 0 }); }
+      else if (a.what !== 'person' && a.dist < C859.PASS_R + 14) H.cars.push(a);
+    }
+    H.pan = H.sum > 0 ? 0.5 * H.pan / H.sum : 0;
+  }
+  function pass859(S, W, i) {   // one of the two nearest cars; a car keeps its place until it is out of reach, so a sound never jumps from one to another
+    var H = h859, a = H.slot[i], q, c, d, id = i ? 'passB' : 'passA'; if (a && (a.dead || far859(S, a) > C859.PASS_R)) a = null;
+    for (q = 0; q < H.cars.length && !a; q++) { c = H.cars[q]; if (c !== H.slot[1 - i] && !c.dead && far859(S, c) <= C859.PASS_R) a = c; }
+    H.slot[i] = a; if (!a) { W.bed859(id, OFF859); return; }
+    d = 1 - far859(S, a) / C859.PASS_R; ASK859.L = C859.PASS * d * d * Math.min(1, Math.abs(a.v) / C859.PASS_V) * a.fade * H.k; ASK859.lp = 650; ASK859.pan = side859(S, a.lx - S.pos.x, a.ly - S.pos.y, a.lz - S.pos.z); ASK859.tc = 0.15; W.bed859(id, ASK859);
+  }
+  function ring859(S, W, a) {   // none while anything holds the street back (a talk, a room). Each streetcar's own pitch, a hair apart
+    var d = far859(S, a) / C859.BELL_R; if (h859.k !== 1 || a.dead || a.leaving || !(a.fade > 0.5) || d >= 1) return;
+    W.bell859({ dist: d, pan: side859(S, a.lx - S.pos.x, a.ly - S.pos.y, a.lz - S.pos.z), pitch: 1 + ((a.id % 7) - 3) * 0.008 });
+  }
+  function step859(S, T, W, dt) {
+    var H = h859, live = dt > 0 && T && T.on && T.f && T.st && S && S.pos && WFR_LIFE790.enabled && W.can859(), u, g;
+    H.agl = live ? S.pos.y - Math.max(0, T.st.H(S.pos.x, S.pos.z) || 0) : null; H.k = live && H.agl < C859.TOP ? open859(S) : 0;
+    if (!H.k) { if (!H.held) { H.held = true; H.L = 0; H.count = 0; H.trams = []; H.cars = []; H.slot[0] = H.slot[1] = null; W.hush859(); } return; } H.held = false;   // held back: hushed once, not ten times a second
+    H.count -= C859.STEP; if (H.count <= 0) { H.count = C859.COUNT; count859(S, H.agl); }
+    u = Math.max(0, Math.min(1, (H.agl - C859.FULL) / (C859.TOP - C859.FULL))); g = Math.max(0, Math.min(1, (H.n - C859.KNOWN[0]) / (C859.KNOWN[1] - C859.KNOWN[0])));
+    H.L = Math.min(1, Math.pow(H.sum / C859.BUSY, C859.RISE)) * g * g * (3 - 2 * g) * (1 - u * u * (3 - 2 * u)) * H.k;
+    ASK859.L = H.L; ASK859.lp = 420 - 180 * u; ASK859.pan = H.pan; ASK859.tc = 0.6; W.bed859('hum', ASK859); pass859(S, W, 0); pass859(S, W, 1);
+  }
+  function hear859(dt) {
+    var H = h859, W = window.WFR_SOUND, t0, i, r, go, ms; if (!H.on || !W || !W.bed859 || !window.WFR_LIFE790) return; t0 = performance.now();
+    try {
+      for (i = 0; i < H.trams.length; i++) { r = H.trams[i]; go = r.was && !(r.a.dwell > 0); r.was = r.a.dwell > 0; if (go) ring859(X.S, W, r.a); }
+      H.step -= dt; if (!(dt > 0) || H.step <= 0) { H.step = C859.STEP; step859(X.S, X.TR, W, dt); }   // a scene that holds the world still hands a dt of 0: quiet at once
+    } catch (e) { H.on = false; H.fault = String(e && e.message || e); quiet859(); }
+    ms = performance.now() - t0; H.ms += ms; H.msN++; if (ms > H.msMax) H.msMax = ms;
+  }
+  function quiet859() { try { if (window.WFR_SOUND && WFR_SOUND.hush859) WFR_SOUND.hush859(); } catch (e) { /* it fades by itself in half a second */ } }
+
   function init(ctx) {
     if (st.inited) return true; X = ctx || {};
     if (window.WFR_LIFE790) try { WFR_LIFE790.init(X); } catch (e) { st.lifeFault = String(e && e.message || e); }   /* 790 B: life everywhere (world-life790.js) rides this module's init and tick; it refuses Classic itself */
@@ -191,11 +254,13 @@ window.WFR_TRAFFIC = (function () {
       var kb = new Body(); kb.tri([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]); var keeper = meshOf('keep', kb, 1); delete st.mesh.keep; keeper.count = 1; keeper.layers.set(0); keeper.setMatrixAt(0, new THREE.Matrix4().makeScale(0, 0, 0));   // one empty instance: the program compiles at load, never in flight
       X.scene.add(st.root); st.root.updateMatrixWorld(true);
       var prev = X.scene.onBeforeRender; X.scene.onBeforeRender = function () { if (typeof prev === 'function') prev.apply(this, arguments); place(); }; st.hook = true;
+      document.addEventListener('visibilitychange', function () { if (document.hidden) quiet859(); });   // 859: she left the app: the street stops now
       st.inited = true; return true;
     } catch (e) { st.fault = 'init: ' + (e && e.message || e); return false; }
   }
   function tick(dt) {
     if (window.WFR_LIFE790) WFR_LIFE790.tick(dt);   /* 790 B */
+    if (st.inited) hear859(dt || 0);   /* 859: after the street life has moved; not held back by a fault in the ships */
     if (!st.inited || !st.enabled) return; var t0 = performance.now(); dt = dt || 0;
     try {
       st.t += dt; var T = X.TR, on = !!(T && T.on && T.f && T.st && X.S && X.S.pos); st.mode = on ? 'travel' : 'off';
@@ -210,6 +275,7 @@ window.WFR_TRAFFIC = (function () {
     var ms = st.ms.slice().sort(function (a, b) { return a - b; });
     return { inited: st.inited, enabled: st.enabled, fault: st.fault, mode: st.mode, t: +st.t.toFixed(2), n: n, draws: draws, tris: Math.round(tris), seen: st.seen, gullCells: st.gullCells.size, shipCells: st.shipCells.size, gullFault: st.gullFault || null, tables: { ports: PORTS.length / 2, stations: STATIONS.length / 2, rigs: RIGS.length / 3 },
       ms: { n: ms.length, med: ms.length ? +ms[ms.length >> 1].toFixed(3) : null, p95: ms.length ? +ms[Math.floor(ms.length * 0.95)].toFixed(3) : null, max: +st.msMax.toFixed(3) }, programs: X && X.renderer ? X.renderer.info.programs.filter(function (q) { return /traffic742/.test(q.cacheKey || ''); }).length : null }; }
-  return { C: C, init: init, tick: tick, peek: peek, drawn: drawn, resetMs: function () { st.ms = []; st.msMax = 0; }, tables: { PORTS: PORTS, STATIONS: STATIONS, RIGS: RIGS },
+  function peek859() { var H = h859, W = window.WFR_SOUND; return { on: H.on, fault: H.fault, k: H.k, L: +H.L.toFixed(4), pan: +H.pan.toFixed(3), agl: H.agl == null ? null : +H.agl.toFixed(1), n: H.n, sum: +H.sum.toFixed(3), trams: H.trams.length, cars: H.cars.length, slots: H.slot.filter(Boolean).length, asks: H.asks, frames: H.msN, msMean: H.msN ? +(H.ms / H.msN).toFixed(5) : null, msMax: +H.msMax.toFixed(3), sound: W && W.state859 ? W.state859() : null }; }
+  return { C: C, C859: C859, peek859: peek859, init: init, tick: tick, peek: peek, drawn: drawn, resetMs: function () { st.ms = []; st.msMax = 0; h859.ms = 0; h859.msN = 0; h859.msMax = 0; }, tables: { PORTS: PORTS, STATIONS: STATIONS, RIGS: RIGS },
     set enabled(v) { st.enabled = !!v; if (!v) clearAll(); }, get enabled() { return st.enabled; } };
 })();

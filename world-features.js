@@ -139,8 +139,15 @@ window.WFR_FEATURES = (function () {
   }
 
   /* ---------- building one tile, a slice at a time ---------- */
-  function Out() { this.p = []; this.n = []; this.c = []; this.uv = []; this.i = []; }
-  Out.prototype.v = function (x, y, z, nx, ny, nz, r, g, b, u, v) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(r, g, b); if (this.uv) this.uv.push(u || 0, v || 0); return this.p.length / 3 - 1; };
+  /* 859, 853 A CITY POINT IN 28 BYTES, NOT 60 (a bigger city in a phone's memory; the Jamaica crashes were memory). A wall's point kept twelve bytes of normal, twelve of colour, eight of a
+     picture's place that its program never reads, and sixteen of the facade's numbers: downtown Toronto's walls were 52 MB of the 61 MB its three nearest tiles hold on the card. Each now takes
+     four (the normal, the colour), none, and eight; the streets, the roofs and the far ground drop sixteen a point. And while a tile is built each is ONE number in its list, where it was two or
+     three of eight bytes, so the page's own peak falls as well. What is drawn is the same to a 255th of a colour, half a degree of a normal and 3 cm of a window's place. The positions stay whole.
+     Classic keeps the old way; 'wfr.city790' = 'fat859' brings it back in Standard (tests/lamps859.js weighs the two) */
+  var lean1 = null; function lean859() { if (lean1 === null) lean1 = !!(window.WFR_CITY790 && WFR_CITY790.lean859 && WFR_CITY790.lean859()); return lean1; }
+  function b859(x, k) { return Math.round(Math.max(k === 127 ? -1 : 0, Math.min(1, x)) * k) & 255; }
+  function Out() { this.p = []; this.n = []; this.c = []; this.uv = []; this.i = []; this.lean = lean859(); }
+  Out.prototype.v = function (x, y, z, nx, ny, nz, r, g, b, u, v) { this.p.push(x, y, z); if (this.lean) { this.n.push(b859(nx, 127) | b859(ny, 127) << 8 | b859(nz, 127) << 16); this.c.push(b859(r, 255) | b859(g, 255) << 8 | b859(b, 255) << 16); } else { this.n.push(nx, ny, nz); this.c.push(r, g, b); } if (this.uv) this.uv.push(u || 0, v || 0); return this.p.length / 3 - 1; };
   /* 798 THE DRAPE (Marth, Nov 13 2026: "The road is floating"): a line on the ground keeps, per vertex, how far over the ground it was laid (dl; NaN for
      what is not laid on the ground: a lake's level surface, a wall). The ground under a built tile changes as she flies (a finer sheet, a coarser one, a
      stand-in replaced by the real one): every frame each showing tile asks the streamer which sheets are drawn over it (drawnSig); when that changed,
@@ -195,7 +202,7 @@ window.WFR_FEATURES = (function () {
     if (name === 'poi') { if (J.s830 && ft.type === 1 && ft.rings[0]) WFR_SACRED830.poi(J, P, ft.rings[0][0], ft.rings[0][1], E);   /* 830 */
       if (J.feed && J.feed.pois && ft.type === 1 && ft.rings[0] && /^(office|cafe|shop|clothing_store|grocery|bakery|ice_cream)$/.test(P['class'])) { var g729 = llOf(t.z, t.x, t.y, ft.rings[0][0], ft.rings[0][1], E); J.feed.pois.push({ id: ft.id, cls: P['class'], sub: P.subclass || null, name: P['name:en'] || P.name_en || P.name || null, lat: g729.lat, lon: g729.lon }); } return; }   /* 729 */
     if (name === 'building') { if (ft.type !== 3 || P.hide_3d) return; var ps = polygons(ft.rings); if (J.city) { J.bq = { ps: ps, P: P, id: ft.id, E: E, i: 0 }; return; } for (var i = 0; i < ps.length; i++) building(t, J, ps[i], P, ft.id, E); return; }   /* 790: one z14 feature can hold 9,000 buildings: the city drains it a slice at a time */
-    if (name === 'transportation') { var cl = P['class']; if (cl === 'transit' && t.z === 14 && J.feed && ft.type === 2 && P.brunnel !== 'tunnel') { var fl790 = feedLine(t, ft.rings, E, 'transit', 3); fl790.sub = P.subclass || null; J.feed.roads.push(fl790); return; }   /* 790 B: the streetcar lines to the listeners (world-life790.js), not drawn */ if (!ROADS[t.z][cl] || ft.type !== 2 || P.brunnel === 'tunnel') return; for (i = 0; i < ft.rings.length; i++) { var lr = locRing(t, J, ft.rings[i], E); if (!(J.city && WFR_CITY790.road(J, cl, lr))) ribbon(J, lr, ROAD_W[cl] * C.WIDEN[t.z], ROAD_C[cl], C.LIFT[t.z], C.SUB[t.z]); } J.nR++; if (J.feed) J.feed.roads.push(feedLine(t, ft.rings, E, cl, ROAD_W[cl] * C.WIDEN[t.z])); return; }   /* veg (Nov 4): the listeners hear the roads too (no grass or tree on a road) */
+    if (name === 'transportation') { var cl = P['class']; if (cl === 'transit' && t.z === 14 && J.feed && ft.type === 2 && P.brunnel !== 'tunnel') { var fl790 = feedLine(t, ft.rings, E, 'transit', 3); fl790.sub = P.subclass || null; J.feed.roads.push(fl790); return; }   /* 790 B: the streetcar lines to the listeners (world-life790.js), not drawn */ if (!ROADS[t.z][cl] || ft.type !== 2 || P.brunnel === 'tunnel') return; var ly = J.city && J.feed ? [] : null; for (i = 0; i < ft.rings.length; i++) { var lr = locRing(t, J, ft.rings[i], E), la = ly ? { w: 0, len: 0, no: [] } : null; if (ly) ly.push(la); if (!(J.city && WFR_CITY790.road(J, cl, lr, la, [ROAD_W[cl] * C.WIDEN[t.z], ROAD_C[cl], C.LIFT[t.z], C.SUB[t.z]]))) ribbon(J, lr, ROAD_W[cl] * C.WIDEN[t.z], ROAD_C[cl], C.LIFT[t.z], C.SUB[t.z]); } J.nR++; if (J.feed) { var fr = feedLine(t, ft.rings, E, cl, ROAD_W[cl] * C.WIDEN[t.z]); fr.lay = ly; J.feed.roads.push(fr); } return; }   /* 859: lay, a record a line: the city writes in it where it laid that street's sidewalks (oneRoad), and world-life790.js stands its people on them */   /* veg (Nov 4): the listeners hear the roads too (no grass or tree on a road) */
     if (name === 'waterway') { var wc = P['class'], ww = WAY_W[wc]; if (!ww || ft.type !== 2 || (wc === 'stream' && t.z < 14) || P.brunnel === 'tunnel') return; for (i = 0; i < ft.rings.length; i++) ribbon(J, locRing(t, J, ft.rings[i], E), ww * C.WIDEN[t.z], WATER_C, C.LIFT[t.z] * 1.2, C.SUB[t.z], true); if (J.feed) J.feed.roads.push(feedLine(t, ft.rings, E, 'water', ww * C.WIDEN[t.z])); return; }
     if (name === 'water') { if (ft.type !== 3) return; ps = polygons(ft.rings); if (J.s830) WFR_SACRED830.water(J, ps);   /* 830: the golf's stripes stop at the water */
       for (i = 0; i < ps.length; i++) { if (J.feed) J.feed.water.push(feedPoly(t, J, ps[i], E, P['class'])); if (!WATER_SKIP[P['class']]) { lake(t, J, ps[i], E, ft.id); J.nW++; } } return; }
@@ -317,25 +324,34 @@ window.WFR_FEATURES = (function () {
   /* 805e a waterway's flow (world-surfaces732.js vR805): the metres along its line (OSM draws a waterway the way it flows) and 1000 + metres across it.
      Sparse like drp's: only a tile with a river carries the attribute (8 bytes a vertex); every other vertex of that mesh reads 0, still water */
   function flw(o, k, s, x) { var f = o.fl || (o.fl = []); f[2 * k] = s; f[2 * k + 1] = 1000 + x; }
+  /* 859 the street lamps' light (WFR_CITY790 below writes it, four numbers a point): the roads carry it as their own attribute; the ground's program already reads
+     aPh712t for the photo layer, so the sidewalks ride there under a number no photo uses (under 0). Eight bytes a point */
+  function lamps859(o, g) {
+    var a = new Int16Array(o.p.length / 3 * 4), i; for (i = 0; i < o.lp.length && i < a.length; i++) a[i] = o.lp[i] || 0; g.setAttribute(o.uv ? 'aLamp859' : 'aPh712t', new THREE.BufferAttribute(a, 4)); }
+  function i859(a) { return a instanceof Int32Array ? a : new Int32Array(a); }
+  function pack859(o, g) {   /* the packed lists sent as they are: four bytes a point each. The colour keeps three parts with a byte between (four would ask three.js for a program with alpha) */
+    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(i859(o.n).buffer), 4, true)); g.setAttribute('color', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Uint8Array(i859(o.c).buffer), 4), 3, 0, true));
+    if (o.f && o.f.length) { g.setAttribute('aF790', new THREE.BufferAttribute(new Int16Array(i859(o.f).buffer), 2)); g.setAttribute('aM790', new THREE.BufferAttribute(new Int16Array(i859(o.m).buffer), 2)); } }
   function f843(a, k) { return new THREE.BufferAttribute(a instanceof Float32Array ? a : new Float32Array(a), k); }   /* 843: an array already typed (the merged walls) is used as it is, never copied a second time */
   function meshOf(o, mat, name, order) {
     if (!o || !o.i.length) return null; var g = new THREE.BufferGeometry();
-    g.setAttribute('position', f843(o.p, 3)); g.setAttribute('normal', f843(o.n, 3)); g.setAttribute('color', f843(o.c, 3));
-    if (o.uv) g.setAttribute('uv', f843(o.uv, 2)); if (o.f && o.f.length) { g.setAttribute('aF790', f843(o.f, 2)); g.setAttribute('aM790', f843(o.m, 2)); } g.setIndex(o.p.length / 3 > 65535 ? (o.i instanceof Uint32Array ? new THREE.BufferAttribute(o.i, 1) : new THREE.Uint32BufferAttribute(o.i, 1)) : (o.i instanceof Uint16Array ? new THREE.BufferAttribute(o.i, 1) : new THREE.Uint16BufferAttribute(o.i, 1)));
+    g.setAttribute('position', f843(o.p, 3)); if (o.lean) pack859(o, g); else { g.setAttribute('normal', f843(o.n, 3)); g.setAttribute('color', f843(o.c, 3)); }
+    if (o.uv) g.setAttribute('uv', f843(o.uv, 2)); if (o.f && o.f.length && !o.lean) { g.setAttribute('aF790', f843(o.f, 2)); g.setAttribute('aM790', f843(o.m, 2)); } g.setIndex(o.p.length / 3 > 65535 ? (o.i instanceof Uint32Array ? new THREE.BufferAttribute(o.i, 1) : new THREE.Uint32BufferAttribute(o.i, 1)) : (o.i instanceof Uint16Array ? new THREE.BufferAttribute(o.i, 1) : new THREE.Uint16BufferAttribute(o.i, 1)));
     if (o.fl && o.fl.length) { var nf = o.p.length / 3, fa = new Float32Array(nf * 2); for (var qf = 0; qf < o.fl.length && qf < nf * 2; qf++) fa[qf] = o.fl[qf] || 0; g.setAttribute('aR805', f843(fa, 2)); }   /* 805e */
+    if (o.lp && o.lp.length) lamps859(o, g);   /* 859 */
     var m = new THREE.Mesh(g, mat); if (o.dl && o.dl.length) { var nv = o.p.length / 3, dl = new Float32Array(nv), q; for (q = 0; q < nv; q++) dl[q] = q < o.dl.length ? o.dl[q] : NaN; m.userData.dl = dl; }   /* 798 */
     m.name = name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = order; m.layers.set(C.LAYER); m.castShadow = m.receiveShadow = false; m.userData.tris = o.i.length / 3;
     var by = 0; for (var an in g.attributes) by += g.attributes[an].array.byteLength; by += g.index.array.byteLength; m.userData.bytes843 = by;   /* 843: what this mesh holds on the card */
-    if (!KEEP843) FREE843.forEach(function (an) { var a = g.attributes[an]; if (a) a.onUpload(free843); });   /* 843 */
+    if (!KEEP843) FREE843.forEach(function (an) { var a = g.attributes[an]; if (a) (a.data || a).onUpload(free843); });   /* 843; 859: a colour's array is its buffer's */
     return m;
   }
   /* 843 THE PHONE'S MEMORY (Marth, Nov 19 2026, verbatim: "Yeah I'm in Jamaica in kencott and it keep crashing - 3rd time now"): three.js keeps every
      attribute's array in the page after it is sent to the card, so a city's streets and houses were held twice (Kingston: ~150 MB in the page beside the
      same on the card). Once sent, the arrays nothing reads again leave the page (three.js's own documented way, BufferAttribute.onUpload): the normals,
-     the colours and the city's two facade channels. Kept: the positions (the drape re-lays them, her walk reads them), the uv (a camera ray reads it) and
-     the index. A context the phone takes back (webglcontextlost) rebuilds every tile from its kept bytes (lost843), never a re-send of a freed array.
+     the colours and the city's two facade channels. Kept: the positions (the drape re-lays them, her walk reads them), the uv where a mesh has one (a
+     camera ray reads it; 859: a city's walls have none, and a ray takes a mesh without one) and the index. A context the phone takes back (webglcontextlost) rebuilds every tile from its kept bytes (lost843), never a re-send of a freed array.
      localStorage 'wfr.keep843' = '1' keeps them (city790's guard reads the normals and the colours of what was built). */
-  var KEEP843 = (function () { try { return localStorage.getItem('wfr.keep843') === '1'; } catch (e) { return false; } })(), FREE843 = ['normal', 'color', 'aF790', 'aM790', 'aR805'];
+  var KEEP843 = (function () { try { return localStorage.getItem('wfr.keep843') === '1'; } catch (e) { return false; } })(), FREE843 = ['normal', 'color', 'aF790', 'aM790', 'aR805', 'aLamp859', 'aPh712t'];
   /* 843: a built tile the triangle budget keeps hidden (PARK_MS and more) holds a phone's memory for nothing: its meshes go, its bytes stay, and it is
      built again when the budget has room for it, the nearest first (the same order that shows them). This also lets the budget's far edge move with
      her instead of holding the tiles it hid. */
@@ -384,8 +400,10 @@ window.WFR_FEATURES = (function () {
   }
   function mergeRoofs(J) {   // the raised parts' walls and the flat roofs ride in the walls' mesh (one material, one draw), AFTER the standing walls (wallN)
     if (!J.wall.f) { var W2 = J.wall; if (J.wallUp) append(W2, J.wallUp); if (J.roofFlat) append(W2, J.roofFlat); return W2; }   // as it always was (Classic, and the city off)
-    var parts = [J.wall, J.wallUp, J.roofFlat, J.wallX].filter(function (o) { return o && o.i.length; }); if (parts.length < 2) return J.wall;   /* 790 A: the gables, chimneys, parapets and rooftop boxes ride after the standing walls too */
+    var parts = [J.wall, J.wallUp, J.roofFlat, J.wallX].filter(function (o) { return o && o.i.length; }); if (parts.length < 2 && !J.wall.lean) return J.wall;   /* 790 A: the gables, chimneys, parapets and rooftop boxes ride after the standing walls too */
     var nv = 0, ni = 0, f = !!J.wall.f; parts.forEach(function (o) { nv += o.p.length / 3; ni += o.i.length; });
+    if (J.wall.lean) { var L9 = { lean: true, p: new Float32Array(nv * 3), n: new Int32Array(nv), c: new Int32Array(nv), uv: null, f: new Int32Array(nv), m: new Int32Array(nv), i: nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni) }, v9 = 0, k9 = 0;   /* 859: one number a point each, and no uv (the city's walls wear no picture) */
+      parts.forEach(function (o) { var n = o.p.length / 3, I = o.i, e = I.length; L9.p.set(o.p, v9 * 3); L9.n.set(o.n, v9); L9.c.set(o.c, v9); if (o.f) { L9.f.set(o.f, v9); L9.m.set(o.m, v9); } for (var q = 0; q < e; q++) L9.i[k9++] = I[q] + v9; v9 += n; }); return L9; }
     var M = { p: new Float32Array(nv * 3), n: new Float32Array(nv * 3), c: new Float32Array(nv * 3), uv: new Float32Array(nv * 2), f: f ? new Float32Array(nv * 2) : null, m: f ? new Float32Array(nv * 2) : null, i: nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni) }, v = 0, k = 0;
     parts.forEach(function (o) { var n = o.p.length / 3; M.p.set(o.p, v * 3); M.n.set(o.n, v * 3); M.c.set(o.c, v * 3); M.uv.set(o.uv, v * 2); if (f && o.f) { M.f.set(o.f, v * 2); M.m.set(o.m, v * 2); } for (var q = 0; q < o.i.length; q++) M.i[k++] = o.i[q] + v; v += n; });
     return M;
@@ -547,6 +565,9 @@ window.WFR_FEATURES = (function () {
   /* ---------- place names: a few, by size and nearness, laid on the screen where the far pass draws them (the same shrink keeps the direction; the
      curve's drop applied) ---------- */
   var v3 = null;
+  /* 859 (Su 45, seen in the street pictures: Newark hung over a corner of Manhattan, 15 km off): names are for the air. On the ground a name shows within 900 m; from 50 m up it
+     reaches farther, and at 250 m every name is back as it was. a: her eye's height over the ground, metres */
+  function nameFar859(a) { var k = Math.max(0, Math.min(1, (a - 50) / 200)); return k >= 1 ? 1e9 : 900 * Math.pow(160, k); }
   function labels(cam) {
     if (!camera) return; if (!labelsEl) { labelsEl = document.createElement('div'); labelsEl.id = 'features-labels'; labelsEl.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:6;overflow:hidden'; document.body.appendChild(labelsEl); v3 = new THREE.Vector3(); }
     if (cover820 && !(window.WFR_DOOR && window.WFR_DOOR.classic) && cover820()) { for (var j = 0; j < pool.length; j++) if (!pool[j].hidden) pool[j].hidden = true;   /* 820: a sheet or a card is open (the page's own test, 818's covered(), and Pause): no name over it */
@@ -559,16 +580,17 @@ window.WFR_FEATURES = (function () {
     tiles.forEach(function (t) { if (t.used !== frameNo && t.used !== frameNo - 1 && t.used !== frameNo - 2 && t.used !== frameNo - 3) return; for (var i = 0; i < t.places.length; i++) { var p = t.places[i]; if (names.has(p.name)) continue;
       var L = W.toLocal(T.f, p.lat, p.lon), d = Math.hypot(L.x - cam.x, L.z - cam.z); if (d > PLACE_R[p.cls]) continue; names.add(p.name); cand.push({ p: p, x: L.x, z: L.z, d: d, s: PLACE_W[p.cls] / (1 + d / 4000) / (1 + (p.rank || 5) * 0.05) }); } });
     var std = !(window.WFR_DOOR && window.WFR_DOOR.classic);   /* 820: Standard only (Classic is frozen: its names as they always were) */
+    var near859 = std ? nameFar859(cam.y - T.st.H(cam.x, cam.z)) : 1e9;   /* 859: down in the streets only the names close by */
     if (std) cand.sort(function (a, b) { return a.d - b.d; }); else cand.sort(function (a, b) { return b.s - a.s; }); stats.places = cand.length;
     var W0 = window.innerWidth, H0 = window.innerHeight, used = 0, keep = std ? hud820(W0, H0) : null, put = std ? [] : null;
-    for (var i = 0; i < cand.length && used < (std ? C.LABELS820 : C.LABELS); i++) { var c = cand[i], y = T.st.H(c.x, c.z) + 40 - (REFR ? c.d * c.d / (2 * REFR) : 0); v3.set(c.x, y, c.z).project(camera); if (v3.z > 1 || v3.z < -1 || Math.abs(v3.x) > 0.95 || Math.abs(v3.y) > 0.9) continue;
+    for (var i = 0; i < cand.length && used < (std ? C.LABELS820 : C.LABELS); i++) { var c = cand[i]; if (c.d > near859) continue; var y = T.st.H(c.x, c.z) + 40 - (REFR ? c.d * c.d / (2 * REFR) : 0); v3.set(c.x, y, c.z).project(camera); if (v3.z > 1 || v3.z < -1 || Math.abs(v3.x) > 0.95 || Math.abs(v3.y) > 0.9) continue;
       var big = c.p.cls === 'city' ? 15 : c.p.cls === 'town' ? 13 : 11.5;
       if (std) { var sx = (v3.x * 0.5 + 0.5) * W0, sy = (-v3.y * 0.5 + 0.5) * H0, hw = textW820(c.p.name, big) / 2 + 3, bx = [sx - hw, sy - big * 1.3 - 2, sx + hw, sy + 2];   /* the name's box, from its own width (no layout read) */
         if (bx[0] < 4 || bx[2] > W0 - 4) { stats.edge820 = (stats.edge820 || 0) + 1; continue; }   /* never cut by the screen's edge */
         if (hit820(bx, keep)) { stats.hud820 = (stats.hud820 || 0) + 1; continue; } if (hit820(bx, put)) { stats.lap820 = (stats.lap820 || 0) + 1; continue; } put.push(bx); }   /* over a card or a button: held back; over a nearer name: the farther one goes */
       var el = pool[used] || (pool[used] = mk()); if (el.textContent !== c.p.name) el.textContent = c.p.name;
       if (el._s820 !== std) { el._s820 = std; el.style.textShadow = std ? '0 2px 8px rgba(0,10,30,.75),0 0 2px rgba(0,0,0,.6)' : '0 1px 2px rgba(0,0,0,.75),0 0 6px rgba(0,0,0,.35)'; }   /* Standard: the place title's own shadow (#place790 .n) */
-      el.style.fontSize = big + 'px'; el.style.opacity = String(Math.max(0.35, Math.min(1, 1.4 - c.d / PLACE_R[c.p.cls]))); el.style.transform = 'translate(' + ((v3.x * 0.5 + 0.5) * W0).toFixed(1) + 'px,' + ((-v3.y * 0.5 + 0.5) * H0).toFixed(1) + 'px) translate(-50%,-100%)'; el.hidden = false; used++; }
+      el.style.fontSize = big + 'px'; el.style.opacity = String(Math.max(0.35, Math.min(1, 1.4 - c.d / PLACE_R[c.p.cls])) * Math.min(1, (near859 - c.d) / (0.15 * near859))); el.style.transform = 'translate(' + ((v3.x * 0.5 + 0.5) * W0).toFixed(1) + 'px,' + ((-v3.y * 0.5 + 0.5) * H0).toFixed(1) + 'px) translate(-50%,-100%)'; el.hidden = false; used++; }
     for (i = used; i < pool.length; i++) if (!pool[i].hidden) pool[i].hidden = true;
     labelsEl.hidden = used === 0; stats.labels = used;
   }
@@ -635,6 +657,9 @@ window.WFR_FEATURES = (function () {
      STREETS     the z14 roads drawn as textured asphalt: plain on minor streets, a dashed yellow centre on tertiary, double yellow and lane dashes on
                  primary/secondary, white lanes and edges on motorways; paint stops short of every junction; zebra crossings on each arm of a
                  junction of three arms or more; concrete sidewalks where buildings stand (a building within 40 m).
+     WINDOWS     (859) at night no two lit windows are alike: amber homes, soft white rooms, cool office floors, bright and dim, lit from the ceiling.
+     LAMPLIGHT   (859) at night every town street has a warm pool under each lamp, an even glow at the crossings and on the highways through a town, a
+                 little spilling into the lanes off it and up the foot of the houses, and the lamps' heads shine. Every light stands where a lamp does.
      FURNITURE   street trees along the town streets in the season's colours (autumn: gold, amber, orange, rust; the tropics stay green; the south
                  has its own season), lamps every ~32 m, a few benches and street-name posts. Instanced, near her only (trees 700 m, lamps 420 m).
    HOW (the frames held): ONE new shader program (the city walls: the travel ground's own program plus the procedural facade; windows are
@@ -646,18 +671,26 @@ window.WFR_CITY790 = (function () {
   'use strict';
   var C = { EAVE: 0.4, FILL: 0.72, SHORT_MAX: 18, LONG_MAX: 40, PAR: 0.9, PAR_H: 8, BOX_A: 250, BOX_H: 10, SHOP_D: 16, URB_R: 40, URB_N: 2,
     W: { minor: 7, service: 4.2, tertiary: 9, secondary: 12, primary: 14, trunk: 16, motorway: 18, busway: 8, raceway: 10 }, SIDE: { minor: 1.9, tertiary: 2.4, secondary: 2.8, primary: 3.2, busway: 2 },
-    LIFT_S: 0.53, LIFT_A: 0.38,   /* 798: the sidewalk a 15 cm curb OVER the street (was 0.32: under it) */ SUB: 22, PERIOD: 8, TREE_STEP: 11, LAMP_STEP: 32, TREE_R: 600, LAMP_R: 420, BENCH_R: 300, MOVE: 40, AGL_MAX: 650,
-    CAP: { tree: 2400, lamp: 900, bench: 160, sign: 220 }, NIGHT_K: 0.8, DETAIL_D: 1500, DETAIL_UP: 1100, DETAIL_DOWN: 2200 };
+    LIFT_S: 0.53, LIFT_A: 0.38,   /* 798: the sidewalk a 15 cm curb OVER the street (was 0.32: under it) */ SUB: 22,
+    /* 859 the corners (DRAFT, his eye decides). ROUND the kerb's arc at a corner, metres, by street (two streets: the mean); ROUND_D the most kerb an arc may take from a corner; SAG how far an arc's straight pieces may cut inside it; SLIM a strip between two roadways narrower than this is road; STUMP a street that runs past another and stops this near its far kerb ends on it */
+    ROUND: { minor: 4, busway: 4, tertiary: 5, secondary: 6, primary: 6, trunk: 6, motorway: 6, raceway: 5 }, ROUND_D: 9, SAG: 0.075, SLIM: 0.5, STUMP: 3.5, PERIOD: 8, TREE_STEP: 11, TREE_S: 0.6, LAMP_STEP: 32, TREE_R: 600, LAMP_R: 420, BENCH_R: 300, MOVE: 40, AGL_MAX: 650,
+    CAP: { tree: 2400, lamp: 900, bench: 160, sign: 220 }, NIGHT_K: 0.8,
+    /* 859 the lamplight (DRAFT, his eye decides). K how bright; POOL the pool's size (m2) and LONG how far it stretches along the street; IN the lens hangs that far in from the
+       kerb; EVEN the crossings' and highways' glow, FAR the street's own average, where the pools blend from FAR0 to FAR1 m away; EASE the metres from a crossing's even light to
+       the first full pool; SPILL how far it reaches into a lane with no lamps; WALL, WALL_H the wash at the foot of a wall, HOUSE a house's share of it (set back from the kerb); HEAD the lamps' own heads; LOW a lane lies that much
+       under the street it joins (two roads at one height on one spot fight, and one is lit and the other dark); WALK the sidewalks' share (pale stone, and behind the lens) */
+    LAMP: { K: 3, POOL: 42, LONG: 0.66, IN: 0.8, EVEN: 0.46, FAR: 0.4, FAR0: 350, FAR1: 1100, EASE: 9, SPILL: 14, WALL: 0.28, HOUSE: 0.5, WALL_H: 3.2, HEAD: [2.6, 1.9, 0.9], LOW: 0.05, WALK: 0.55, RGB: [1.0, 0.58, 0.22] }, DETAIL_D: 1500, DETAIL_UP: 1100, DETAIL_DOWN: 2200 };
   var MODE = (function () { try { return localStorage.getItem('wfr.city790') || 'on'; } catch (e) { return 'on'; } })();
   function HAS(m) { return (',' + MODE + ',').indexOf(',' + m + ',') >= 0; }   /* 790 A2: the switch may carry two words ('nofacade,noink': the ink guard's plain walls) */
   var INK = !HAS('noink'); C.INK = 0.7;   /* 790 A2: the ink on the walls' corners and tops ('noink' is the guard's control, sky790.js) */
   function on() { return !HAS('off') && (HAS('force') || !(window.WFR_DOOR && window.WFR_DOOR.classic)); }
   /* the guard's controls (localStorage 'wfr.city790'): 'off' the game before this unit; 'noroof' no pitched roofs; 'nofacade' plain walls (no windows, no
-     night glow); 'nostreet' the old road ribbons (no paint, sidewalks, crossings or furniture); 'nofurn' no trees, lamps or benches; 'force' even in Classic */
+     night glow); 'nostreet' the old road ribbons (no paint, sidewalks, crossings or furniture); 'nofurn' no trees, lamps or benches; 'nolamp' the streets unlit at night; 'old859' the corners and the map squares' borders as they were before 859; 'fat859' every point at its old sixty bytes; 'force' even in Classic */
+  var LAMPS = !HAS('nolamp') && !HAS('nostreet'), CORN = !HAS('old859') && !HAS('nostreet'), LEAN = !HAS('fat859');
   var st = { mode: MODE, built: 0, houses: 0, gables: 0, hips: 0, chimneys: 0, parapets: 0, boxes: 0, shops: 0, flat: 0, tagged: 0, seeded: 0, styles: [0, 0, 0, 0, 0, 0, 0],
     roads: 0, sidewalks: 0, xings: 0, cuts: 0, trees: 0, lamps: 0, benches: 0, signs: 0, gathers: 0, gatherMs: 0, gatherMax: 0, shown: { tree: 0, lamp: 0, bench: 0, sign: 0 }, night: 0, faults: [], season: null, lin: null,
     r838: { n: 0, pitched: 0, multi: 0, mansard: 0, hipblock: 0, detailed: 0, parapet: 0, bare: 0, items: 0 } };   /* 838: the near buildings' roofs, by kind */
-  var THREE = null, U = { night: { value: 0 } }, lin = false;
+  var THREE = null, U = { night: { value: 0 }, lamp: { value: 0 } }, lin = false;
   function fault(w, e) { if (st.faults.length < 12) st.faults.push(w + ': ' + (e && e.message || e)); }
   function hash(n) { n = (n ^ 61) ^ (n >>> 16); n = (n + (n << 3)) | 0; n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; }
   function h2(a, b) { return hash((Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663)) | 0); }
@@ -686,6 +719,12 @@ window.WFR_CITY790 = (function () {
 
   /* ---------- the materials ---------- */
   var NL = String.fromCharCode(10);
+  /* 859 THE WINDOWS AT NIGHT: every lit window was one flat beige. A home is mostly amber, some rooms a soft white, one in ten the cool of a screen; an office keeps one light along a floor, cooler; some are bright
+     and some nearly out, and each is lit from its ceiling, so it is never a flat card. Colours only: which windows are lit is as it was, and by day nothing here runs ('noglow' is the guard's control: the beige) */
+  var GLOW = !HAS('noglow'), GLOW859 = ['    if ( uNight790 > 0.0 ) { bool off = sy > 3.5; float k1 = h790( ce * 1.37 + vec2( sd * 19.0, sd * 53.0 ) ), k2 = h790( ce * 2.11 + vec2( sd * 71.0, 7.0 ) );',
+    '      if ( off ) k1 = mix( k1, h790( vec2( ce.y * 1.7, sd * 31.0 ) ), 0.75 ); vec3 am = vec3( 1.0, 0.46, 0.13 ), so = vec3( 1.0, 0.74, 0.42 ), co = vec3( 0.46, 0.72, 1.0 );',
+    '      glow859 = k1 < ( off ? 0.28 : 0.62 ) ? am : ( k1 < ( off ? 0.70 : 0.90 ) ? so : co ); glow859 *= mix( 0.42, 1.25, k2 ) * mix( 0.60, 1.15, clamp( ( f.y - R.y ) / ( R.w - R.y ), 0.0, 1.0 ) );',
+    '      if ( shp > 0.5 && ce.y < 0.5 ) glow859 = so * mix( 0.8, 1.2, k2 ); glow859 = mix( glow859, vec3( 0.96, 0.55, 0.23 ), fa ); }'].join(NL);
   var FACADE = [
     'uniform float uNight790; varying vec2 vF790; varying vec2 vM790;',
     'float h790( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }',
@@ -713,31 +752,58 @@ window.WFR_CITY790 = (function () {
     '    float lw = wn * step( 0.6, rnd );',
     '    if ( ce.y < 0.5 ) {',
     '      if ( shp > 0.5 ) { float sf = bx790( f, vec4( 0.04, 0.03, 0.96, 0.76 ), aw ); float an = bx790( f, vec4( -0.2, 0.79, 1.2, 0.95 ), aw ) * step( 0.35, h790( vec2( sd * 13.0, 5.0 ) ) );',
-    '        vec3 ac = 0.42 + 0.38 * cos( 6.2831 * ( h790( vec2( sd * 7.0, 2.0 ) ) + vec3( 0.0, 0.33, 0.67 ) ) );',
+    /* 859: awnings in cloth colours (bottle green, burgundy, navy, cream, ochre, charcoal); any hue at full strength read as a neon band on a dusk street (New York, Dec 16) */
+    '        float ah = h790( vec2( sd * 7.0, 2.0 ) ) * 6.0; vec3 ac = ah < 1.0 ? vec3( 0.050, 0.110, 0.075 ) : ( ah < 2.0 ? vec3( 0.200, 0.060, 0.058 ) : ( ah < 3.0 ? vec3( 0.062, 0.088, 0.165 ) : ( ah < 4.0 ? vec3( 0.560, 0.490, 0.380 ) : ( ah < 5.0 ? vec3( 0.400, 0.250, 0.090 ) : vec3( 0.075, 0.075, 0.085 ) ) ) ) );',
     '        cl = mix( wc * 0.82, mix( vec3( 0.10, 0.12, 0.14 ), vec3( 0.58, 0.55, 0.46 ), clamp( f.y * 0.6 + rnd * 0.2, 0.0, 1.0 ) ), sf ); cl = mix( cl, ac, an ); lw = sf * step( 0.2, rnd ); }',
     '      else if ( sy < 1.5 && abs( mod( ce.x, 3.0 ) - floor( h790( vec2( sd, 3.0 ) ) * 3.0 ) ) < 0.5 ) { float dr = bx790( f, vec4( 0.34, -0.2, 0.66, 0.72 ), aw );',
     '        cl = mix( wc, min( wc * 1.3 + 0.07, vec3( 1.0 ) ), clamp( bx790( f, vec4( 0.29, -0.2, 0.71, 0.77 ), aw ), 0.0, 1.0 ) );',
     '        cl = mix( cl, vec3( 0.34, 0.20, 0.13 ) * ( 0.6 + 0.8 * h790( vec2( sd, 9.0 ) ) ), dr ); lw = 0.0; }',
     '    }',
+    '    if ( ce.y < -0.5 ) { cl = wc * 0.70; lw = 0.0; }',   /* 859: below the ground floor (a wall runs down to the lowest ground under it) there is foundation, not a second shopfront, door or window */
     '    float cov = ( R.z - R.x ) * ( R.w - R.y );',
     '    diffuseColor.rgb = mix( cl, mix( wc, gl, cov * 0.8 ), fa );',
-    '    lit790 = mix( lw, cov * 0.22, fa );',
+    '    lit790 = mix( lw, cov * 0.22, fa );' + ( LAMPS ? ' wash859 = exp( - max( vM790.y, 0.0 ) / ' + C.LAMP.WALL_H.toFixed(2) + ' ) * ( sy < 1.5 ? ' + C.LAMP.HOUSE.toFixed(2) + ' : 1.0 );' : '' ), GLOW ? GLOW859 : '',
     '  } }',
     /* 790 A2 (Nov 13): THE INK (COO's look): a soft dark line, about two pixels, down every corner of a wall and along its top; each face carries its
        own 0..1 across (in vF790.x's fraction, 0.3 wide) and up (in vF790.y's fraction, 0.45 wide), so the line keeps its width at any distance; it fades
        out where a face is under ~20 px (far off a building is not drawn as a scribble), and a face with no flags (a gable, a flat roof) gets none */
-    INK ? '{ float iu = ( vF790.x - floor( vF790.x + 0.5 ) ) / 0.3, iv = fract( vF790.y ) / 0.45; vec2 fw = vec2( fwidth( iu ), fwidth( iv ) ), sz = 1.0 / max( fw, vec2( 1e-5 ) );' +
+    INK ? '{ float iu = ( vF790.x - floor( vF790.x + 0.5 ) ) / ' + (LEAN ? '0.296875' : '0.3') + ', iv = fract( vF790.y ) / ' + (LEAN ? '0.453125' : '0.45') + '; vec2 fw = vec2( fwidth( iu ), fwidth( iv ) ), sz = 1.0 / max( fw, vec2( 1e-5 ) );' +
     '  float ex = min( iu, 1.0 - iu ) * sz.x, ey = ( 1.0 - iv ) * sz.y; float ik = max( ( 1.0 - smoothstep( 1.5, 2.7, ex ) ) * step( 1e-5, fw.x ) * smoothstep( 14.0, 30.0, sz.x ),' +
     '  ( 1.0 - smoothstep( 1.5, 2.7, ey ) ) * step( 1e-5, fw.y ) * smoothstep( 14.0, 30.0, sz.y ) ); diffuseColor.rgb *= 1.0 - ' + C.INK.toFixed(2) + ' * ik; }' : ''].join(NL);
+  /* 859 THE STREETS ARE LIT (Marth, Dec 15 2026, verbatim: "i want it to look and play like a bigger gta"; his Nov 18 bar is a clean city, never a busy one). Night streets were navy
+     blocks under lit windows. Now the light of every lamp oneRoad plants is worked out in the road's own program, from four numbers a point carries (lmp): the metres along its street
+     and across it (the lamps stand every C.LAMP_STEP m, odd ones on one side, even ones on the other, so the nearest two are arithmetic), its half width, and the metres to the nearest
+     place another street overlaps it. Two road surfaces lie on one spot at a crossing, along a divided road and where two map tiles meet, and which one shows can change from one frame to
+     the next: so there, and only there, every street wears the same even light, and nothing can flicker. No new program, no new draw, no texture: two programs the streets already use
+     grow a few lines ('feat', the roads' and the roofs'; and the ground's, for the sidewalks), skipped by day. A roof, a room or the ground itself has no such numbers and gets none.
+     tests/lamps859.js holds it. */
+  function RGB859() { return 'vec3( ' + C.LAMP.RGB.map(function (x) { return x.toFixed(3); }).join(', ') + ' )'; }
+  function lit859(sh, tag) {   // world712-travel.js asks, as each of its materials compiles ('' the ground's own program, 'feat' the roads')
+    if (!LAMPS || !on() || (tag !== '' && tag !== 'feat')) return; var L = C.LAMP, f = function (x) { return (+x).toFixed(4); }, A = '#include <emissivemap_fragment>', B = '#include <begin_vertex>';
+    if (sh.fragmentShader.indexOf(A) < 0 || sh.vertexShader.indexOf(B) < 0) { fault('lit859', 'an anchor is missing: ' + (tag || 'ground')); return; }
+    sh.uniforms.uLamp859 = U.lamp; st.lit859 = (st.lit859 || 0) + 1;
+    var fn = ['uniform float uLamp859;', 'float lamp859( vec4 a, float d ) {',   /* a: metres along the street, metres across it, its half width (under 0: no lamps of its own), metres from any overlap; d: metres from the lens */
+      '  if ( a.z < 0.0 ) return ' + f(L.EVEN) + ' * ( 1.0 - smoothstep( 0.0, ' + f(L.SPILL) + ', a.w ) );',
+      '  float e = a.z - ' + f(L.IN) + ', p = a.x / ' + f(C.LAMP_STEP) + ' - 0.4;',   /* lamp k stands at p = k */
+      '  vec2 al = ( abs( fract( vec2( p - 1.0, p ) * 0.5 + 0.5 ) - 0.5 ) ) * ' + f(2 * C.LAMP_STEP * L.LONG) + ', ac = vec2( a.y - e, a.y + e ), q = 1.0 + ( al * al + ac * ac ) / ' + f(L.POOL) + ', s = inversesqrt( q * q * q );',
+      '  return mix( ' + f(L.EVEN) + ', mix( s.x + s.y, ' + f(L.FAR) + ', smoothstep( ' + f(L.FAR0) + ', ' + f(L.FAR1) + ', d ) ), smoothstep( 0.0, ' + f(L.EASE) + ', a.w ) ); }'].join(NL);
+    var far = ['#ifdef USE_FOG', '#define D859 fogDepth', '#else', '#define D859 0.0', '#endif'].join(NL), add = function (v, k) { return 'totalEmissiveRadiance += ' + RGB859() + ' * diffuseColor.rgb * ( uLamp859 * ' + f(k) + ' * lamp859( ' + v + ', D859 ) );'; };
+    if (tag === 'feat') { sh.vertexShader = 'attribute vec4 aLamp859; varying vec4 vLp859;' + NL + sh.vertexShader.replace(B, B + NL + 'vLp859 = vec4( aLamp859.x * 0.25, aLamp859.y / 32.0, aLamp859.z / 32.0, ( aLamp859.w - 2.0 ) * 0.125 );');   /* a mesh without it reads (0, 0, 0, 1): w under 0, no light */
+      sh.fragmentShader = 'varying vec4 vLp859;' + NL + fn + NL + sh.fragmentShader.replace(A, A + NL + far + NL + 'if ( uLamp859 > 0.0 && vLp859.w > -0.05 ) ' + add('vLp859', 1)); }
+    else sh.fragmentShader = fn + NL + sh.fragmentShader.replace(A, A + NL + far + NL + 'if ( uLamp859 > 0.0 && vPh712t.z < -1.5 ) { float q859 = floor( vPh712t.y / 1024.0 ); ' + add('vec4( vPh712t.x * 0.25, ( vPh712t.y - q859 * 1024.0 - 512.0 ) / 32.0, q859 * 0.5, ( - 2.0 - vPh712t.z ) * 0.125 )', L.WALK) + ' }');
+  }
+  function lmp(o, k, t, a, hw, j) {   // the four numbers of point k: t metres along, a across, hw the half width (under 0: a lane, only what spills), j metres clear of any other street
+    if (!LAMPS) return; var L = o.lp || (o.lp = []), x = Math.min(32000, Math.round(t * 4)), w = 2 + Math.round(Math.min(40, j) * 8), q = 4 * k; while (L.length < q) L.push(0);
+    if (o.uv) { L[q] = x; L[q + 1] = Math.round(a * 32); L[q + 2] = Math.round(hw * 32); L[q + 3] = w; } else { L[q] = x; L[q + 1] = Math.round(hw * 2) * 1024 + 512 + Math.round(a * 32); L[q + 2] = -w; L[q + 3] = 0; } }
   function wallMaterial(three, TR, u) {   // the city walls: the travel ground's own program (tag 'feat790') plus the facade; ONE new program
     THREE = three; var m = TR.makeMaterial(THREE, u, 'feat790'), base = m.onBeforeCompile;
     m.extensions = { derivatives: true }; m.name = 'city790:walls';
     m.onBeforeCompile = function (sh, r) {
-      base.call(this, sh, r); sh.uniforms.uNight790 = U.night;
-      sh.vertexShader = 'attribute vec2 aF790; attribute vec2 aM790; varying vec2 vF790; varying vec2 vM790;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + 'vF790 = aF790; vM790 = aM790;');
-      sh.fragmentShader = FACADE + NL + sh.fragmentShader.replace('void main() {', 'void main() {' + NL + '  float lit790 = 0.0;')
+      base.call(this, sh, r); sh.uniforms.uNight790 = U.night; if (LAMPS) sh.uniforms.uLamp859 = U.lamp;   /* 859 */
+      sh.vertexShader = 'attribute vec2 aF790; attribute vec2 aM790; varying vec2 vF790; varying vec2 vM790;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + (LEAN ? 'vF790 = aF790 * 0.015625; vM790 = aM790 * 0.0625 + vec2( 2000.0, 0.0 );' : 'vF790 = aF790; vM790 = aM790;'));
+      sh.fragmentShader = FACADE + NL + (LAMPS ? 'uniform float uLamp859;' + NL : '') + sh.fragmentShader.replace('void main() {', 'void main() {' + NL + '  float lit790 = 0.0; vec3 glow859 = vec3( 1.0, 0.62, 0.27 );' + (LAMPS ? ' float wash859 = 0.0;' : ''))
         .replace('#include <color_fragment>', '#include <color_fragment>' + NL + FACADE_MAIN)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + NL + '  totalEmissiveRadiance += vec3( 1.0, 0.62, 0.27 ) * lit790 * uNight790 * ' + C.NIGHT_K.toFixed(2) + ';');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + NL + '  totalEmissiveRadiance += glow859 * lit790 * uNight790 * ' + C.NIGHT_K.toFixed(2) + ';' + (LAMPS ? NL + '  totalEmissiveRadiance += ' + RGB859() + ' * diffuseColor.rgb * ( wash859 * uLamp859 * ' + C.LAMP.WALL.toFixed(2) + ' );' : ''));
       st.compiled = (st.compiled || 0) + 1;
     };
     return m;
@@ -792,7 +858,8 @@ window.WFR_CITY790 = (function () {
     return o;
   }
   function inPoly(R, x, z) { var c = false, n = R.length / 2; for (var i = 0, j = n - 1; i < n; j = i++) { var xi = R[2 * i], zi = R[2 * i + 1], xj = R[2 * j], zj = R[2 * j + 1]; if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) c = !c; } return c; }
-  function V(o, x, y, z, nx, ny, nz, c, u, v, F, mu, mv, eu, ev) { var k = o.v(x, y, z, nx, ny, nz, c[0], c[1], c[2], u, v); if (o.f) { o.f.push(F[0] + 8 * F[2] + 0.3 * (eu || 0), Math.floor(F[1] * 256) + 0.45 * (ev || 0)); o.m.push(mu, mv); } return k; }   // 790 A2: eu, ev = the corner's place on its face (0 or 1), for the ink
+  function s859(x) { return Math.max(-32768, Math.min(32767, Math.round(x))); }
+  function V(o, x, y, z, nx, ny, nz, c, u, v, F, mu, mv, eu, ev) { var k = o.v(x, y, z, nx, ny, nz, c[0], c[1], c[2], u, v); if (o.f) { if (o.lean) { o.f.push(((F[0] + 8 * F[2]) * 64 + (eu ? 19 : 0)) & 65535 | (Math.floor(F[1] * 256) * 64 + (ev ? 29 : 0)) << 16); o.m.push(s859((mu - 2000) * 16) & 65535 | s859(mv * 16) << 16); }   /* 859: 64ths; 16ths of a metre */ else { o.f.push(F[0] + 8 * F[2] + 0.3 * (eu || 0), Math.floor(F[1] * 256) + 0.45 * (ev || 0)); o.m.push(mu, mv); } } return k; }   // 790 A2: eu, ev = the corner's place on its face (0 or 1), for the ink
   var PLAIN = [6, 0, 0, 3], FLATF = [0, 0, 0, 3];
   function nrm(a, b, c) { var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, nl = Math.hypot(nx, ny, nz) || 1; return [nx / nl, ny / nl, nz / nl]; }
   function quad(o, a, b, c, d, col, F, want) {   // a planar quad a-b-c-d, turned to face 'want'; flat normal; uv and facade metres along a->b and up
@@ -808,7 +875,7 @@ window.WFR_CITY790 = (function () {
     var a = P(-hl, -hw, y0), b = P(hl, -hw, y0), c = P(hl, hw, y0), d = P(-hl, hw, y0), A = P(-hl, -hw, y1), B = P(hl, -hw, y1), Cc = P(hl, hw, y1), D = P(-hl, hw, y1);
     quad(o, a, b, B, A, col, F, [uz, 0, -ux]); quad(o, b, c, Cc, B, col, F, [ux, 0, uz]); quad(o, c, d, D, Cc, col, F, [-uz, 0, ux]); quad(o, d, a, A, D, col, F, [-ux, 0, -uz]); quad(o, A, B, Cc, D, [col[0] * 0.9, col[1] * 0.9, col[2] * 0.9], F, [0, 1, 0]);
   }
-  function outOf(J, name, Out) { var o = J[name]; if (!o) { o = J[name] = new Out(); o.f = []; o.m = []; } return o; }
+  function outOf(J, name, Out) { var o = J[name]; if (!o) { o = J[name] = new Out(); o.f = []; o.m = []; if (o.lean) o.uv = null; } return o; }
   /* the standing walls stay exactly world-features' (four vertices a wall, feet then tops: its guard reads the feet), with the facade attributes added */
   function building(J, B, Out) {
     var b0 = performance.now();
@@ -839,7 +906,7 @@ window.WFR_CITY790 = (function () {
         var s = (r > 0 ? 1 : -1) * (A > 0 ? 1 : -1), run = 0;
         for (i = 0; i < m; i++) { j = (i + 1) % m; var ax = Rr[2 * i], az = Rr[2 * i + 1], bx = Rr[2 * j], bz = Rr[2 * j + 1], dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz); if (len < 0.05) continue;
           var nx = (s > 0 ? -dz : dz) / len, nz = (s > 0 ? dx : -dx) / len, u0 = run / 6, u1 = (run + len) / 6, vt = (wtop - bot) / 6, c0 = [col[0] * 0.78, col[1] * 0.78, col[2] * 0.78];
-          var m0 = run, m1 = run + len; run += len + 1.3;
+          if (LEAN && run > 3000) run -= 3000; /* 859: the packed metres reach 4047 */ var m0 = run, m1 = run + len; run += len + 1.3;
           var k0 = V(W2, ax, bot, az, nx, 0, nz, c0, u0, 0, F, m0, (bot - gC) * kF, 0, 0), k1 = V(W2, bx, bot, bz, nx, 0, nz, c0, u1, 0, F, m1, (bot - gC) * kF, 1, 0);
           var k2 = V(W2, ax, wtop, az, nx, 0, nz, col, u0, vt, F, m0, (wtop - gC) * kF, 0, 1), k3 = V(W2, bx, wtop, bz, nx, 0, nz, col, u1, vt, F, m1, (wtop - gC) * kF, 1, 1);
           if (s > 0) W2.i.push(k0, k1, k3, k0, k3, k2); else W2.i.push(k0, k3, k1, k0, k2, k3); } }
@@ -1028,17 +1095,50 @@ window.WFR_CITY790 = (function () {
   /* ---------- the tile's city state: the main roads (for the shopfronts), the buildings (for the sidewalks and the trees) ---------- */
   var MAJOR = { primary: 1, secondary: 1, tertiary: 1, trunk: 1 }, URBAN = { minor: 1, tertiary: 1, secondary: 1, primary: 1, service: 1, busway: 1 }, DRAWN = { motorway: 1, trunk: 1, primary: 1, secondary: 1, tertiary: 1, minor: 1, service: 1, busway: 1, raceway: 1 };
   function cityState() {
-    var segs = new Map(), bl = new Map(), occ = new Map(), CS = 24, BC = C.URB_R, OC = 4;
+    var segs = new Map(), bl = new Map(), occ = new Map(), all = new Map(), lan = new Map(), blw = new Map(), CS = 24, BC = C.URB_R, OC = 4, AC = 28;
     function key(a, b) { return (a + 32768) * 65536 + (b + 32768); }
-    var S = { lines: [], furn: [],
-      addLine: function (cls, pts) { S.lines.push({ cls: cls, p: pts }); if (!MAJOR[cls]) return; for (var i = 2; i < pts.length; i += 2) { var x0 = pts[i - 2], z0 = pts[i - 1], x1 = pts[i], z1 = pts[i + 1];
+    function turns(p) { var h = 0, lo = 0, hi = 0, n = p.length / 2, a = null; for (var i = 1; i < n; i++) { var dx = p[2 * i] - p[2 * i - 2], dz = p[2 * i + 1] - p[2 * i - 1]; if (dx * dx + dz * dz < 0.01) continue; var b = Math.atan2(dz, dx); if (a !== null) { var d = b - a; d -= Math.round(d / 6.2831853) * 6.2831853; h += d; lo = Math.min(lo, h); hi = Math.max(hi, h); if (hi - lo > 2.8 && i > 1 && i < n) return i - 1; } a = b; } return 0; }   // the point where a line has turned more than 160 degrees one way (0: it never does)
+    function on9(M, x, z, li) { for (var a = Math.floor((x - 9) / AC), a1 = Math.floor((x + 9) / AC); a <= a1; a++) for (var b = Math.floor((z - 9) / AC), b1 = Math.floor((z + 9) / AC); b <= b1; b++) { var L = M.get(key(a, b)); if (!L) continue;
+        for (var i = 0; i < L.length; i += 5) { var x0 = L[i + 1], z0 = L[i + 2], dx = L[i + 3] - x0, dz = L[i + 4] - z0, l2 = dx * dx + dz * dz, t = l2 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / l2)) : 0, ex = x0 + dx * t - x, ez = z0 + dz * t - z, r = (C.W[S.lines[L[i]].cls] || 6) / 2 + (L[i] === li ? -0.05 : 0.2); if (ex * ex + ez * ez < r * r) return true; } }
+      return false; }
+    var S = { lines: [], furn: [], paths: [], pi: 0, lanes: function (gx, gz) { return lan.get(key(gx, gz)); },   /* 859: the footpaths, laid after the streets; the lanes of one 28 m cell */
+      rest: function (li, x, z) {   // 859: a street li ends at (x, z): the way the street runs that it ends on (another that goes on to both sides there), null when there is none
+        var A = [], gx = Math.floor(x / AC), gz = Math.floor(z / AC), i, j; for (var a = gx - 1; a <= gx + 1; a++) for (var b = gz - 1; b <= gz + 1; b++) { var L = all.get(key(a, b)); if (!L || Math.abs((a + 0.5) * AC - x) > AC / 2 + 2.5 || Math.abs((b + 0.5) * AC - z) > AC / 2 + 2.5) continue;
+          for (i = 0; i < L.length; i += 5) { if (L[i] === li) continue; var x0 = L[i + 1], z0 = L[i + 2], dx = L[i + 3] - x0, dz = L[i + 4] - z0, l = Math.sqrt(dx * dx + dz * dz); if (l < 0.05) continue; dx /= l; dz /= l; var t = (x - x0) * dx + (z - z0) * dz, o = (x - x0) * dz - (z - z0) * dx; if (o > 2.5 || o < -2.5 || t < -2.5 || t > l + 2.5) continue; if (l - t > 1) A.push([dx, dz]); if (t > 1) A.push([-dx, -dz]); } }
+        for (i = 0; i < A.length; i++) for (j = 0; j < i; j++) if (A[i][0] * A[j][0] + A[i][1] * A[j][1] < -0.85) return A[j]; return null; },
+      addLine: function (cls, pts, lay, l0) { var tw = CORN && cls !== 'service' ? turns(pts) : 0; l0 = l0 || 0; if (tw) { for (var tl = 0, ti = 1; ti <= tw; ti++) tl += Math.hypot(pts[2 * ti] - pts[2 * ti - 2], pts[2 * ti + 1] - pts[2 * ti - 1]); S.addLine(cls, pts.slice(0, 2 * tw + 2), lay, l0); S.addLine(cls, pts.slice(2 * tw), lay, l0 + tl); return; }   /* 859: a loop or a hairpin is laid as two streets, so the rules below see where it meets itself */
+        S.lines.push({ cls: cls, p: pts, lay: lay || null, l0: l0 }); if (cls !== 'service' ? LAMPS || CORN : CORN) S.index(S.lines.length - 1, pts, cls === 'service' ? lan : all); if (!MAJOR[cls]) return; for (var i = 2; i < pts.length; i += 2) { var x0 = pts[i - 2], z0 = pts[i - 1], x1 = pts[i], z1 = pts[i + 1];
         var a = Math.floor(Math.min(x0, x1) / CS) - 1, b = Math.floor(Math.max(x0, x1) / CS) + 1, c = Math.floor(Math.min(z0, z1) / CS) - 1, d = Math.floor(Math.max(z0, z1) / CS) + 1;
         if ((b - a) * (d - c) > 400) continue; for (var gx = a; gx <= b; gx++) for (var gz = c; gz <= d; gz++) { var k = key(gx, gz), L = segs.get(k); if (!L) segs.set(k, L = []); L.push(x0, z0, x1, z1); } } },
+      /* 859: every street (into all), and apart from them the lanes (lan: they lie C.LAMP.LOW under the rest), by the 28 m cells its pieces cross: [street, x0, z0, x1, z1] */
+      index: function (li, p, M) { for (var i = 2; i < p.length; i += 2) { var x0 = p[i - 2], z0 = p[i - 1], x1 = p[i], z1 = p[i + 1], a = Math.floor(Math.min(x0, x1) / AC), b = Math.floor(Math.max(x0, x1) / AC), c = Math.floor(Math.min(z0, z1) / AC), d = Math.floor(Math.max(z0, z1) / AC), mx = (x1 - x0) / 2, mz = (z1 - z0) / 2, r = AC * 0.7072, ll = Math.hypot(mx, mz) || 1;
+        for (var gx = a; gx <= b; gx++) for (var gz = c; gz <= d; gz++) { if (a !== b && c !== d && Math.abs(((gx + 0.5) * AC - x0 - mx) * mz - ((gz + 0.5) * AC - z0 - mz) * mx) / ll > r) continue; /* the piece passes this cell by */ var k = key(gx, gz), L = M.get(k); if (!L) M.set(k, L = []); L.push(li, x0, z0, x1, z1); } } },
+      /* metres from this street's edge (li, half width hw, at x, z) to the edge of the nearest other street: 0 where they overlap, 40 when none is near. lit: only a street with lamps counts */
+      clear: function (x, z, li, hw, lit) { var gx = Math.floor(x / AC), gz = Math.floor(z / AC), best = 40;
+        for (var a = gx - 1; a <= gx + 1; a++) for (var b = gz - 1; b <= gz + 1; b++) { var L = all.get(key(a, b)); if (!L) continue;
+          for (var i = 0; i < L.length; i += 5) { if (L[i] === li) continue; var o = S.lines[L[i]], x0 = L[i + 1], z0 = L[i + 2], dx = L[i + 3] - x0, dz = L[i + 4] - z0, l2 = dx * dx + dz * dz, t = l2 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / l2)) : 0, d = Math.hypot(x0 + dx * t - x, z0 + dz * t - z) - hw - (C.W[o.cls] || 6) / 2;
+            if (d < best && (!lit || litOf(S, o))) best = d; } }
+        return Math.max(0, best); },
+      /* is this spot on a roadway? another street's, or this one's own round a bend; lanes too when lanes is true (a tree, a lamp or a bench there would stand in the road) */
+      onRoad: function (x, z, li, lanes) { return on9(all, x, z, li) || (!!lanes && on9(lan, x, z, li)); },
+      /* 859 THE CORNERS THE MAP LEAVES OUT: two streets are joined in a tile only where its drawing kept one point in both. Often it did not: a side street just ends on the line of the street
+         it joins, or two lines cross between their points. There the sidewalks ran on over the other street, with trees and lamps in the road and no crossing painted. This finds every place along
+         a street (li, its line p, its arc lengths s) where another crosses it or ends on it: [metres along, half the gap its roadway needs there (wider on a slant), how many arms meet] */
+      meets: function (li, p, s, hw) { var out = [], n = p.length / 2, T = 2.5, len = s[n - 1];
+        for (var i = 1; i < n; i++) { var x0 = p[2 * i - 2], z0 = p[2 * i - 1], x1 = p[2 * i], z1 = p[2 * i + 1], dx = x1 - x0, dz = z1 - z0, l = s[i] - s[i - 1]; if (l < 0.01) continue; var mx = dx / 2, mz = dz / 2;
+          for (var gx = Math.floor((Math.min(x0, x1) - T) / AC), gx1 = Math.floor((Math.max(x0, x1) + T) / AC); gx <= gx1; gx++) for (var gz = Math.floor((Math.min(z0, z1) - T) / AC), gz1 = Math.floor((Math.max(z0, z1) + T) / AC); gz <= gz1; gz++) {
+            var L = all.get(key(gx, gz)); if (!L || Math.abs(((gx + 0.5) * AC - x0 - mx) * dz - ((gz + 0.5) * AC - z0 - mz) * dx) / l > AC * 0.7072 + T) continue;
+            for (var k = 0; k < L.length; k += 5) { if (L[k] === li || S.lines[L[k]].gone) continue; var ux = L[k + 1], uz = L[k + 2], ex = L[k + 3] - ux, ez = L[k + 4] - uz, m = Math.hypot(ex, ez); if (m < 0.01) continue; var den = dx * ez - dz * ex, sn = Math.abs(den) / (l * m); if (sn < 0.3) continue;   /* side by side: one road, not a corner */
+              var ta = ((ux - x0) * ez - (uz - z0) * ex) / den * l, tb = ((ux - x0) * dz - (uz - z0) * dx) / den * m; if (ta < -T || ta > l + T || tb < -T || tb > m + T) continue;
+              var o = S.lines[L[k]], q = o.p, t = s[i - 1] + Math.max(0, Math.min(l, ta)), cx = ux + ex * tb / m, cz = uz + ez * tb / m, e = q.length, ho = (C.W[o.cls] || 6) / 2, cs = Math.sqrt(Math.max(0, 1 - sn * sn)), gap = Math.min(26, (ho + hw * cs) / sn), arms = (t > 3 && t < len - 3 ? 2 : 1) + (Math.hypot(cx - q[0], cz - q[1]) < 3 || Math.hypot(cx - q[e - 2], cz - q[e - 1]) < 3 ? 1 : 2), had = null;
+              for (var g = 0; g < out.length && !had; g++) if (Math.abs(out[g][0] - t) < 4) had = out[g]; if (had) { had[1] = Math.max(had[1], gap); had[2] = Math.max(had[2], arms); } else out.push([t, gap, arms]); } } }
+        return out; },
       near: function (x, z, d) { var r = Math.ceil(d / CS), gx = Math.floor(x / CS), gz = Math.floor(z / CS), d2 = d * d;
         for (var a = gx - r; a <= gx + r; a++) for (var b = gz - r; b <= gz + r; b++) { var L = segs.get(key(a, b)); if (!L) continue;
           for (var i = 0; i < L.length; i += 4) { var x0 = L[i], z0 = L[i + 1], dx = L[i + 2] - x0, dz = L[i + 3] - z0, l2 = dx * dx + dz * dz, t = l2 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / l2)) : 0, ex = x0 + dx * t - x, ez = z0 + dz * t - z; if (ex * ex + ez * ez <= d2) return true; } }
         return false; },
-      addB: function (x, z, area, shop) { var k = key(Math.floor(x / BC), Math.floor(z / BC)); bl.set(k, (bl.get(k) || 0) + 1); },
+      addB: function (x, z, area, shop) { var k = key(Math.floor(x / BC), Math.floor(z / BC)); bl.set(k, (bl.get(k) || 0) + 1); if (LAMPS) { k = key(Math.floor(x / 120), Math.floor(z / 120)); blw.set(k, (blw.get(k) || 0) + 1); } },
+      built: function (x, z) { var gx = Math.floor(x / 120), gz = Math.floor(z / 120), n = 0; for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) n += blw.get(key(gx + a, gz + b)) || 0; return n >= 8; },   /* 859: eight buildings within a block or two: an avenue or a highway here is lit, with or without houses on its own kerb */
       occupy: function (R) { var x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, n = R.length / 2, i; for (i = 0; i < n; i++) { x0 = Math.min(x0, R[2 * i]); x1 = Math.max(x1, R[2 * i]); z0 = Math.min(z0, R[2 * i + 1]); z1 = Math.max(z1, R[2 * i + 1]); }
         var a = Math.floor(x0 / OC), b = Math.floor(x1 / OC), c = Math.floor(z0 / OC), d = Math.floor(z1 / OC); if ((b - a + 1) * (d - c + 1) > 900) { for (var gx = a; gx <= b; gx++) for (var gz = c; gz <= d; gz++) occ.set(key(gx, gz), 1); return; }
         for (gx = a; gx <= b; gx++) for (gz = c; gz <= d; gz++) if (inPoly(R, (gx + 0.5) * OC, (gz + 0.5) * OC)) occ.set(key(gx, gz), 1);
@@ -1048,65 +1148,280 @@ window.WFR_CITY790 = (function () {
       ri: 0, phase: 0 };
     return S;
   }
-  function begin(J, t) { if (!on() || !mats) return null; J.city = cityState(); J.tk = [t.x, t.y]; J.detail = !(t.d > C.DETAIL_D); t.detail790 = J.detail; J.wall.f = []; J.wall.m = []; J.reg838 = ON838 && t.nw && t.se ? REG838[region838((t.nw.lat + t.se.lat) / 2, (t.nw.lon + t.se.lon) / 2)] : null; return J.city; }   /* 838: the roofs' region, once a tile (its centre) */
-  function road(J, cls, pts) { if (!J.city || !DRAWN[cls] || HAS('nostreet')) return false; J.city.addLine(cls, pts); return true; }
+  function begin(J, t) { if (!on() || !mats) return null; J.city = cityState(); J.tk = [t.x, t.y]; J.edge859 = CORN ? edges859(J, t) : null; J.detail = !(t.d > C.DETAIL_D); t.detail790 = J.detail; J.wall.f = []; J.wall.m = []; if (J.wall.lean) J.wall.uv = null; J.reg838 = ON838 && t.nw && t.se ? REG838[region838((t.nw.lat + t.se.lat) / 2, (t.nw.lon + t.se.lon) / 2)] : null; return J.city; }   /* 838: the roofs' region, once a tile (its centre) */
+  /* 859 THE SEAMS: a map tile's lines run a 64th of it (some 27 m) past its border, so for 54 m at every seam two tiles laid the same street twice, each with its own trees, its own lamps and
+     its own paint. Each tile now lays its streets to its border and no further (half a metre over, so no crack shows), and eases to the even light there, so the two sides meet in one tone.
+     edges859: the border's four sides as [inward normal x, z, offset], from the tile's corners through the door, so it holds on his disc, where a far tile stands turned */
+  function edges859(J, t) { if (!t.nw || !t.se) return null; var W = window.WFR_WORLD, c = [[t.nw.lat, t.nw.lon], [t.nw.lat, t.se.lon], [t.se.lat, t.se.lon], [t.se.lat, t.nw.lon]].map(function (q) { var p = W.toLocal(J.f, q[0], q[1]); return [p.x - J.ax, p.z - J.az]; }), mx = (c[0][0] + c[2][0]) / 2, mz = (c[0][1] + c[2][1]) / 2, E = [];
+    for (var i = 0; i < 4; i++) { var a = c[i], b = c[(i + 1) % 4], nx = a[1] - b[1], nz = b[0] - a[0], l = Math.hypot(nx, nz) || 1, s = (mx - a[0]) * nx + (mz - a[1]) * nz < 0 ? -1 : 1; E.push(nx / l * s, nz / l * s, -(a[0] * nx + a[1] * nz) / l * s); } return E; }
+  function edge859(E, x, z) { var d = 40; if (E) for (var i = 0; i < 12; i += 3) d = Math.min(d, x * E[i] + z * E[i + 1] + E[i + 2]); return d; }   // metres inside the border, 40 at most; under 0 past it
+  function road(J, cls, pts, lay, how) { if (!J.city || HAS('nostreet')) return false; if (CORN && how && FOOT9[cls]) { J.city.paths.push([pts, how]); return true; } if (!DRAWN[cls]) return false; J.city.addLine(cls, pts, lay); return true; }   // how: a ribbon's width, colour, lift and step (a footpath is laid last, up to the sidewalks: paths9)
 
   /* ---------- the roads, after the buildings (a slice at a time): junctions, paint that stops short of them, zebras, sidewalks, the furniture ---------- */
-  function junctions(S) {
-    if (S.jn) return; var map = new Map(), q = function (x, z) { return Math.round(x * 2) + ',' + Math.round(z * 2); };
-    S.lines.forEach(function (L, li) { if (!URBAN[L.cls] && !MAJOR[L.cls]) return; for (var i = 0; i < L.p.length; i += 2) { var k = q(L.p[i], L.p[i + 1]), e = map.get(k); if (!e) map.set(k, e = { x: L.p[i], z: L.p[i + 1], ls: [], w: 0, arms: 0 }); if (e.ls.indexOf(li) < 0) e.ls.push(li); e.w = Math.max(e.w, (C.W[L.cls] || 6) / 2); e.arms += (i === 0 || i === L.p.length - 2) ? 1 : 2; } });
-    S.jn = []; S.jAt = new Map(); map.forEach(function (e, k) { if (e.ls.length >= 2) { S.jn.push(e); S.jAt.set(k, e); } }); S.q = q;
+  function* junctions(S) {   // 859: a step at a time (a yield: 'stop here if the slice is spent'), as each street below: a downtown tile's table took one long slice
+    if (S.jn) return; var map = new Map(), done = 0, q = function (x, z) { return Math.round(x * 2) + ',' + Math.round(z * 2); };
+    for (var li = 0; li < S.lines.length; li++) { var L = S.lines[li]; if (!URBAN[L.cls] && !MAJOR[L.cls]) continue; if ((done += L.p.length) > 600) { done = 0; yield; } for (var i = 0; i < L.p.length; i += 2) { var k = q(L.p[i], L.p[i + 1]), e = map.get(k); if (!e) map.set(k, e = { x: L.p[i], z: L.p[i + 1], ls: [], w: 0, arms: 0, sa: 0 }); if (e.ls.indexOf(li) < 0) e.ls.push(li); e.w = Math.max(e.w, (C.W[L.cls] || 6) / 2); var an = (i === 0 || i === L.p.length - 2) ? 1 : 2; e.arms += an; if (L.cls !== 'service') e.sa += an; } }   /* sa: the arms that are streets, not driveways (859) */
+    yield; S.jAt = new Map(); var jn = []; map.forEach(function (e, k) { if (e.ls.length >= 2) { jn.push(e); S.jAt.set(k, e); } }); S.q = q; S.jn = jn;
   }
   function stepRoads(J, deadline, H, now) {
-    var S = J.city; if (!S) return true; junctions(S);
-    while (S.ri < S.lines.length) { if (now() > deadline) return false; var r0 = now(); try { oneRoad(J, S, S.lines[S.ri]); } catch (e) { fault('road', e); } st.rMax = Math.max(st.rMax || 0, now() - r0); S.ri++; }
+    var S = J.city; if (!S) return true;
+    var step = function (make) { var r0 = now(), end = true; try { if (!S.it) S.it = make(); end = S.it.next().done; } catch (e) { fault('road', e); } st.rMax = Math.max(st.rMax || 0, now() - r0); if (end) S.it = null; return end; };
+    while (!S.jn) { if (now() > deadline) return false; if (step(function () { return junctions(S); }) && !S.jn) return true; }
+    while (!S.kb) { if (now() > deadline) return false; if (step(function () { return kerbs9(J, S); })) S.kb = true; }   /* 859: the corners, worked out before the first street is laid */
+    while (S.ri < S.lines.length) { if (now() > deadline) return false; if (step(function () { return oneRoad(J, S, S.lines[S.ri]); })) S.ri++; }
+    while (S.ci < S.C9.length) { if (now() > deadline) return false; step(function () { return corners9(J, S); }); }
+    while (S.pi < S.paths.length) { if (now() > deadline) return false; var p0 = S.pi; if (step(function () { return paths9(J, S); }) && S.pi === p0) S.pi++; }
     return true;
   }
-  function oneRoad(J, S, L) {
-    var cls = L.cls, p = L.p, w = C.W[cls] || 6, hw = w / 2, urban = !!URBAN[cls], H = J.Hf, n0 = p.length / 2; if (n0 < 2) return;
+  function townOf(S, L) {   // is it a town street (a building within 40 m of 40% of it)? And its light: 1 lamps (a town street, or an avenue through a built-up place), 2 a highway there (an even glow, no posts), 0 dark. Asked by its neighbours too, so worked out once
+    if (L.town !== undefined) return L.town; var p = L.p, n = p.length / 2, s = [0], i, t, hits = 0, tries = 0, wide = 0, hwy = L.cls === 'motorway' || L.cls === 'trunk', ave = L.cls === 'primary' || L.cls === 'secondary' || L.cls === 'tertiary'; for (i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(p[2 * i] - p[2 * i - 2], p[2 * i + 1] - p[2 * i - 1]));
+    if (URBAN[L.cls] || (LAMPS && hwy)) for (t = 0; t <= s[n - 1]; t += 25) { var q = at(p, s, t); tries++; if (S.urban(q[0], q[1])) hits++; if (LAMPS && (hwy || ave) && S.built(q[0], q[1])) wide++; }
+    L.town = !!URBAN[L.cls] && hits >= Math.max(1, tries * 0.4); wide = wide >= Math.max(1, tries * 0.5); L.lit = L.cls === 'service' ? 0 : L.town || (ave && wide) ? 1 : hwy && wide ? 2 : 0; return L.town; }
+  function litOf(S, L) { townOf(S, L); return L.lit; }
+  function gap859(L, a, b, g) { var N = L.lay.no, q; a += L.l0; b += L.l0; for (q = N.length - 3; q >= 0 && q >= N.length - 6; q -= 3) if (N[q + 2] === g && a - N[q + 1] < 0.06) { N[q + 1] = b; return; } N.push(a, b, g); }   /* 859: from a to b metres along it no sidewalk lies on side g (1 its right going forward, -1 its left, 0 both) */
+  /* ---------- 859 THE CORNERS, ROUND (Su 45, Dec 16 2026). Each street laid its two sidewalks by itself and stopped them square at the next street's kerb, so at any corner but a right-angled one the tip was
+     missing and bare ground showed, and where streets meet at a narrow angle loose bits of sidewalk lay in the road. Now the kerbs are worked out together, once a tile, before anything is laid:
+     line9 gives each street its two kerb lines (the two that carry on as one street share their last points); cut9 leaves out what lies in another roadway; where two kerbs come out at one spot
+     there is a corner (pair9): the sidewalk goes round it at its own width, its kerb in an arc of C.ROUND m (less where the block is too tight), and the tip outside the arc is road (corner9).
+     Whatever of a sidewalk would still lie in a roadway is cut off it (less9), and a footpath stops at the sidewalk's back edge (paths9). tests/corners859.js holds it. ---------- */
+  var QN = 18, AC9 = 28;   // one roadway's piece, as numbers: four edges [inward normal x, z, offset], its box [x0, x1, z0, z1], its street, which piece of it
+  function cell9(a, b) { return (a + 32768) * 65536 + b + 32768; }
+  function edges9(Q, P, sh) {   // a convex piece's edges put into Q; P its three or four corners, sh how far in each edge is drawn (a kerb lying exactly on another's edge is not in it)
+    var n = P.length / 2, cx = 0, cz = 0, i; for (i = 0; i < n; i++) { cx += P[2 * i] / n; cz += P[2 * i + 1] / n; }
+    for (i = 0; i < 4; i++) { var j = (i + 1) % n, ex = i < n ? P[2 * j] - P[2 * i] : 0, ez = i < n ? P[2 * j + 1] - P[2 * i + 1] : 0, l = Math.sqrt(ex * ex + ez * ez); if (l < 1e-4) { Q.push(0, 0, 1); continue; }
+      var nx = -ez / l, nz = ex / l, o = -(nx * P[2 * i] + nz * P[2 * i + 1]), s = nx * cx + nz * cz + o < 0 ? -1 : 1; Q.push(nx * s, nz * s, o * s - sh[i]); }
+    return Q; }
+  function addQ9(S, li, k, P, sh) {
+    var Q = S.Q9, id = Q.length / QN, q = Q.length, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, i, gx, gz, c; for (i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 1]); z1 = Math.max(z1, P[i + 1]); }
+    edges9(Q, P, sh); Q.push(x0, x1, z0, z1, li, k);
+    for (gx = Math.floor(x0 / AC9); gx <= Math.floor(x1 / AC9); gx++) for (gz = Math.floor(z0 / AC9); gz <= Math.floor(z1 / AC9); gz++) { for (i = 0; i < 12; i += 3) if (Q[q + i] * (gx + 0.5) * AC9 + Q[q + i + 1] * (gz + 0.5) * AC9 + Q[q + i + 2] < -AC9 * 0.7072) break; if (i < 12) continue; /* a long piece passes this cell by */ c = cell9(gx, gz); var L = S.qg9.get(c); if (L) L.push(id); else S.qg9.set(c, [id]); } }
+  function joint9(S, x, z, dx, dz, mx, mz, hw) {   // a street ends at (x, z) and goes back along (dx, dz): which of the others there carries its kerb on, on its side (mx, mz): straight, or round the outside of a bend? [the way out x, z, how far out, the angle between them, how wide its sidewalk is]; null: their kerbs cross, a corner, or nobody is there
+    var e = S.jAt.get(S.q(x, z)), A = [], i; if (!e) return null;
+    for (i = 0; i < e.ls.length; i++) { var o = S.lines[e.ls[i]], p = o.p, n = p.length; if (o.cls === 'service') continue;
+      for (var v = 0; v < n; v += 2) { if (Math.abs(p[v] - x) + Math.abs(p[v + 1] - z) > 0.3) continue;
+        for (var w = -2; w <= 2; w += 4) { var q = v + w; while (q >= 0 && q < n && Math.abs(p[q] - x) + Math.abs(p[q + 1] - z) < 0.06) q += w; if (q < 0 || q >= n) continue; var ex = p[q] - x, ez = p[q + 1] - z, a = Math.atan2(ex * mx + ez * mz, ex * dx + ez * dz); if (a < 0.02) a += 6.2831853; if (a < 6.2631) A.push([a, (C.W[o.cls] || 6) / 2, v === 0 || v === n - 2, o]); } } }
+    A.sort(function (p, q) { return p[0] - q[0]; });
+    for (i = 0; i < A.length; i++) { var t = A[i][0], bh = A[i][1], k = Math.cos(t / 2) / Math.sin(t / 2); if (t < 2.88 && (bh + hw * Math.cos(t)) / Math.sin(t) > 0.3) return null;
+      if (t < 2.88 && i + 1 < A.length && Math.abs(A[i + 1][0] - 3.1415927) < 0.35) continue;   /* it comes in past this end (a narrow street into a wide one, at a slant): the kerb goes on to the one straight ahead */
+      return A[i][2] && t < 5.24 ? [mx + dx * k, mz + dz * k, Math.min(hw, bh), t, townOf(S, A[i][3]) ? C.SIDE[A[i][3].cls] || 0 : 0] : null; }
+    return null; }
+  function free9(S, li, x, z) {   // street li ends at (x, z): does it just stop there? (a lane or a path that goes on does not count)
+    var e = S.jAt.get(S.q(x, z)), p = S.lines[li].p, n = p.length, i; if (Math.abs(p[0] - p[n - 2]) + Math.abs(p[1] - p[n - 1]) < 0.3) return false; if (e) for (i = 0; i < e.ls.length; i++) if (e.ls[i] !== li && S.lines[e.ls[i]].cls !== 'service') return false; return !S.rest(li, x, z); }
+  function trim9(S, li) {   // the map lets some streets run a few steps past the one they join: the stump would open its far kerb for nothing, so the street ends where the two cross
+    var L = S.lines[li], hw = (C.W[L.cls] || 6) / 2; for (var e = 0; e < 2; e++) { var p = L.p, n = p.length, x = e ? p[n - 2] : p[0], z = e ? p[n - 1] : p[1]; if (S.clear(x, z, li, 0, false) > C.STUMP || !free9(S, li, x, z)) continue;
+      var s = [0], i, t = -1, d = 1e9; for (i = 2; i < n; i += 2) s.push(s[s.length - 1] + Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1])); var len = s[s.length - 1];
+      S.meets(li, p, s, hw).forEach(function (m) { var b = e ? len - m[0] : m[0]; if (b > 0.3 && b < m[1] + C.STUMP && b < d) { d = b; t = m[0]; } }); if (t < 0) continue; if (L.lay) { L.lay.len += d; if (!e) L.l0 += d; } st.stumps = (st.stumps || 0) + 1; if (len - d < 1.5) { L.gone = true; L.p = []; return; }
+      var c = at(p, s, t), q = []; for (i = 0; i < s.length; i++) if (e ? s[i] < t - 0.3 : s[i] > t + 0.3) q.push(p[2 * i], p[2 * i + 1]); else if (Math.abs(s[i] - t) <= 0.3) { c = [p[2 * i], p[2 * i + 1]]; } if (e) q.push(c[0], c[1]); else q.unshift(c[0], c[1]); L.p = q; } }
+  function line9(S, li) {   // a street's working line: its points (one it turns at too sharply for a mitre stands twice), and at each, for either side (0 its right going forward, 1 its left), the way out to the kerb. The mitre is world-life790.js's own (mitre859): who walks beside a street stays beside it
+    var L = S.lines[li]; if (L.k9) return L.k9; var p = L.p, hw = (C.W[L.cls] || 6) / 2, lane = L.cls === 'service', sd = !lane && townOf(S, L) ? C.SIDE[L.cls] || 0 : 0, r = hw + sd, X = [], Z = [], T = [], s = 0, i, m, g, k;
+    var K = L.k9 = { n: 0, hw: hw, sd: sd, X: [], Z: [], T: [], vx: [[], []], vz: [[], []], h: [[], []], o: [[], []], kx: [[], []], kz: [[], []], ox: [[], []], oz: [[], []], j: [null, null, null, null], free: [false, false] }; if (L.gone) return K;
+    for (i = 0; i < p.length; i += 2) { if (i) s += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); m = X.length; if (m && Math.abs(p[i] - X[m - 1]) + Math.abs(p[i + 1] - Z[m - 1]) < 0.06) { if (i < p.length - 2 || m < 2) continue; m--; } X[m] = p[i]; Z[m] = p[i + 1]; T[m] = s; }
+    if ((m = X.length) < 2 || s < 1) return K;
+    function put(x, z, t, ax, az, bx, bz, ha, hb, at, wa, wb) { var v = [x, z, t, ax, az, bx, bz, ha, hb, ha + (wa || sd), hb + (wb || sd)]; [K.X, K.Z, K.T, K.vx[0], K.vz[0], K.vx[1], K.vz[1], K.h[0], K.h[1], K.o[0], K.o[1]].forEach(function (A, q) { if (at) A.splice(at, 0, v[q]); else A.push(v[q]); }); }
+    function end(e, x, z, t, dx, dz, far) { var nx = e ? dz : -dz, nz = e ? -dx : dx, a = null, b = null; if (CORN && !lane) { a = K.j[e] = joint9(S, x, z, dx, dz, nx, nz, hw); b = K.j[2 + e] = joint9(S, x, z, dx, dz, -nx, -nz, hw); } var u = CORN && !lane && !a && !b ? S.rest(li, x, z) : null, c = u ? u[0] * nx + u[1] * nz : 0, q = Math.min(1.33, 0.45 * far / hw), m; K.free[e] = CORN && !lane && !a && !b && !u && free9(S, li, x, z); if (u && Math.abs(c) > 0.05) { m = Math.max(-q, Math.min(q, (u[0] * dx + u[1] * dz) / c)); nx += dx * m; nz += dz * m; }   /* a street that joins another ends along that one's line (cut square, a slanted one's end stuck out past the far kerb), as far as its own last piece has room */
+      var on = function (q) { return q && Math.abs(q[3] - 3.1415927) < 0.5 ? [-q[0], -q[1], hw] : null; }, p = a || on(b) || [nx, nz, hw], r = b || on(a) || [-nx, -nz, hw]; put(x, z, t, p[0], p[1], r[0], r[1], p[2], r[2], 0, Math.min(sd, p[4] || sd), Math.min(sd, r[4] || sd)); }   // j: [its start's right, its end's right, its start's left, its end's left]. One side a corner, the other going straight on: the end is still one line through the joint, so the two roads meet on it
+    var ux = 0, uz = 0, l = 0, wx = 0, wz = 0, lw = 0;
+    for (i = 0; i < m; i++) { if (i < m - 1) { wx = X[i + 1] - X[i]; wz = Z[i + 1] - Z[i]; lw = Math.sqrt(wx * wx + wz * wz); wx /= lw; wz /= lw; }
+      if (i === 0) end(0, X[0], Z[0], T[0], wx, wz, lw); else if (i === m - 1) end(1, X[i], Z[i], T[i], -ux, -uz, l); else if (!CORN) put(X[i], Z[i], T[i], -uz, ux, uz, -ux, hw, hw);
+      else { var tn = (ux * wz - uz * wx) / Math.max(0.2, 1 + ux * wx + uz * wz), lim = Math.min(1.2, 0.48 * Math.min(l, lw) / r), M = tn > lim ? lim : tn < -lim ? -lim : tn, ax = -uz - ux * M, az = ux - uz * M; put(X[i], Z[i], T[i], ax, az, -ax, -az, hw, hw); if (Math.abs(tn - M) > 0.005) { ax = -wz + wx * M; az = wx + wz * M; put(X[i], Z[i], T[i], ax, az, -ax, -az, hw, hw); } }
+      ux = wx; uz = wz; l = lw; }
+    for (k = 1; k >= 0; k--) { var a = k ? K.X.length - 1 : 0, b = k ? a - 1 : 1, dh = hw - Math.min(K.h[0][a], K.h[1][a]); if (dh < 0.01) continue; l = Math.hypot(K.X[b] - K.X[a], K.Z[b] - K.Z[a]); var f = Math.min(0.9, Math.max(4, Math.min(12, 4 * dh)) / l), q = function (A) { return A[a] + (A[b] - A[a]) * f; }; put(q(K.X), q(K.Z), q(K.T), q(K.vx[0]), q(K.vz[0]), q(K.vx[1]), q(K.vz[1]), hw, hw, k ? a : 1); }   /* a wide street that carries on as a narrow one comes in to its width over its last metres */
+    K.n = K.X.length; for (g = 0; g < 2; g++) for (i = 0; i < K.n; i++) { K.kx[g].push(K.X[i] + K.vx[g][i] * K.h[g][i]); K.kz[g].push(K.Z[i] + K.vz[g][i] * K.h[g][i]); K.ox[g].push(K.X[i] + K.vx[g][i] * K.o[g][i]); K.oz[g].push(K.Z[i] + K.vz[g][i] * K.o[g][i]); }
+    return K; }
+  function* quads9(S, li) { var K = line9(S, li), a = K.kx, b = K.kz; S.w9 = (S.w9 || 0) + 3; for (var k = 0; k < K.n - 1; k++) { if (++S.w9 > 18) { S.w9 = 0; yield; } if (K.T[k + 1] - K.T[k] > 1e-6) addQ9(S, li, k, [a[0][k], b[0][k], a[0][k + 1], b[0][k + 1], a[1][k + 1], b[1][k + 1], a[1][k], b[1][k]], [0.03, -0.02, 0.03, -0.02]); } }
+  function hid9(S, li, k, x0, z0, x1, z1) {   // what of a piece of kerb lies in other roadways (or in its own street further along): [from, to, whose at the start, whose at the end], in order, 0 to 1 along it; null: nothing
+    var Q = S.Q9, A = S.seen9, tok = ++S.tok9, a0 = Math.min(x0, x1), a1 = Math.max(x0, x1), b0 = Math.min(z0, z1), b1 = Math.max(z0, z1), dx = x1 - x0, dz = z1 - z0, l = Math.sqrt(dx * dx + dz * dz), R = AC9 * 0.7072 * l, H = null, i, e;
+    for (var gx = Math.floor(a0 / AC9); gx <= Math.floor(a1 / AC9); gx++) for (var gz = Math.floor(b0 / AC9); gz <= Math.floor(b1 / AC9); gz++) { if (Math.abs(((gx + 0.5) * AC9 - x0) * dz - ((gz + 0.5) * AC9 - z0) * dx) > R) continue; var c = S.qg9.get(cell9(gx, gz)); if (!c) continue;
+      for (i = 0; i < c.length; i++) { if (A[c[i]] === tok) continue; A[c[i]] = tok; var q = c[i] * QN, f0 = 0, f1 = 1; if (Q[q + 12] > a1 || Q[q + 13] < a0 || Q[q + 14] > b1 || Q[q + 15] < b0 || (Q[q + 16] === li && Q[q + 17] === k)) continue;
+        for (e = 0; e < 12 && f0 < f1; e += 3) { var u = Q[q + e] * x0 + Q[q + e + 1] * z0 + Q[q + e + 2], v = Q[q + e] * x1 + Q[q + e + 1] * z1 + Q[q + e + 2]; if (u <= 0 && v <= 0) f1 = -1; else if (u < 0) f0 = Math.max(f0, u / (u - v)); else if (v < 0) f1 = Math.min(f1, u / (u - v)); }
+        if (f1 - f0 > 1e-6) (H || (H = [])).push([f0, f1, Q[q + 16], Q[q + 16]]); } }
+    if (!H || H.length < 2) return H; H.sort(function (p, q) { return p[0] - q[0]; }); var M = [H[0]], tol = 0.05 / l; for (i = 1; i < H.length; i++) { var m = M[M.length - 1]; if (H[i][0] > m[1] + tol) M.push(H[i]); else if (H[i][1] > m[1]) { m[1] = H[i][1]; m[3] = H[i][3]; } }
+    return M; }
+  function* cut9(S, li) {   // the stretches of a street's two kerbs that no roadway covers, [the corner it starts at or null, the one it ends at, from, to] (stations: a point of the working line and the part of the way to the next)
+    var L = S.lines[li], K = L.k9; L.v9 = [[], []];
+    for (var g = 0; g < 2; g++) { var V = L.v9[g], sg = g ? -1 : 1, open = null, by = K.j[2 * g] && K.j[2 * g][3] < 2.6 ? -1 : null, px = 0, pz = 0, pk = 0;
+      var rec = function (k, f, dir, o) { if (o === null) return null; var x0 = K.kx[g][k], z0 = K.kz[g][k], dx = K.kx[g][k + 1] - x0, dz = K.kz[g][k + 1] - z0, l = Math.sqrt(dx * dx + dz * dz) || 1; return { li: li, g: g, u: k + f, v: k + f, dir: dir, by: o, x: x0 + dx * f, z: z0 + dz * f, ex: dx / l * dir, ez: dz / l * dir, mx: -dz / l * sg, mz: dx / l * sg, len: 0, far: false, c: null }; };
+      var shut = function (k, f, o) { var a = open[0], b = rec(k, f, -1, o); if (open[2] > 0.2) { V.push([a, b, open[1], k + f]); if (a) { a.len = open[2]; a.far = !!b; S.E9.push(a); } if (b) { b.len = open[2]; b.far = !!a; S.E9.push(b); } } open = null; };
+      for (var k = 0; k < K.n - 1; k++) { var x0 = K.kx[g][k], z0 = K.kz[g][k], x1 = K.kx[g][k + 1], z1 = K.kz[g][k + 1], dx = x1 - x0, dz = z1 - z0, l = Math.sqrt(dx * dx + dz * dz); if (l < 1e-4) continue; dx /= l; dz /= l;
+        if (K.T[k + 1] - K.T[k] < 1e-6 && dx * px + dz * pz < 0) continue;   // inside a sharp turn the two kerbs run past each other: there is none between
+        if (++S.w9 > 12) { S.w9 = 0; yield; } var H = hid9(S, li, k, x0, z0, x1, z1), pos = 0, tol = 0.02 / l;
+        if (open && (dz * px - dx * pz) * sg > 0.57) { shut(pk, 1, li); by = li; }   // its own bend, from the inside: a corner too
+        if (H) for (var i = 0; i < H.length; i++) { if (H[i][0] > pos + tol) { if (!open) open = [rec(k, pos, 1, by), k + pos, 0]; open[2] += (H[i][0] - pos) * l; shut(k, H[i][0], H[i][2]); } else if (open) shut(pk, 1, H[i][2]); by = H[i][3]; pos = H[i][1]; }
+        if (pos < 1 - tol) { if (!open) open = [rec(k, pos, 1, by), k + pos, 0]; open[2] += (1 - pos) * l; } px = dx; pz = dz; pk = k; }
+      if (open) shut(pk, 1, K.j[2 * g + 1] && K.j[2 * g + 1][3] < 2.6 ? -1 : null); } }
+  function go9(K, g, u, dir, d) {   // the station d metres along a kerb from station u
+    var k = Math.max(0, Math.min(K.n - 2, dir > 0 ? Math.floor(u + 1e-9) : Math.ceil(u - 1e-9) - 1)), f = u - k;
+    for (;;) { var l = Math.hypot(K.kx[g][k + 1] - K.kx[g][k], K.kz[g][k + 1] - K.kz[g][k]), left = (dir > 0 ? 1 - f : f) * l; if (d <= left || k + dir < 0 || k + dir > K.n - 2) return k + Math.max(0, Math.min(1, f + (l > 1e-6 ? dir * d / l : 0))); d -= left; k += dir; f = dir > 0 ? 0 : 1; } }
+  function room9(K, e) {   // how many metres of kerb an arc may take from a corner: not past a bend, and half of what there is when the far end is a corner too
+    var k = Math.max(0, Math.min(K.n - 2, e.dir > 0 ? Math.floor(e.u + 1e-9) : Math.ceil(e.u - 1e-9) - 1)), s = 0, f = e.u - k, g = e.g;
+    for (; k >= 0 && k < K.n - 1 && s < C.ROUND_D; k += e.dir) { var dx = K.kx[g][k + 1] - K.kx[g][k], dz = K.kz[g][k + 1] - K.kz[g][k], l = Math.sqrt(dx * dx + dz * dz); if (l < 1e-4) continue; if ((dx * e.ex + dz * e.ez) * e.dir / l < 0.975) break; s += (f < 0 ? 1 : e.dir > 0 ? 1 - f : f) * l; f = -1; }
+    return Math.min(C.ROUND_D, s, e.len * (e.far ? 0.48 : 0.95)); }
+  function* pair9(S) {   // the corners: two kerbs that come out of the roadway at one spot, each going off on the other's sidewalk side
+    var E = S.E9, M = new Map(), i, j, e, f, w = 0, near = function (e, fn) { for (var a = Math.floor(e.x) - 1; a <= Math.floor(e.x) + 1; a++) for (var b = Math.floor(e.z) - 1; b <= Math.floor(e.z) + 1; b++) { var L = M.get(cell9(a, b)); if (L) for (var q = 0; q < L.length; q++) if (L[q] !== e) fn(L[q]); } };
+    for (i = 0; i < E.length; i++) { e = E[i]; j = cell9(Math.floor(e.x), Math.floor(e.z)); if (M.has(j)) M.get(j).push(e); else M.set(j, [e]); if (i % 160 === 159) yield; }
+    for (i = 0; i < E.length; i++) { e = E[i]; if (e.c) continue; if (++w % 20 === 0) yield; var A = S.lines[e.li].k9, best = null, bd = 0.8;
+      near(e, function (f) { if (f.c || (!A.sd && !S.lines[f.li].k9.sd) || f.ex * e.mx + f.ez * e.mz < 0.1 || e.ex * f.mx + e.ez * f.mz < 0.1) return; var d = Math.hypot(f.x - e.x, f.z - e.z) + (f.li === e.by && e.li === f.by ? 0 : 0.2); if (d < bd) { bd = d; best = f; } }); if (!best) continue;
+      f = best; var B = S.lines[f.li].k9, th = Math.acos(Math.max(-1, Math.min(1, e.ex * f.ex + e.ez * f.ez))); if (th < 0.12 || th > 2.88) continue;
+      var den = e.ex * f.ez - e.ez * f.ex, t = ((f.x - e.x) * f.ez - (f.z - e.z) * f.ex) / den, x = e.x + e.ex * t, z = e.z + e.ez * t; if (Math.hypot(x - e.x, z - e.z) > 1) { x = (e.x + f.x) / 2; z = (e.z + f.z) / 2; }
+      var tn = Math.tan(th / 2), d = Math.min(((C.ROUND[S.lines[e.li].cls] || 6) + (C.ROUND[S.lines[f.li].cls] || 6)) / 2 / tn, C.ROUND_D, room9(A, e), room9(B, f));
+      e.c = f.c = { a: e, b: f, x: x, z: z, th: th, d: d }; S.C9.push(e.c); e.v = go9(A, e.g, e.u, e.dir, d); f.v = go9(B, f.g, f.u, f.dir, d); }
+    for (i = 0; i < E.length; i++) { e = E[i]; if (e.c) continue; if (++w % 80 === 0) yield; near(e, function (f) { if (f.c && e.v === e.u && f.ex * e.ex + f.ez * e.ez > 0.98 && f.mx * e.mx + f.mz * e.mz > 0.98) e.v = go9(S.lines[e.li].k9, e.g, e.u, e.dir, Math.min(f.c.d, e.len * 0.48)); }); } }   /* the map can hold one street twice: its double stops where it does */
+  function snap9(S, li) {   // the places a street's strips start and end, those a hand apart made one (a point less to draw each)
+    var L = S.lines[li], K = L.k9, A = [], i; if (!L.v9) return; L.v9.forEach(function (V) { V.forEach(function (v) { if (v[0] && v[0].v !== v[0].u) A.push(v[0]); if (v[1] && v[1].v !== v[1].u) A.push(v[1]); }); }); A.sort(function (a, b) { return a.v - b.v; });
+    var tm = function (u) { var k = Math.min(K.n - 2, Math.floor(u)); return K.T[k] + (K.T[k + 1] - K.T[k]) * (u - k); };
+    for (i = 0; i < A.length; i++) { var r = Math.round(A[i].v), t = tm(A[i].v); if (Math.abs(tm(r) - t) < 0.2) A[i].v = r; else if (i && Math.floor(A[i - 1].v) === Math.floor(A[i].v) && t - tm(A[i - 1].v) < 0.25) A[i].v = A[i - 1].v; } }
+  function at9(K, u) {   // a street at station u: [x, z, metres along, its way x, z, the piece, the part of it]
+    var k = Math.max(0, Math.min(K.n - 2, Math.floor(u))), f = u - k, a = k; while (a > 0 && K.T[a + 1] - K.T[a] < 1e-6) a--; if (K.T[a + 1] - K.T[a] < 1e-6) a = k + 1; var dx = K.X[a + 1] - K.X[a], dz = K.Z[a + 1] - K.Z[a], l = Math.sqrt(dx * dx + dz * dz) || 1;
+    return [K.X[k] + (K.X[k + 1] - K.X[k]) * f, K.Z[k] + (K.Z[k + 1] - K.Z[k]) * f, K.T[k] + (K.T[k + 1] - K.T[k]) * f, dx / l, dz / l, k, f]; }
+  function rim9(K, g, q, w) {   // at that place, on side g: w 0 the kerb, 1 the sidewalk's back edge, 2 the kerb's foot (12 cm into the road)
+    var k = q[5], f = q[6], A = w === 1 ? K.ox[g] : K.kx[g], B = w === 1 ? K.oz[g] : K.kz[g], x = A[k] + (A[k + 1] - A[k]) * f, z = B[k] + (B[k + 1] - B[k]) * f; if (w === 2) { x -= 0.12 * (K.vx[g][k] + (K.vx[g][k + 1] - K.vx[g][k]) * f); z -= 0.12 * (K.vz[g][k] + (K.vz[g][k + 1] - K.vz[g][k]) * f); } return [x, z]; }
+  function meet9(p, a, q, b) { var den = a[0] * b[1] - a[1] * b[0]; if (Math.abs(den) < 0.02) return null; var t = ((q[0] - p[0]) * b[1] - (q[1] - p[1]) * b[0]) / den; return [p[0] + a[0] * t, p[1] + a[1] * t, t]; }   // where the line from p along a meets the line from q along b, and how far along
+  function arc9(S, c, id) {   // a corner's shape: P its kerb's points from the one street's straight kerb to the other's, O the back edge's (or one point they all fan to), T the tip's points on the streets' own kerbs
+    var E = c.a, F = c.b, A = S.lines[E.li].k9, B = S.lines[F.li].k9, a = at9(A, E.v), b = at9(B, F.v), pa = rim9(A, E.g, a, 0), pb = rim9(B, F.g, b, 0), oa = rim9(A, E.g, a, 1), ob = rim9(B, F.g, b, 1), i, k;
+    var way = function (K, e) { var k = Math.max(0, Math.min(K.n - 2, e.dir > 0 ? Math.ceil(e.v - 1e-6) - 1 : Math.floor(e.v + 1e-6))), dx = K.kx[e.g][k + 1] - K.kx[e.g][k], dz = K.kz[e.g][k + 1] - K.kz[e.g][k], l = Math.sqrt(dx * dx + dz * dz); return l < 1e-4 || e.v === e.u ? [-e.ex, -e.ez] : [-dx / l * e.dir, -dz / l * e.dir]; }, ta = way(A, E), tb = way(B, F), m = meet9(pa, ta, pb, tb), x = m && m[2] > 0 && Math.hypot(m[0] - c.x, m[1] - c.z) < 2 ? m : [c.x, c.z];
+    var w = Math.sin(Math.acos(Math.max(-1, Math.min(1, ta[0] * tb[0] + ta[1] * tb[1]))) / 2), r = Math.hypot(pa[0] - x[0], pa[1] - x[1]) * w / Math.sqrt(Math.max(1e-4, 1 - w * w)), N = Math.max(1, Math.min(8, Math.ceil((Math.PI - c.th) / (2 * Math.acos(Math.max(0, 1 - C.SAG / Math.max(C.SAG, r)))))));
+    var bow = function (p, o, q) { var R = []; for (var i = 0; i <= N; i++) { var u = i / N, s = (1 - u) * (1 - u), v = 2 * u * (1 - u) * w, y = u * u, d = s + v + y; R.push([(p[0] * s + o[0] * v + q[0] * y) / d, (p[1] * s + o[1] * v + q[1] * y) / d]); } return R; };   // a circle's arc from p to q when both are as far from o; near enough to one when not
+    c.id = id; c.r = r; c.N = N; c.ta = ta; c.tb = tb; c.P = bow(pa, x, pb); c.O = null; c.fan = null; var o = meet9(oa, ta, ob, tb), oB = o && meet9(ob, tb, oa, ta), ia = !o || o[2] < -0.05, ib = !oB || oB[2] < -0.05;
+    if (o && !ia && !ib) c.O = bow(oa, o, ob); else { var h = meet9(pa, [oa[0] - pa[0] || -ta[1], oa[1] - pa[1] || ta[0]], pb, [ob[0] - pb[0] || -tb[1], ob[1] - pb[1] || tb[0]]) || [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2]; c.fan = h; c.more = o && ia !== ib ? [[h, oa, o], [h, o, ob]] : []; }   /* a tight corner, its arc smaller than the sidewalk is wide: the two strips cover the back of it */
+    c.K = [x[0], x[1]]; c.T = []; var chain = function (K, e, rev) { var L = [], n = e.dir > 0 ? Math.ceil(e.u + 1e-6) : Math.floor(e.u - 1e-6); for (; e.dir > 0 ? n < e.v - 1e-6 : n > e.v + 1e-6; n += e.dir) L.push([K.kx[e.g][n], K.kz[e.g][n]]); if (Math.abs(e.x - x[0]) + Math.abs(e.z - x[1]) > 0.06) L.unshift([e.x, e.z]); return rev ? L.reverse() : L; };   /* from where its own kerb comes out of the other roadway */ c.T = chain(A, E, false).concat(c.P, chain(B, F, true));
+    if (c.r > 0.5) for (i = 0; i < N; i++) addQ9(S, -1, id, [x[0], x[1], c.P[i][0], c.P[i][1], c.P[i + 1][0], c.P[i + 1][1]], [0.03, 0.03, 0.03]); }   /* no other sidewalk lies in the tip */
+  function* kerbs9(J, S) {   // the whole tile's, before its first street is laid
+    var N = S.lines.length, li, any = false, L; S.Q9 = []; S.qg9 = new Map(); S.seen9 = []; S.tok9 = 0; S.E9 = []; S.C9 = []; S.ci = 0;
+    if (CORN) { for (li = 0; li < N; li++) { if (S.lines[li].cls !== 'service') trim9(S, li); if (li % 40 === 39) yield; }
+      for (li = 0; li < N; li++) { L = S.lines[li]; if (L.cls === 'service') continue; yield* quads9(S, li); if (L.k9.sd > 0) any = true; }
+      if (any) { for (li = 0; li < N; li++) if (S.lines[li].cls !== 'service') yield* cut9(S, li); yield* pair9(S); for (li = 0; li < N; li++) { snap9(S, li); if (li % 40 === 39) yield; } for (li = 0; li < S.C9.length; li++) { arc9(S, S.C9[li], li * 4); if (li % 8 === 7) yield; } } }
+    S.kb = true; }
+  function minus9(P, Q, q) {   // a convex piece less a convex cutter: what is left, in convex pieces; null when the cutter misses it
+    var out = [], cur = P; for (var e = 0; e < 12; e += 3) { var nx = Q[q + e], nz = Q[q + e + 1], c = Q[q + e + 2], I = [], O = [], m = cur.length, px = cur[m - 2], pz = cur[m - 1], pd = nx * px + nz * pz + c;
+      for (var j = 0; j < m; j += 2) { var x = cur[j], z = cur[j + 1], d = nx * x + nz * z + c; if ((pd > 0) !== (d > 0)) { var f = pd / (pd - d), ix = px + (x - px) * f, iz = pz + (z - pz) * f; I.push(ix, iz); O.push(ix, iz); } if (d > 0) I.push(x, z); else O.push(x, z); px = x; pz = z; pd = d; }
+      if (I.length < 6 || area9(I) < 0.01) return null; if (O.length >= 6 && area9(O) > 0.005) out.push(O); cur = I; }
+    return out; }
+  function area9(P) { for (var a = 0, i = 2, n = P.length; i < n - 2; i += 2) a += (P[i] - P[0]) * (P[i + 3] - P[1]) - (P[i + 2] - P[0]) * (P[i + 1] - P[1]); return Math.abs(a) / 2; }
+  function less9(S, P, li, k) {   // what is left of a piece (P: x, z, x, z ...) off every roadway and every corner's tip, its own street's piece k and its neighbours not counted; null: nothing reaches it
+    var Q = S.Q9, A = S.seen9, tok = ++S.tok9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, i, got = null; for (i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 1]); z1 = Math.max(z1, P[i + 1]); }
+    for (var gx = Math.floor(x0 / AC9); gx <= Math.floor(x1 / AC9); gx++) for (var gz = Math.floor(z0 / AC9); gz <= Math.floor(z1 / AC9); gz++) { var c = S.qg9.get(cell9(gx, gz)); if (!c) continue;
+      for (i = 0; i < c.length; i++) { if (A[c[i]] === tok) continue; A[c[i]] = tok; var q = c[i] * QN; if (Q[q + 12] > x1 || Q[q + 13] < x0 || Q[q + 14] > z1 || Q[q + 15] < z0 || (Q[q + 16] === li && Math.abs(Q[q + 17] - k) <= 1)) continue;
+        var was = got || [P], now = [], hit = false; for (var j = 0; j < was.length; j++) { var r = minus9(was[j], Q, q); if (r) { hit = true; for (var m = 0; m < r.length; m++) now.push(r[m]); } else now.push(was[j]); } if (hit) got = now; } }
+    return got; }
+  function pour9(J, o, L, lift, col, lt, rise) {   // pieces laid on the ground: L convex pieces, lift over it (or rise(x, z), by the spot), lt(x, z) the light's four numbers there
+    var H = J.Hf, rd = !!o.uv; for (var i = 0; i < L.length; i++) { var P = L[i], a = -1; for (var j = 0; j < P.length; j += 2) { var x = P[j], z = P[j + 1], up = rise ? rise(x, z) : lift, k = o.v(x, Math.max(0, H(x, z)) + up, z, 0, 1, 0, col[0], col[1], col[2], rd ? 64 / 512 : 0, rd ? (x + z) / C.PERIOD : 0), t = lt && lt(x, z); if (J.drp) J.drp(o, k, up); if (t) lmp(o, k, t[0], t[1], t[2], t[3]); if (a < 0) a = k; else if (k - a > 1) J.tri(o, a, k - 1, k); } } }
+  function corner9(J, S, c) {   // one corner laid: the tip as road, the sidewalk round it, its kerb's face along the arc
+    if (edge859(J.edge859, c.x, c.z) < -0.25) return; var G = J.gnd, Ro = J.road || (J.road = new J.Out()), H = J.Hf, E = c.a, F = c.b, A = S.lines[E.li].k9, B = S.lines[F.li].k9, N = c.N, P = c.P, i, scol = toLin(STONE9[0]), ccol = toLin(STONE9[1]), area = 0;
+    var lo = function (K, e) { return [at9(K, e.v)[2], (e.g ? -1 : 1) * K.hw, K.hw, 0]; }, la = lo(A, E), lb = lo(B, F), flat = function () { return la; };   // the even light, as each street has it there
+    var vt = function (o, p, lift, col, i, a) { var k = o.v(p[0], Math.max(0, H(p[0], p[1])) + lift, p[1], 0, 1, 0, col[0], col[1], col[2], o.uv ? 64 / 512 : 0, o.uv ? (p[0] + p[1]) / C.PERIOD : 0), t = i * 2 <= N ? la : lb; if (J.drp) J.drp(o, k, lift); lmp(o, k, t[0], t[1] + (t[1] < 0 ? -a : a), t[2], 0); return k; };
+    var band = [], cut = [], road = false, hull = []; if (c.O && c.d >= 0.6) { for (i = 0; i <= N; i++) hull.push(P[i][0], P[i][1]); hull.push(c.O[N][0], c.O[N][1], c.O[0][0], c.O[0][1]); }
+    if (!hull.length || less9(S, hull, -1, c.id)) {   // another roadway reaches it: piece by piece
+      for (i = 0; i < N; i++) { var a0 = c.O ? c.O[i] : c.fan, a1 = c.O ? c.O[i + 1] : null, R = [P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]]; if (a1) R.push(a1[0], a1[1]); R.push(a0[0], a0[1]); band.push(R); } if (c.more) c.more.forEach(function (t) { band.push([t[0][0], t[0][1], t[1][0], t[1][1], t[2][0], t[2][1]]); });
+      cut = band.map(function (R) { var r = area9(R) < 0.002 ? [] : less9(S, R, -1, c.id); (r || [R]).forEach(function (p) { area += area9(p); }); return r; }); road = area < 0.6 && c.d < 0.6; }   /* a sliver between two roadways: road */
+    var mid = [c.K[0] - (P[0][0] + P[N][0] - 2 * c.K[0]) * 0.03, c.K[1] - (P[0][1] + P[N][1] - 2 * c.K[1]) * 0.03], T = c.T, k0 = vt(Ro, mid, C.LIFT_A, WHITE9, 0, 0), kp = -1; for (i = 0; i < T.length; i++) { var kq = vt(Ro, T[i], C.LIFT_A, WHITE9, i < T.length / 2 ? 0 : N, 0); if (kp >= 0) J.tri(Ro, k0, kp, kq); kp = kq; }   /* from a hand's breadth inside the roads, so no crack shows between them and it */
+    if (road) { pour9(J, Ro, band, C.LIFT_A, WHITE9, flat); return; }
+    st.rounds = (st.rounds || 0) + 1; var top = [], foot = [], back = [], fan = -1, own = function (w, e) { return e.s9 && e.s9[w] >= 0 ? e.s9[w] : -1; };   // the strip that ends here has the point already
+   
+    for (i = 0; i <= N; i++) { var e = i === 0 ? E : i === N ? F : null, dx, dz, l; if (i === 0) { dx = c.ta[1]; dz = -c.ta[0]; } else if (i === N) { dx = -c.tb[1]; dz = c.tb[0]; } else { dx = P[i + 1][1] - P[i - 1][1]; dz = P[i - 1][0] - P[i + 1][0]; } l = Math.sqrt(dx * dx + dz * dz) || 1; if ((c.K[0] - P[i][0]) * dx + (c.K[1] - P[i][1]) * dz < 0) l = -l; dx /= l; dz /= l;   // towards the road
+      top[i] = e ? own(0, e) : -1; if (top[i] < 0) top[i] = vt(G, P[i], C.LIFT_S, scol, i, 0); foot[i] = e ? own(2, e) : -1; if (foot[i] < 0) foot[i] = vt(G, [P[i][0] + dx * 0.12, P[i][1] + dz * 0.12], C.LIFT_A + 0.01, ccol, i, -0.12); back[i] = -1; }
+    for (i = 0; i < N; i++) { J.tri(G, top[i], top[i + 1], foot[i]); J.tri(G, top[i + 1], foot[i + 1], foot[i]); if (cut[i]) { if (cut[i].length) pour9(J, G, cut[i], C.LIFT_S, scol, flat); continue; }
+      if (!c.O) { if (fan < 0) fan = vt(G, c.fan, C.LIFT_S, scol, 0, A.sd / 2); J.tri(G, top[i], top[i + 1], fan); continue; }
+      for (var q = i; q <= i + 1; q++) if (back[q] < 0) { back[q] = q === 0 ? own(1, E) : q === N ? own(1, F) : -1; if (back[q] < 0) back[q] = vt(G, c.O[q], C.LIFT_S, scol, q, A.sd); } J.tri(G, top[i], top[i + 1], back[i]); J.tri(G, top[i + 1], back[i + 1], back[i]); }
+    for (i = N; i < band.length; i++) if (!cut[i] || cut[i].length) pour9(J, G, cut[i] || [band[i]], C.LIFT_S, scol, flat); }
+  var STONE9 = [[0.74, 0.73, 0.70], [0.58, 0.57, 0.55]], WHITE9 = [1, 1, 1];   // the sidewalk's stone, the kerb's foot; the road's own
+  function* corners9(J, S) { while (S.ci < S.C9.length) { corner9(J, S, S.C9[S.ci++]); if (S.ci % 4 === 0) yield; } }
+  var FOOT9 = { path: 1, track: 1 };
+  function* paths9(J, S) {   // the footpaths, after the streets: the same ribbon as ever, but each stops at the back edge of a sidewalk (a hand under it, and up nearly to its level there, so no ground shows between) and nothing of it lies on a road
+    var G = J.gnd, H = J.Hf, w = 0, E9 = J.edge859; for (; S.pi < S.paths.length; S.pi++) { var q = S.paths[S.pi], p = q[0], hw = q[1][0] / 2, col = q[1][1], lift = q[1][2], P = [p[0], p[1]], i, k, a = null;
+      for (i = 2; i < p.length; i += 2) { var d = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]), m = Math.max(1, Math.ceil(d / q[1][3])); for (k = 1; k <= m; k++) P.push(p[i - 2] + (p[i] - p[i - 2]) * k / m, p[i - 1] + (p[i + 1] - p[i - 1]) * k / m); }
+      var n = P.length / 2, rise = function (x, z) { var B = S.brim9; for (var i = 0; i < B.length; i += 12) if (B[i] * x + B[i + 1] * z + B[i + 2] > -0.02 && B[i + 3] * x + B[i + 4] * z + B[i + 5] > -0.02 && B[i + 6] * x + B[i + 7] * z + B[i + 8] > -0.02 && B[i + 9] * x + B[i + 10] * z + B[i + 11] > -0.02) return C.LIFT_S - 0.08; return lift; }, pt = function (x, z) { var k = G.v(x, Math.max(0, H(x, z)) + lift, z, 0, 1, 0, col[0], col[1], col[2]); if (J.drp) J.drp(G, k, lift); return k; };
+      for (i = 0; i < n && n > 1; i++) { if (++w % 10 === 0) yield; var u = Math.max(0, i - 1), v = Math.min(n - 1, i + 1), tx = P[2 * v] - P[2 * u], tz = P[2 * v + 1] - P[2 * u + 1], l = Math.hypot(tx, tz) || 1, b = [P[2 * i] - tz / l * hw, P[2 * i + 1] + tx / l * hw, P[2 * i] + tz / l * hw, P[2 * i + 1] - tx / l * hw, -1, -1];
+        if (a) { var P4 = [a[0], a[1], a[2], a[3], b[2], b[3], b[0], b[1]], I4 = E9 ? in9(P4, E9) : P4, r = I4.length < 6 ? [] : past9(S, I4); if (!r && I4 !== P4) r = [I4]; if (r) { var mn = 1e9, mx = -1e9, ax = (b[0] - b[2]) / hw / 2, az = (b[1] - b[3]) / hw / 2; r.forEach(function (R) { for (var j = 0; j < R.length; j += 2) { var o = R[j] * ax + R[j + 1] * az; if (o < mn) mn = o; if (o > mx) mx = o; } }); if (mx - mn > hw) pour9(J, G, r, lift, col, null, rise); }   /* less than half its width left beside a sidewalk: that sidewalk is the path */
+          else { if (a[4] < 0) { a[4] = pt(a[0], a[1]); a[5] = pt(a[2], a[3]); } b[4] = pt(b[0], b[1]); b[5] = pt(b[2], b[3]); J.tri(G, a[4], a[5], b[4]); J.tri(G, a[5], b[5], b[4]); } } a = b; } } }
+  function in9(P, E) {   // a convex piece cut off at the tile's border (half a metre over): itself when it lies inside
+    var e, j, d, m, D = []; for (e = 0; e < 12; e += 3) { for (j = 0, m = 1e9, D = []; j < P.length; j += 2) { d = P[j] * E[e] + P[j + 1] * E[e + 1] + E[e + 2] + 0.5; D.push(d); if (d < m) m = d; } if (m >= 0) continue;
+      for (var R = [], n = D.length, i = n - 1, k = 0; k < n; i = k++) { if ((D[i] < 0) !== (D[k] < 0)) { var f = D[i] / (D[i] - D[k]); R.push(P[2 * i] + (P[2 * k] - P[2 * i]) * f, P[2 * i + 1] + (P[2 * k + 1] - P[2 * i + 1]) * f); } if (D[k] >= 0) R.push(P[2 * k], P[2 * k + 1]); } P = R; if (P.length < 6) return []; }
+    return P; }
+  function past9(S, P) {   // what of a piece of path lies past the streets, their sidewalks and the lanes; null: all of it
+    var Q = S.Q9, A = S.seen9, tok = ++S.tok9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, m = 3.3, i, got = null, take = function (B, walk) { var was = got || [P], now = [], hit = false; for (var j = 0; j < was.length; j++) { var r = minus9(was[j], B, 0); if (r) { hit = true; now = now.concat(r); } else now.push(was[j]); } if (hit) { got = now; if (walk) S.brim9 = S.brim9.concat(B); } };
+    S.brim9 = []; for (i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 1]); z1 = Math.max(z1, P[i + 1]); }
+    for (var gx = Math.floor((x0 - m) / AC9); gx <= Math.floor((x1 + m) / AC9); gx++) for (var gz = Math.floor((z0 - m) / AC9); gz <= Math.floor((z1 + m) / AC9); gz++) { var c = S.qg9.get(cell9(gx, gz)) || [], L = S.lanes(gx, gz) || [];
+      for (i = 0; i < c.length; i++) { if (A[c[i]] === tok) continue; A[c[i]] = tok; var q = c[i] * QN, li = Q[q + 16], k = Q[q + 17], un = li >= 0 && S.lines[li].k9.sd > 0 ? 0.25 : 0.05; if (li < 0 || Q[q + 12] - m > x1 || Q[q + 13] + m < x0 || Q[q + 14] - m > z1 || Q[q + 15] + m < z0) continue; var K = S.lines[li].k9, X = K.ox, Z = K.oz;
+        take(edges9([], [X[0][k], Z[0][k], X[0][k + 1], Z[0][k + 1], X[1][k + 1], Z[1][k + 1], X[1][k], Z[1][k]], [un, -0.02, un, -0.02]), un > 0.1); }
+      for (i = 0; i < L.length; i += 5) { var ax = L[i + 1], az = L[i + 2], dx = L[i + 3] - ax, dz = L[i + 4] - az, l = Math.sqrt(dx * dx + dz * dz), h = C.W.service / 2; if (l < 0.01 || Math.min(ax, L[i + 3]) - h > x1 || Math.max(ax, L[i + 3]) + h < x0 || Math.min(az, L[i + 4]) - h > z1 || Math.max(az, L[i + 4]) + h < z0) continue; dx *= h / l; dz *= h / l;
+        take(edges9([], [ax - dz, az + dx, L[i + 3] - dz, L[i + 4] + dx, L[i + 3] + dz, L[i + 4] - dx, ax + dz, az - dx], [0, -0.3, 0, -0.3])); } }
+    return got; }
+  function tip9(S, x, z) {   // does this spot lie in a corner's tip (road now), or within half a metre of it? No tree, lamp or bench stands there
+    var L = S.qg9 && S.qg9.get(cell9(Math.floor(x / AC9), Math.floor(z / AC9))), Q = S.Q9, i, e, q; if (L) for (i = 0; i < L.length; i++) { q = L[i] * QN; if (Q[q + 16] >= 0) continue; for (e = 0; e < 12; e += 3) if (Q[q + e] * x + Q[q + e + 1] * z + Q[q + e + 2] < -0.5) break; if (e === 12) return true; } return false; }
+  function near9(K, V, t, dir) {   // the corner of a street's right side nearest its crossing at t, going dir from there: a spot 0.6 m behind the middle of its kerb; null: none
+    var best = null, bd = 22; V.forEach(function (v) { var e = dir > 0 ? v[0] : v[1]; if (!e || !e.c) return; var d = Math.abs(at9(K, e.u)[2] - t); if (d < bd) { bd = d; best = e.c; } }); if (!best) return null;
+    var M = best.P[best.N >> 1], x = -best.ta[0] - best.tb[0], z = -best.ta[1] - best.tb[1], l = Math.sqrt(x * x + z * z) || 1; return [M[0] + x / l * 0.6, M[1] + z / l * 0.6]; }
+  function* oneRoad(J, S, L) {
+    var cls = L.cls, p = L.p, w = C.W[cls] || 6, hw = w / 2, H = J.Hf, n0 = p.length / 2; if (n0 < 2) return;
     /* the arc length of each vertex and the junction cuts along it */
     var s = [0], i; for (i = 1; i < n0; i++) s.push(s[i - 1] + Math.hypot(p[2 * i] - p[2 * i - 2], p[2 * i + 1] - p[2 * i - 1]));
-    var len = s[n0 - 1]; if (len < 1) return; var cuts = [], jvs = [];
+    var len = s[n0 - 1]; if (len < 1) return; var cuts = [], jvs = [], y9 = 0;
     /* urban? (a building within 40 m of most of it) */
-    var hits = 0, tries = 0; for (var t = 0; t <= len; t += 25) { var pt = at(p, s, t); tries++; if (S.urban(pt[0], pt[1])) hits++; } var town = urban && hits >= Math.max(1, tries * 0.4);
-    for (i = 0; i < n0; i++) { var e = S.jAt.get(S.q(p[2 * i], p[2 * i + 1])); if (e) { var dj = e.w + 1.5, zc = town && cls !== 'service' && e.arms >= 3 ? 3.4 : 0; cuts.push([s[i] - dj - zc, s[i] + dj + zc]); jvs.push([s[i], e, dj, i]); } }
+    var t, town = townOf(S, L), li = S.ri, lit = L.lit, lift = C.LIFT_A - (CORN && cls === 'service' ? C.LAMP.LOW : 0);   /* 859 */ if (LAMPS && lit) st[lit === 2 ? 'hwys' : 'litRoads'] = (st[lit === 2 ? 'hwys' : 'litRoads'] || 0) + 1;
+    /* 859 THE CORNERS: every place another street crosses or joins this one (S.meets). The paint stops there, with a crossing on each arm; the sidewalks and
+       their corners were worked out before (kerbs9). Past a driveway, or where one street carries on as another, nothing stops:
+       paint, sidewalk and light go on (every driveway had cut the sidewalk and painted a crossing). Where the map has streets part at a narrow angle the paint stops, as it did */
+    var side = town ? (C.SIDE[cls] || 0) : 0, cor = CORN && cls !== 'service', lay = L.lay, K = line9(S, li), V9 = L.v9; if (!K.n) return; if (lay) { lay.len += len; if (side > 0) lay.w = side; else gap859(L, 0, len, 0); } if (n0 > 12) yield;
+    if (cor) S.meets(li, p, s, hw).forEach(function (m) { var dj = m[1] + 1.5, zc = town && m[2] >= 3 ? 3.4 : 0; cuts.push([m[0] - dj - zc, m[0] + dj + zc]); jvs.push([m[0], { post: 1 }, dj, m[2]]); st.corners = (st.corners || 0) + 1; });
+    for (i = 0; i < n0; i++) { var e = S.jAt.get(S.q(p[2 * i], p[2 * i + 1])); if (!e) continue;
+      if (cor) { var o9 = null; for (var q9 = 0; q9 < jvs.length; q9++) if (Math.abs(jvs[q9][0] - s[i]) < 4) o9 = jvs[q9]; if (o9) { if (!o9[1].ls) o9[1] = e; continue; } if (e.sa < 3) continue; }
+      var dj = e.w + 1.5, zc = !cor && town && cls !== 'service' && e.arms >= 3 ? 3.4 : 0; cuts.push([s[i] - dj - zc, s[i] + dj + zc]); jvs.push([s[i], e, dj, cor ? 2 : e.arms]); }
     var sec = cls === 'motorway' || cls === 'trunk' ? SEC.hwy : (cls === 'primary' || cls === 'secondary') ? SEC.ave : cls === 'tertiary' ? SEC.two : SEC.minor;
     if (!town && (cls === 'minor' || cls === 'service')) sec = SEC.minor;
-    /* the resampled stations: every SUB metres, plus each cut's ends */
-    var ts = []; for (i = 0; i < n0; i++) ts.push(s[i]); for (t = C.SUB; t < len; t += C.SUB) ts.push(t); cuts.forEach(function (c) { if (c[0] > 0 && c[0] < len) ts.push(c[0]); if (c[1] > 0 && c[1] < len) ts.push(c[1]); });
-    ts.sort(function (a, b) { return a - b; }); var T2 = []; for (i = 0; i < ts.length; i++) if (!T2.length || ts[i] - T2[T2.length - 1] > 0.05) T2.push(ts[i]);
+    if (n0 > 12) yield;
+    /* the stations: the line's own points, where its sidewalks start and end, every SUB metres, each cut's ends (859: [the station, must it be there]) */
+    var ts = [], at0 = 0, put9 = function (t, hard) { if (t <= 0 || t >= len) return; while (at0 > 0 && K.T[at0] > t) at0--; while (at0 < K.n - 2 && K.T[at0 + 1] < t) at0++; var d = K.T[at0 + 1] - K.T[at0]; ts.push([at0 + (d > 1e-6 ? Math.max(0, Math.min(1, (t - K.T[at0]) / d)) : 0), hard]); };
+    for (i = 0; i < K.n; i++) ts.push([i, 1]); for (t = C.SUB; t < len; t += C.SUB) put9(t, 0); cuts.forEach(function (c) { put9(c[0], 0); put9(c[1], 0); });
+    if (V9) V9.forEach(function (V) { V.forEach(function (v) { if (v[0] && (side > 0 || v[0].c)) ts.push([v[0].v, 1]); if (v[1] && (side > 0 || v[1].c)) ts.push([v[1].v, 1]); }); });
+    var E9 = J.edge859, M9 = 0.5; if (E9) for (i = 1; i < n0; i++) for (var e9 = 0; e9 < 12; e9 += 3) { var d0 = p[2 * i - 2] * E9[e9] + p[2 * i - 1] * E9[e9 + 1] + E9[e9 + 2] + M9, d1 = p[2 * i] * E9[e9] + p[2 * i + 1] * E9[e9 + 1] + E9[e9 + 2] + M9; if ((d0 < 0) !== (d1 < 0)) put9(s[i - 1] + (s[i] - s[i - 1]) * d0 / (d0 - d1), 1); }   /* 859: where it crosses the tile's border */
+    ts.sort(function (a, b) { return a[0] - b[0] || b[1] - a[1]; }); var T2 = [], U9 = [], Q9 = []; for (i = 0; i < ts.length; i++) { var k9 = T2.length - 1; if (k9 >= 0 && ts[i][0] - U9[k9][0] < 1e-6) continue; var q9 = at9(K, ts[i][0]); if (k9 >= 0 && q9[2] - T2[k9] < 0.6) { if (!ts[i][1]) continue; if (!U9[k9][1]) { T2.pop(); U9.pop(); Q9.pop(); } } T2.push(q9[2]); U9.push(ts[i]); Q9.push(q9); }
+    if (n0 > 12) yield;
     cuts.sort(function (a, b) { return a[0] - b[0]; }); var cmax = []; for (i = 0; i < cuts.length; i++) cmax.push(Math.max(cuts[i][1], i ? cmax[i - 1] : -1e9));
-    var inCut = function (tt) { return nearCut(cuts, tt, -0.01, cmax); };
-    var side = town ? (C.SIDE[cls] || 0) : 0, Ro = J.road || (J.road = new J.Out()), G = J.gnd, ac = cls === 'service' ? [0.9, 0.9, 0.9] : [1, 1, 1], scol = toLin([0.74, 0.73, 0.70]), ccol = toLin([0.58, 0.57, 0.55]);
-    var prev = null, prevS = null;
-    for (i = 0; i < T2.length; i++) { var tt = T2[i], q0 = at(p, s, tt), cut = inCut(tt - 0.02) || inCut(tt + 0.02), dir = q0[2];
-      var nx = -dir[1], nz = dir[0], lx = q0[0] + nx * hw, lz = q0[1] + nz * hw, rx = q0[0] - nx * hw, rz = q0[1] - nz * hw;
-      var yl = Math.max(0, H(lx, lz)) + C.LIFT_A, yr = Math.max(0, H(rx, rz)) + C.LIFT_A, v = tt / C.PERIOD;
+    var inCut = function (tt) { return nearCut(cuts, tt, -0.01, cmax); }, open9 = function (q) { return Math.min(S.clear(q[0], q[1], li, hw, false), Math.max(0, edge859(E9, q[0], q[1]))); };   /* 859: metres clear of any other street and of the tile's border: the pools' light and the posts both go by it */
+    var Ro = J.road || (J.road = new J.Out()), G = J.gnd, ac = cls === 'service' ? [0.9, 0.9, 0.9] : [1, 1, 1], scol = toLin([0.74, 0.73, 0.70]), ccol = toLin([0.58, 0.57, 0.55]);
+    var ends9 = [[null, null], [null, null]], prev = null, WHOLE = [[null, null, 0, K.n - 1]], R9 = side > 0 ? [0, 1].map(function (g) { return { V: V9 ? V9[g] : WHOLE, n: 0, p: null }; }) : [], out9 = T2.map(function (x, i) { return i > 0 && !!E9 && edge859(E9, (Q9[i][0] + Q9[i - 1][0]) / 2, (Q9[i][1] + Q9[i - 1][1]) / 2) < -M9; });   /* 859: out9[i] the piece that ends at station i is the next tile's */
+    /* 859: the sidewalk's own points at a station, each made when first asked: 0 the kerb, 1 the back edge, 2 the kerb's foot. c: [the station, its light's metres clear, the three points] */
+    var pt9 = function (g, c, w) { var k = c[2][w]; if (k >= 0) return k; var q = rim9(K, g, c[0], w), up = w === 2 ? C.LIFT_A + 0.01 : C.LIFT_S, cc = w === 2 ? ccol : scol, a = w === 1 ? hw + side : w === 2 ? hw - 0.12 : hw; k = c[2][w] = G.v(q[0], Math.max(0, H(q[0], q[1])) + up, q[1], 0, 1, 0, cc[0], cc[1], cc[2]); if (J.drp) J.drp(G, k, up); lmp(G, k, c[0][2], g ? -a : a, hw, c[1]); return k; };
+    var strip9 = function (g, a, b) {   // one piece of sidewalk, from station a to station b, with its kerb's face down to the road; what lies in another roadway is cut off it
+      var p0 = rim9(K, g, a[0], 0), p1 = rim9(K, g, b[0], 0), o1 = rim9(K, g, b[0], 1), o0 = rim9(K, g, a[0], 1), l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (l < 1e-3 && Math.hypot(o1[0] - o0[0], o1[1] - o0[1]) < 1e-3) return;
+      var r = CORN ? less9(S, [p0[0], p0[1], p1[0], p1[1], o1[0], o1[1], o0[0], o0[1]], li, a[0][5]) : null, ar = 0, x = a[0], dt = b[0][2] - a[0][2] || 1, lt = function (px, pz) { var u = (px - x[0]) * x[3] + (pz - x[1]) * x[4]; return [x[2] + u, (pz - x[1]) * x[3] - (px - x[0]) * x[4], hw, Math.max(0, a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, u / dt)))]; };
+      if (r) { r.forEach(function (P) { ar += area9(P); }); if (ar < C.SLIM * l) { pour9(J, Ro, r, C.LIFT_A, ac, function (px, pz) { var q = lt(px, pz); q[3] = 0; return q; }); if (lay) gap859(L, a[0][2], b[0][2], g ? -1 : 1); return; } pour9(J, G, r, C.LIFT_S, scol, lt); }
+      else { J.tri(G, pt9(g, a, 1), pt9(g, a, 0), pt9(g, b, 1)); J.tri(G, pt9(g, a, 0), pt9(g, b, 0), pt9(g, b, 1)); }
+      J.tri(G, pt9(g, a, 0), pt9(g, a, 2), pt9(g, b, 0)); J.tri(G, pt9(g, a, 2), pt9(g, b, 2), pt9(g, b, 0)); };
+    for (i = 0; i < T2.length; i++) { if (++y9 % 12 === 0) yield; if (out9[i]) { prev = null; R9.forEach(function (r) { r.p = null; }); } if ((i === 0 || out9[i]) && (i === T2.length - 1 || out9[i + 1])) continue; var tt = T2[i], q0 = Q9[i], e0 = rim9(K, 0, q0, 0), e1 = rim9(K, 1, q0, 0), lx = e0[0], lz = e0[1], rx = e1[0], rz = e1[1];
+      var yl = Math.max(0, H(lx, lz)) + lift, yr = Math.max(0, H(rx, rz)) + lift, v = tt / C.PERIOD, jl = !LAMPS || lit === 2 ? 0 : lit ? open9(q0) : S.clear(lx, lz, li, 0, true), jr = LAMPS && !lit ? S.clear(rx, rz, li, 0, true) : jl, lw = lit ? hw : -hw;   /* 859: a street with no lamps of its own takes what spills on each of its edges, by the place: two such roads on one spot agree */
       var segPlain = i > 0 && inCut((T2[i - 1] + tt) / 2), u0 = segPlain ? 64 / 512 : (sec[0] + 8) / 512, u1 = segPlain ? 64 / 512 : (sec[1] - 8) / 512;
-      var kl = Ro.v(lx, yl, lz, 0, 1, 0, ac[0], ac[1], ac[2], u0, v), kr = Ro.v(rx, yr, rz, 0, 1, 0, ac[0], ac[1], ac[2], u1, v); if (J.drp) { J.drp(Ro, kl, C.LIFT_A); J.drp(Ro, kr, C.LIFT_A); }   /* 798 */
-      if (prev) { var pl = prev[0], pr = prev[1]; if (prev[2] !== segPlain) { var a0 = Ro.p.length / 3; Ro.v(Ro.p[3 * pl], Ro.p[3 * pl + 1], Ro.p[3 * pl + 2], 0, 1, 0, ac[0], ac[1], ac[2], u0, Ro.uv[2 * pl + 1]); Ro.v(Ro.p[3 * pr], Ro.p[3 * pr + 1], Ro.p[3 * pr + 2], 0, 1, 0, ac[0], ac[1], ac[2], u1, Ro.uv[2 * pr + 1]); pl = a0; pr = a0 + 1; if (J.drp) { J.drp(Ro, a0, C.LIFT_A); J.drp(Ro, a0 + 1, C.LIFT_A); } }
+      var kl = Ro.v(lx, yl, lz, 0, 1, 0, ac[0], ac[1], ac[2], u0, v), kr = Ro.v(rx, yr, rz, 0, 1, 0, ac[0], ac[1], ac[2], u1, v); if (J.drp) { J.drp(Ro, kl, lift); J.drp(Ro, kr, lift); }   /* 798 */ lmp(Ro, kl, tt, hw, lw, jl); lmp(Ro, kr, tt, -hw, lw, jr);
+      if (prev) { var pl = prev[0], pr = prev[1]; if (prev[2] !== segPlain) { var a0 = Ro.p.length / 3; Ro.v(Ro.p[3 * pl], Ro.p[3 * pl + 1], Ro.p[3 * pl + 2], 0, 1, 0, ac[0], ac[1], ac[2], u0, Ro.uv[2 * pl + 1]); Ro.v(Ro.p[3 * pr], Ro.p[3 * pr + 1], Ro.p[3 * pr + 2], 0, 1, 0, ac[0], ac[1], ac[2], u1, Ro.uv[2 * pr + 1]); if (LAMPS) for (var lq = 0; lq < 4; lq++) { Ro.lp[4 * a0 + lq] = Ro.lp[4 * pl + lq]; Ro.lp[4 * a0 + 4 + lq] = Ro.lp[4 * pr + lq]; }   /* 859: the same place, the same light */ pl = a0; pr = a0 + 1; if (J.drp) { J.drp(Ro, a0, lift); J.drp(Ro, a0 + 1, lift); } }
         J.tri(Ro, pl, pr, kl); J.tri(Ro, pr, kr, kl); }
       prev = [kl, kr, segPlain];
-      if (side > 0) {   /* 798: the two sidewalks stand a curb (C.CURB) over the street, each its own strip from the kerb out, with the kerb's face as a steep bevel
-           down to the road; inside a junction they stop (was: one strip under the whole street, 6 cm UNDER the road). Marth: "how I'm walking through the pavement" */
-        var ow = hw + side, kc = hw - 0.12, SW = [[ow, C.LIFT_S, 0], [hw, C.LIFT_S, 0], [kc, C.LIFT_A + 0.01, 1], [-kc, C.LIFT_A + 0.01, 1], [-hw, C.LIFT_S, 0], [-ow, C.LIFT_S, 0]], s0 = -1;
-        for (var si = 0; si < 6; si++) { var o6 = SW[si][0], wx = q0[0] + nx * o6, wz = q0[1] + nz * o6, cc = SW[si][2] ? ccol : scol, kv = G.v(wx, Math.max(0, H(wx, wz)) + SW[si][1], wz, 0, 1, 0, cc[0], cc[1], cc[2]); if (J.drp) J.drp(G, kv, SW[si][1]); if (si === 0) s0 = kv; }
-        if (prevS != null && !segPlain) for (var sp2 = 0; sp2 < 5; sp2++) { if (sp2 === 2) continue; J.tri(G, prevS + sp2, prevS + sp2 + 1, s0 + sp2); J.tri(G, prevS + sp2 + 1, s0 + sp2 + 1, s0 + sp2); }
-        prevS = s0; } }
-    st.roads++; if (side > 0) st.sidewalks++;
+      /* 798: the two sidewalks stand a curb over the street, each its own strip from the kerb out, with the kerb's face as a steep bevel down to the road. Marth: "how I'm walking through the pavement".
+         859: each runs where its own kerb can be seen (cut9), from the end of one corner's arc to the next */
+      for (var g9 = 0; g9 < R9.length; g9++) { var r9 = R9[g9], V = r9.V, u9 = U9[i][0], from = function (v) { return v[0] ? v[0].v : v[2]; }, to = function (v) { return v[1] ? v[1].v : v[3]; }; while (r9.n < V.length && to(V[r9.n]) < u9 - 1e-6) r9.n++;
+        var v9 = V[r9.n], c9 = v9 && from(v9) <= u9 + 1e-6 ? [q0, Math.max(0, jl - 2 * side), [-1, -1, -1], v9] : null;   /* 859: two sidewalks can share a spot too (a divided road's middle) */
+        if (c9 && i === 0) ends9[0][g9] = c9; if (c9 && i === T2.length - 1) ends9[1][g9] = c9; if (c9 && r9.p && r9.p[3] === v9 && (cor || !segPlain)) strip9(g9, r9.p, c9); if (c9 && v9[0] && from(v9) > u9 - 1e-6) v9[0].s9 = c9[2]; if (c9 && v9[1] && to(v9) < u9 + 1e-6) v9[1].s9 = c9[2];
+        r9.p = c9; if (c9 && to(v9) < u9 + 1e-6 && V[r9.n + 1] && from(V[r9.n + 1]) <= u9 + 1e-6) { r9.n++; r9.p = [q0, c9[1], [-1, -1, -1], V[r9.n]]; if (V[r9.n][0]) V[r9.n][0].s9 = r9.p[2]; } } }
+    if (CORN && side > 0) for (var e8 = 0; e8 < 2; e8++) if (K.free[e8] && ends9[e8][0] && ends9[e8][1]) {   // it just stops here: the sidewalk goes round its end
+      var c8 = ends9[e8][0], q8 = c8[0], d8 = e8 ? 1 : -1, ux = q8[3] * d8, uz = q8[4] * d8, M8 = [0, 1].map(function (g) { var k = rim9(K, g, q8, 0), o = rim9(K, g, q8, 1); return [k[0], k[1], o[0], o[1], k[0] + (o[0] - k[0] + ux * side) * 0.7071, k[1] + (o[1] - k[1] + uz * side) * 0.7071, k[0] + ux * side, k[1] + uz * side]; }), a8 = M8[0], b8 = M8[1];
+      if (edge859(E9, a8[6], a8[7]) < 0 || edge859(E9, b8[6], b8[7]) < 0) continue; var m8 = [a8[0], a8[1], b8[0], b8[1], b8[6], b8[7], a8[6], a8[7]], r8 = less9(S, m8, li, e8 ? K.n - 2 : 0), n8 = 0; if (r8) { r8.forEach(function (P) { n8 += area9(P); }); if (n8 < hw * side) continue; }
+      var l8 = function (px, pz) { var x = px - q8[0], z = pz - q8[1]; return [q8[2] + x * q8[3] + z * q8[4], z * q8[3] - x * q8[4], hw, c8[1]]; }; pour9(J, G, r8 || [m8], C.LIFT_S, scol, l8); M8.forEach(function (P) { pour9(J, G, less9(S, P, li, e8 ? K.n - 2 : 0) || [P], C.LIFT_S, scol, l8); });
+      var f8 = [a8, b8].map(function (P, g) { var x = P[0] - ux * 0.12, z = P[1] - uz * 0.12, up = C.LIFT_A + 0.01, k = G.v(x, Math.max(0, H(x, z)) + up, z, 0, 1, 0, ccol[0], ccol[1], ccol[2]), t = l8(x, z); if (J.drp) J.drp(G, k, up); lmp(G, k, t[0], t[1], t[2], t[3]); return k; }), g8 = pt9(0, c8, 0), h8 = pt9(1, ends9[e8][1], 0); J.tri(G, g8, h8, f8[0]); J.tri(G, h8, f8[1], f8[0]); st.caps = (st.caps || 0) + 1; }
+    if (lay && side > 0 && V9) V9.forEach(function (V, g) { var sg = g ? -1 : 1, was = 0, tm = function (u) { return at9(K, u)[2]; }; V.forEach(function (v) { var a = v[0], b = v[1], ta = tm(a && !a.c ? a.v : v[2]), tb = tm(b && !b.c ? b.v : v[3]); if (ta - was > 0.05) gap859(L, was, ta, sg); was = tb; [a, b].forEach(function (e) { if (e && e.c && e.c.r > 0.2) (lay.tip || (lay.tip = [])).push(tm(e.v) + L.l0, sg, e.dir * Math.abs(tm(e.v) - tm(e.u)), e.c.r); }); }); if (len - was > 0.05) gap859(L, was, len, sg); });   /* 859: where none lies, for the people; and each rounded corner: [metres along to where its arc starts, the side, how many metres on from the corner that is (under 0: back), how round] */
+    st.roads++; if (side > 0) st.sidewalks++; if (n0 > 12) yield;
     /* zebras: each arm of a junction of three arms or more, in town */
-    if (town && cls !== 'service') for (i = 0; i < jvs.length; i++) { var jv = jvs[i]; if (jv[1].arms < 3) continue;
-      [-1, 1].forEach(function (sg) { var tz = jv[0] + sg * (jv[2] + 1.6); if (tz < 1 || tz > len - 1) return; zebra(J, Ro, at(p, s, tz), hw, H); st.xings++; }); }
+    if (town && cls !== 'service') for (i = 0; i < jvs.length; i++) { var jv = jvs[i]; if (jv[3] < 3) continue;
+      [-1, 1].forEach(function (sg) { var tz = jv[0] + sg * (jv[2] + 1.6); if (tz < 1 || tz > len - 1) return; var cz9 = at(p, s, tz); if (edge859(E9, cz9[0], cz9[1]) < 0) return; zebra(J, Ro, cz9, hw, H, tz); st.xings++; }); }
     /* the furniture (town only): trees both sides, lamps alternating, a bench now and then on the avenues, a post at the corners */
-    if (!town || cls === 'service') return; var Fu = S.furn, hs = (C.SIDE[cls] || 1.8), stepT = cls === 'primary' ? C.TREE_STEP * 1.6 : C.TREE_STEP, seed = ((J.ax * 13 + J.az * 7) | 0) ^ (S.ri * 2654435761 | 0);
-    for (t = stepT * 0.5; t < len; t += stepT) { if (nearCut(cuts, t, 5, cmax)) continue; var a = at(p, s, t), dx = a[2][0], dz = a[2][1];
-      for (var sg = -1; sg <= 1; sg += 2) { var r = hash(seed + ((t * 10) | 0) * 3 + sg); if (r < 0.18) continue; var off = hw + hs * 0.6, x = a[0] - dz * off * sg, z = a[1] + dx * off * sg; if (!S.free(x, z)) continue;
+    if (cls === 'service' || (!town && !(LAMPS && CORN && lit === 1))) return; var free = function (x, z) { return S.free(x, z) && (!CORN || (edge859(E9, x, z) >= 0 && !S.onRoad(x, z, li, true) && !tip9(S, x, z))); }, Fu = S.furn, hs = (C.SIDE[cls] || 1.8), stepT = cls === 'primary' ? C.TREE_STEP * 1.6 : C.TREE_STEP, seed = ((J.ax * 13 + J.az * 7) | 0) ^ (S.ri * 2654435761 | 0);
+    if (town) for (t = stepT * 0.5; t < len; t += stepT) { if (++y9 % 16 === 0) yield; if (nearCut(cuts, t, 5, cmax)) continue; var a = at(p, s, t), dx = a[2][0], dz = a[2][1];
+      for (var sg = -1; sg <= 1; sg += 2) { var r = hash(seed + ((t * 10) | 0) * 3 + sg); if (r < 0.18) continue; var off = hw + hs * C.TREE_S, x = a[0] - dz * off * sg, z = a[1] + dx * off * sg; if (!free(x, z)) continue;
         Fu.push(0, x, Math.max(0, H(x, z)), z, r * 6.283, 0.8 + hash(seed ^ ((t * 7) | 0)) * 0.5, r); st.trees++; } }
-    var k2 = 0; for (t = C.LAMP_STEP * 0.4; t < len; t += C.LAMP_STEP) { if (nearCut(cuts, t, 3, cmax)) continue; var b = at(p, s, t), sg2 = (k2++ & 1) ? 1 : -1, o2 = hw + 0.45, lx2 = b[0] - b[2][1] * o2 * sg2, lz2 = b[1] + b[2][0] * o2 * sg2;
-      if (!S.free(lx2, lz2)) continue; Fu.push(1, lx2, Math.max(0, H(lx2, lz2)), lz2, Math.atan2(b[2][0] * sg2, b[2][1] * sg2), 1, 0); st.lamps++;
-      if ((cls === 'primary' || cls === 'secondary' || cls === 'tertiary') && hash(seed + k2 * 101) < 0.22) { var bo = hw + hs * 0.7, bx = b[0] - b[2][1] * bo * -sg2, bz = b[1] + b[2][0] * bo * -sg2; if (S.free(bx, bz)) { Fu.push(2, bx, Math.max(0, H(bx, bz)), bz, Math.atan2(-b[2][1] * sg2, b[2][0] * sg2), 1, 0); st.benches++; } } }
-    for (i = 0; i < jvs.length; i++) { if (jvs[i][1].arms < 3 || jvs[i][1].post) continue; jvs[i][1].post = 1; var c0 = at(p, s, Math.max(0.5, Math.min(len - 0.5, jvs[i][0] + (jvs[i][0] < len / 2 ? 1 : -1) * (jvs[i][2] + 0.5)))), po = hw + 0.6, px2 = c0[0] - c0[2][1] * po, pz2 = c0[1] + c0[2][0] * po;
-      if (S.free(px2, pz2)) { Fu.push(3, px2, Math.max(0, H(px2, pz2)), pz2, Math.atan2(c0[2][0], -c0[2][1]), 1, 0); st.signs++; } }
+    var k2 = 0, k9 = -1; for (t = C.LAMP_STEP * 0.4; t < len; t += C.LAMP_STEP) { k9++; if (++y9 % 16 === 0) yield; if (!(LAMPS && CORN) && nearCut(cuts, t, 3, cmax)) continue; var b = at(p, s, t); if (LAMPS && CORN && open9(b) < C.LAMP.EASE / 2) continue;   /* 859: a post stands wherever a pool of light does, clear of the crossings */
+      var sg2 = ((CORN ? (k2++, k9) : k2++) & 1) ? 1 : -1,   /* 859: its side goes by its place along the street (it went by how many stood before it), so its light is under it */ o2 = hw + 0.45, lx2 = b[0] - b[2][1] * o2 * sg2, lz2 = b[1] + b[2][0] * o2 * sg2;
+      if (!free(lx2, lz2)) continue; Fu.push(1, lx2, Math.max(0, H(lx2, lz2)), lz2, Math.atan2(b[2][0] * sg2, b[2][1] * sg2), 1, 0); st.lamps++;
+      if (town && (cls === 'primary' || cls === 'secondary' || cls === 'tertiary') && hash(seed + k2 * 101) < 0.22) { var bo = hw + hs * 0.7, bx = b[0] - b[2][1] * bo * -sg2, bz = b[1] + b[2][0] * bo * -sg2; if (free(bx, bz)) { Fu.push(2, bx, Math.max(0, H(bx, bz)), bz, Math.atan2(-b[2][1] * sg2, b[2][0] * sg2), 1, 0); st.benches++; } } }
+    if (town) for (i = 0; i < jvs.length; i++) { if (jvs[i][3] < 3 || jvs[i][1].post) continue; jvs[i][1].post = 1; var c0 = at(p, s, Math.max(0.5, Math.min(len - 0.5, jvs[i][0] + (jvs[i][0] < len / 2 ? 1 : -1) * (jvs[i][2] + 0.5)))), po = hw + 0.6, px2 = c0[0] - c0[2][1] * po, pz2 = c0[1] + c0[2][0] * po, n9 = V9 && near9(K, V9[0], jvs[i][0], jvs[i][0] < len / 2 ? 1 : -1); if (n9) { px2 = n9[0]; pz2 = n9[1]; }   /* 859: on the corner itself, a step behind its kerb */
+      if (free(px2, pz2)) { Fu.push(3, px2, Math.max(0, H(px2, pz2)), pz2, Math.atan2(c0[2][0], -c0[2][1]), 1, 0); st.signs++; } }
   }
   function nearCut(cuts, t, m, cmax) {   // is t within m of a cut? (cuts sorted by start; cmax: the running furthest end)
     var lo = 0, hi = cuts.length - 1, k = -1; while (lo <= hi) { var md = (lo + hi) >> 1; if (cuts[md][0] - m < t) { k = md; lo = md + 1; } else hi = md - 1; }
@@ -1116,9 +1431,9 @@ window.WFR_CITY790 = (function () {
     var n = s.length, i = AT.p === p ? AT.i : 1; if (i > n - 1 || s[i - 1] > t) i = 1; while (i < n - 1 && s[i] < t) i++; AT.p = p; AT.i = i; var a = i - 1, l = s[i] - s[a] || 1, k = Math.max(0, Math.min(1, (t - s[a]) / l)), dx = (p[2 * i] - p[2 * a]) / l, dz = (p[2 * i + 1] - p[2 * a + 1]) / l;
     return [p[2 * a] + (p[2 * i] - p[2 * a]) * k, p[2 * a + 1] + (p[2 * i + 1] - p[2 * a + 1]) * k, [dx, dz]];
   }
-  function zebra(J, Ro, c, hw, H) { var dx = c[2][0], dz = c[2][1], nx = -dz, nz = dx, d = 1.5, y = function (x, z) { return Math.max(0, H(x, z)) + C.LIFT_A + 0.03; };
+  function zebra(J, Ro, c, hw, H, tz) { var dx = c[2][0], dz = c[2][1], nx = -dz, nz = dx, d = 1.5, y = function (x, z) { return Math.max(0, H(x, z)) + C.LIFT_A + 0.03; };
     var pts = [[c[0] - dx * d + nx * hw, c[1] - dz * d + nz * hw], [c[0] - dx * d - nx * hw, c[1] - dz * d - nz * hw], [c[0] + dx * d - nx * hw, c[1] + dz * d - nz * hw], [c[0] + dx * d + nx * hw, c[1] + dz * d + nz * hw]];
-    var u0 = (SEC.zebra[0] + 8) / 512, u1 = (SEC.zebra[1] - 8) / 512, k = [[u0, 0], [u1, 0], [u1, 0.4], [u0, 0.4]].map(function (uv, i) { var kz = Ro.v(pts[i][0], y(pts[i][0], pts[i][1]), pts[i][1], 0, 1, 0, 1, 1, 1, uv[0], uv[1]); if (J.drp) J.drp(Ro, kz, C.LIFT_A + 0.03); return kz; });
+    var u0 = (SEC.zebra[0] + 8) / 512, u1 = (SEC.zebra[1] - 8) / 512, k = [[u0, 0], [u1, 0], [u1, 0.4], [u0, 0.4]].map(function (uv, i) { var kz = Ro.v(pts[i][0], y(pts[i][0], pts[i][1]), pts[i][1], 0, 1, 0, 1, 1, 1, uv[0], uv[1]); if (J.drp) J.drp(Ro, kz, C.LIFT_A + 0.03); lmp(Ro, kz, tz + (i < 2 ? -d : d), i === 0 || i === 3 ? hw : -hw, hw, 0); return kz; });
     J.tri(Ro, k[0], k[1], k[2]); J.tri(Ro, k[0], k[2], k[3]); }
   function finishTile(t, J) { if (!J.city) return; t.city = J.city.furn.length ? new Float32Array(J.city.furn) : null; t.cityN = J.city.furn.length / 7; J.city = null; }
 
@@ -1133,12 +1448,12 @@ window.WFR_CITY790 = (function () {
     var T3 = THREE, L = function (c) { return toLin(c); };
     var trunk = shadeGeo(new T3.CylinderGeometry(0.16, 0.24, 3.0, 5, 1, true).translate(0, 1.5, 0), 0.5, 0.8, 0, 3, L([0.42, 0.30, 0.22]));
     var c1 = shadeGeo(new T3.IcosahedronGeometry(2.3, 0).translate(0, 4.9, 0), 0.62, 1.08, 2.6, 7.2, [1, 1, 1]), c2 = shadeGeo(new T3.IcosahedronGeometry(1.6, 0).translate(1.3, 4.1, 0.5), 0.6, 1.0, 2.6, 6, [1, 1, 1]), c3 = shadeGeo(new T3.IcosahedronGeometry(1.5, 0).translate(-1.1, 4.3, -0.7), 0.6, 1.0, 2.6, 6, [1, 1, 1]), c4 = shadeGeo(new T3.IcosahedronGeometry(1.3, 0).translate(0.2, 6.2, 0.4), 0.8, 1.1, 5, 7.5, [1, 1, 1]);
-    var dk = L([0.20, 0.21, 0.22]), pole = shadeGeo(new T3.CylinderGeometry(0.07, 0.11, 6.2, 5, 1, true).translate(0, 3.1, 0), 0.8, 1, 0, 6, dk), arm = shadeGeo(new T3.BoxGeometry(1.4, 0.1, 0.1).translate(0.65, 6.1, 0), 1, 1, 0, 1, dk), head = shadeGeo(new T3.BoxGeometry(0.6, 0.18, 0.32).translate(1.25, 6.0, 0), 1, 1, 0, 1, dk), lens = shadeGeo(new T3.PlaneGeometry(0.5, 0.26).rotateX(Math.PI / 2).translate(1.25, 5.9, 0), 1, 1, 0, 1, L([1.0, 0.93, 0.72]));
+    var dk = L([0.20, 0.21, 0.22]), pole = shadeGeo(new T3.CylinderGeometry(0.07, 0.11, 6.2, 5, 1, true).translate(0, 3.1, 0), 0.8, 1, 0, 6, dk), arm = shadeGeo(new T3.BoxGeometry(1.4, 0.1, 0.1).translate(0.65, 6.1, 0), 1, 1, 0, 1, dk), head = shadeGeo(new T3.BoxGeometry(0.6, 0.18, 0.32).translate(1.25, 6.0, 0), 1, 1, 0, 1, dk), lens = shadeGeo(LAMPS ? new T3.BoxGeometry(0.76, 0.12, 0.48).translate(1.25, 5.92, 0) : new T3.PlaneGeometry(0.5, 0.26).rotateX(Math.PI / 2).translate(1.25, 5.9, 0), 1, 1, 0, 1, L([1.0, 0.93, 0.72]));   /* 859: a glass a hand wider than its head, so its shine is seen from over it too */
     var wood = L([0.55, 0.36, 0.20]), seat = shadeGeo(new T3.BoxGeometry(1.7, 0.07, 0.45).translate(0, 0.46, 0), 1, 1, 0, 1, wood), back = shadeGeo(new T3.BoxGeometry(1.7, 0.36, 0.06).translate(0, 0.78, -0.2), 1, 1, 0, 1, wood), lg = L([0.18, 0.18, 0.19]), l1 = shadeGeo(new T3.BoxGeometry(0.07, 0.46, 0.45).translate(-0.7, 0.23, 0), 1, 1, 0, 1, lg), l2 = shadeGeo(new T3.BoxGeometry(0.07, 0.46, 0.45).translate(0.7, 0.23, 0), 1, 1, 0, 1, lg);
     var sp = shadeGeo(new T3.CylinderGeometry(0.04, 0.05, 3.0, 4, 1, true).translate(0, 1.5, 0), 0.8, 1, 0, 3, L([0.45, 0.46, 0.48])), b1 = shadeGeo(new T3.BoxGeometry(0.95, 0.2, 0.03).translate(0.3, 2.85, 0), 1, 1, 0, 1, L([0.10, 0.36, 0.22])), b2 = shadeGeo(new T3.BoxGeometry(0.03, 0.2, 0.95).translate(0, 2.62, 0.3), 1, 1, 0, 1, L([0.10, 0.36, 0.22]));
     return [mergeG([trunk, c1, c2, c4]), mergeG([pole, arm, head, lens]), mergeG([seat, back, l1, l2]), mergeG([sp, b1, b2])];
   }
-  var SEASON_PAL = { autumn: [0xe3b63a, 0xd9a02f, 0xd8892c, 0xdb7a2a, 0xd0642e, 0xc4552c, 0xb8452e, 0xa8402a, 0xe8c04a, 0x9a3a28], summer: [0x4f9142, 0x5b9a48, 0x3f7f3a, 0x6aa24e, 0x4a8a44], spring: [0x7fb85a, 0x8cc068, 0xe8b8c8, 0x6aa850, 0xf0d0dc], winter: [0x8a7a68, 0x7a6c5c, 0x9a8a76] };
+  var SEASON_PAL = { autumn: [0xe3b63a, 0xd9a02f, 0xd8892c, 0xdb7a2a, 0xd0642e, 0xc4552c, 0xb8452e, 0xa8402a, 0xe8c04a, 0x9a3a28], summer: [0x4f9142, 0x5b9a48, 0x3f7f3a, 0x6aa24e, 0x4a8a44], spring: [0x7fb85a, 0x8cc068, 0xe8b8c8, 0x6aa850, 0xf0d0dc], winter: [0x2b3f2d, 0x34472d, 0x2f4530, 0x6b4632, 0x263b2c, 0x583228, 0x4e4843, 0x34472d, 0x744e39, 0x2b412f, 0x53402f, 0x2e4536] };   /* 859: evergreens, the russet and copper leaves oaks and beeches keep, and a bare grey one here and there (they were beige: paper bags on sticks). Deep, for the daylight lifts them */
   function seasonAt(lat) {
     var s = 'autumn'; try { s = window.WFR_SEASONS && WFR_SEASONS.season ? WFR_SEASONS.season() : 'autumn'; } catch (e) { s = 'autumn'; }
     if (s === 'off') s = 'summer'; if (Math.abs(lat) < 23.5) return 'summer';
@@ -1151,10 +1466,12 @@ window.WFR_CITY790 = (function () {
       im.count = 0; im.frustumCulled = false; im.name = 'city790:' + nm; im.layers.set(7); im.renderOrder = -9.35;   /* with the trees: before the travel pass's depth clear (-9.3), so the buildings hide them */ im.castShadow = im.receiveShadow = false; im.matrixAutoUpdate = false; group.add(im); return im; }), caps: caps, tris: G.map(function (g) { return g.attributes.position.count / 3; }) };
     P.m4 = new THREE.Matrix4(); P.q = new THREE.Quaternion(); P.v = new THREE.Vector3(); P.s = new THREE.Vector3(); P.c = new THREE.Color(); P.up = new THREE.Vector3(0, 1, 0); return P;
   }
+  var head859 = [1, 1, 1], headN = 0;   /* 859: the lamps' heads: the pool's own colour, up with the night (a dark pole stays dark: it starts at a fifth) */
+  function heads859(n) { headN = n; for (var i = 0; i < 3; i++) head859[i] = 1 + n * C.LAMP.HEAD[i]; var M = pool && pool.meshes[1], a = M && M.instanceColor; if (!a) return; for (i = 0; i < M.count; i++) a.setXYZ(i, head859[0], head859[1], head859[2]); a.needsUpdate = true; }
   function tick(cam, tiles, frameNo, T, group, agl) {
     if (!mats) return; var t0 = performance.now();
     try {
-      var R = window.WFR_REALISM; U.night.value = st.night = R && R.nightNow ? +R.nightNow() || 0 : 0;
+      var R = window.WFR_REALISM; U.night.value = st.night = R && R.nightNow ? +R.nightNow() || 0 : 0; if (LAMPS) { U.lamp.value = st.night * C.LAMP.K; if (st.night !== headN && (Math.abs(st.night - headN) > 0.03 || st.night === 0 || st.night === 1)) heads859(st.night); }   /* 859 */
       if (!pool) { pool = makePool(group); if (!pool) return; }
       if (pool.meshes[0].parent !== group) pool.meshes.forEach(function (m) { group.add(m); });
       var moved = !lastAt || Math.hypot(cam.x - lastAt[0], cam.z - lastAt[1]) > C.MOVE || T.f !== lastAt[2];
@@ -1167,7 +1484,7 @@ window.WFR_CITY790 = (function () {
         for (var i = 0; i < A.length; i += 7) { var kind = A[i], x = px + A[i + 1] * k, z = pz + A[i + 3] * k, dx = x - cam.x, dz = z - cam.z; if (dx * dx + dz * dz > RR[kind] * RR[kind] || cnt[kind] >= pool.caps[kind]) continue;
           pool.v.set(x, A[i + 2], z); pool.q.setFromAxisAngle(pool.up, A[i + 4]); var sc = A[i + 5]; pool.s.set(sc, sc * (kind === 0 ? 0.9 + A[i + 6] * 0.25 : 1), sc); pool.m4.compose(pool.v, pool.q, pool.s);
           var M = pool.meshes[kind]; M.setMatrixAt(cnt[kind], pool.m4);
-          if (kind === 0) { pool.c.setHex(pal[Math.floor(A[i + 6] * pal.length) % pal.length]); if (lin) pool.c.convertSRGBToLinear(); } else pool.c.setRGB(1, 1, 1);
+          if (kind === 0) { pool.c.setHex(pal[Math.floor(A[i + 6] * pal.length) % pal.length]); if (lin) pool.c.convertSRGBToLinear(); } else if (kind === 1) pool.c.setRGB(head859[0], head859[1], head859[2]); else pool.c.setRGB(1, 1, 1);
           M.setColorAt(cnt[kind], pool.c); cnt[kind]++; } });
       for (var i = 0; i < 4; i++) { var M = pool.meshes[i]; M.count = cnt[i]; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; }
       st.shown = { tree: cnt[0], lamp: cnt[1], bench: cnt[2], sign: cnt[3] }; st.gathers++;
@@ -1176,8 +1493,8 @@ window.WFR_CITY790 = (function () {
   }
   function changed() { ver++; }
   function restale(t) { return !!(mats && on() && t.z === 14 && ((t.detail790 === false && t.d < C.DETAIL_UP) || (t.detail790 === true && t.d > C.DETAIL_DOWN))); }   /* world-features asks: a far-built tile she now nears is rebuilt with its detail; 843: a near-built tile she has left (DETAIL_DOWN, past the build's DETAIL_D so it never flickers) is rebuilt plain, so the rooftops she flew over do not pile up in a phone's memory */
-  function peek() { var o = JSON.parse(JSON.stringify(st)); o.on = on(); o.ink = INK; o.mats = !!mats; o.pool = pool ? { tris: pool.tris, counts: pool.meshes.map(function (m) { return m.count; }) } : null; return o; }
-  return { C: C, on: on, materials: materials, begin: begin, building: building, road: road, stepRoads: stepRoads, finishTile: finishTile, tick: tick, changed: changed, restale: restale, peek: peek, tagColour: tagColour, obb: obb, U: U, version: 1, r838: { on: ON838, region: region838, REG: REG838, plan: plan838 },
+  function peek() { var o = JSON.parse(JSON.stringify(st)); o.on = on(); o.ink = INK; o.lamps = LAMPS; o.lampU = U.lamp.value; o.mats = !!mats; o.pool = pool ? { tris: pool.tris, counts: pool.meshes.map(function (m) { return m.count; }) } : null; return o; }
+  return { C: C, on: on, materials: materials, begin: begin, building: building, road: road, stepRoads: stepRoads, finishTile: finishTile, tick: tick, changed: changed, restale: restale, peek: peek, tagColour: tagColour, obb: obb, U: U, lit859: lit859, lean859: function () { return LEAN && on(); }, version: 1, r838: { on: ON838, region: region838, REG: REG838, plan: plan838 },
     g830: { V: V, obb: obb, toLin: toLin, quadRoof: quadRoof, triRoof: triRoof } };   /* 830: the wall's own vertex and roof planes, for WFR_SACRED830 */
 })();
 

@@ -534,6 +534,7 @@
 
   /* ---------- the ship log, newest first: a bold title and one plain sentence a player cares about (DRAFTS for Marth's pen) ---------- */
   var SHIPS = [
+    { n: 171, title: 'Living cities', line: 'Traffic lights change now, and cars stop at red and wait for you when you are in the road. People walk on the sidewalks and round the corners. After dark the street lamps and windows glow, cars light the road ahead of them, and the streets stay busy until late. Listen for the traffic, and in a city with streetcars, for their bell. And in a real town, someone may hand you a letter to carry to a neighbour.' },
     { n: 170, title: 'Open doors, real streets', line: 'Out in the world, unless you are very high up, your round map now shows the real streets, parks, water and railways under you. The big map opens where you are. The Eiffel Tower lets you in again, and you can walk in at a door as well as fly in. When someone gives you an errand, the card and the arrow lead you to it straight away.' },
     { n: 169, title: 'A path of light on the sea', line: 'At sunrise and sunset a path of light now runs across the sea toward the sun, and it follows the sun as it moves.' },
     { n: 168, title: 'People make way', line: 'Out in the world, people on the sidewalks and paths no longer walk through each other: meeting head-on they step aside to pass, where their paths cross one slows and lets the other go first, and they walk round anyone standing in their way.' },

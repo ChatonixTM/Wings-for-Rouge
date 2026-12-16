@@ -322,7 +322,7 @@ window.WFR_INTERIORS729 = (function () {
         { name: 'the north foyer', y: 18, at: [-18, -62], yh: 12, walk: [[-13.6, -5.6, 13.6, 5.6]], block: [[-9, -1.5, -5, -0.9], [5, -1.5, 9, -0.9]], spawn: [5, 3.6, Math.PI], cam: [-12.9, -4.9, 12.9, 4.9, 9],
           links: [{ at: [0, 4.9], to: 1, label: '🎭 Into the Concert Hall' }, { at: [10, 4.9], to: 'out', label: '🚪 Down the steps and out' }], view: { at: [0, -5.2], name: 'the Harbour Bridge' },
           lines: ['The roof has over a million tiles. They clean themselves in the rain!', 'Tonight it is Beethoven. Are you coming in?', 'Look at the bridge, all lit up.'],
-          people: [pp('local', 'at the concert', -10, -4.6, Math.PI, 'stand', 'interact'), pp('local', 'at the concert', -8, -1.2, Math.PI, 'sit', 'sit'), pp('local', 'at the concert', 7, -1.2, Math.PI, 'sit', 'sit'), pp('local', 'at the concert', 11.5, 2, -Math.PI / 2, 'stand', 'wave'), pp('local', 'an usher', -2.5, 4.6, Math.PI, 'stand', 'idle', 'The Concert Hall doors are open. Find your seat, little one!')],
+          people: [pp('local', 'at the concert', -10, -4.6, Math.PI, 'stand', 'interact'), pp('local', 'at the concert', -8, -1.2, Math.PI, 'sit', 'seat'), pp('local', 'at the concert', 7, -1.2, Math.PI, 'sit', 'seat'), pp('local', 'at the concert', 11.5, 2, -Math.PI / 2, 'stand', 'wave'), pp('local', 'an usher', -2.5, 4.6, Math.PI, 'stand', 'idle', 'The Concert Hall doors are open. Find your seat, little one!')],
           build: function (G) {
             var CON = hx(0xd7ccb8), CEIL = hx(0xe6ddcc), GRAN = hx(0xa98c80), BRZ = hx(0x3b2f25), k;
             G.flat(-14, -6, 14, 6, 0, GRAN); G.flat(-3, -6, 3, 6, 0.01, hx(0x6a2c4a));
@@ -337,7 +337,7 @@ window.WFR_INTERIORS729 = (function () {
           floorAt: function (x, z) { if (z <= -12) return 1.2; if (z <= -10.4) return 1.2 * (1 - (z + 12) / 1.6); if (z <= -9) return 0; if (Math.abs(x) > 1.4) return (Math.floor(z + 9) + 1) * 0.3; return (z + 9) * 0.3; },
           links: [{ at: [0, 26.2], to: 0, label: '🚪 Back to the foyer' }], view: { at: [0, -17], r: 2, name: 'the stage, under the rings' },
           lines: ['Shh, the orchestra is tuning.', 'The Grand Organ has over ten thousand pipes!'],
-          people: [pp('local', 'a musician', -4, -18, 0, 'stand', 'interact'), pp('local', 'a musician', 5, -19, 0, 'stand', 'idle'), pp('local', 'in the audience', -3, -6.5, Math.PI, 'sit', 'sit'), pp('local', 'in the audience', 4, -5.5, Math.PI, 'sit', 'sit'), pp('local', 'in the audience', -6, -2.5, Math.PI, 'sit', 'sit'), pp('local', 'in the audience', 3, 1.5, Math.PI, 'sit', 'sit'), pp('local', 'in the audience', -8, 4.5, Math.PI, 'sit', 'sit'), pp('local', 'in the audience', 6, 8.5, Math.PI, 'sit', 'sit')],
+          people: [pp('local', 'a musician', -4, -18, 0, 'stand', 'interact'), pp('local', 'a musician', 5, -19, 0, 'stand', 'idle'), pp('local', 'in the audience', -3, -6.5, Math.PI, 'sit', 'seat'), pp('local', 'in the audience', 4, -5.5, Math.PI, 'sit', 'seat'), pp('local', 'in the audience', -6, -2.5, Math.PI, 'sit', 'seat'), pp('local', 'in the audience', 3, 1.5, Math.PI, 'sit', 'seat'), pp('local', 'in the audience', -8, 4.5, Math.PI, 'sit', 'seat'), pp('local', 'in the audience', 6, 8.5, Math.PI, 'sit', 'seat')],
           build: function (G) {
             var BOX = hx(0x9a5d3e), BIR = hx(0xe4d6bb), SEAT = hx(0x8e2b2e), PIPE = hx(0xc4c7cc), k, z;
             G.flat(-18, -26, 18, 26, 0, hx(0x6e4430)); G.wall(-18, -26, 18, -26, 0, 24, BOX, [0, 0, 1]); G.wall(-18, 26, 18, 26, 0, 24, BOX, [0, 0, -1]); G.wall(-18, -26, -18, 26, 0, 20, BOX, [1, 0, 0]); G.wall(18, -26, 18, 26, 0, 20, BOX, [-1, 0, 0]);
@@ -350,7 +350,8 @@ window.WFR_INTERIORS729 = (function () {
             for (k = 0; k < 18; k++) { var cx = -10 + (k % 6) * 4, cz = -22 + Math.floor(k / 6) * 4, P = []; for (var q = 0; q <= 16; q++) { var a = q / 16 * Math.PI * 2; P.push([cx + Math.cos(a) * 1.2, 15, cz + Math.sin(a) * 1.2], [cx + Math.cos(a) * 0.6, 15, cz + Math.sin(a) * 0.6]); }
               for (q = 0; q < 16; q++) G.poly([P[2 * q], P[2 * q + 2], P[2 * q + 3], P[2 * q + 1]], hx(0xcfe0e8), DN); G.beam([cx, 15, cz + 1.2], [cx, 24, cz + 1.2], 0.03, hx(0x555555)); }
             for (z = -9; z < 25.5; z += 1) { var y1 = (Math.floor(z + 9) + 1) * 0.3; G.box(-17, 0, z, -1.4, y1, z + 1, hx(0x7a4a2c)); G.box(1.4, 0, z, 17, y1, z + 1, hx(0x7a4a2c));
-              G.box(-16.6, y1, z + 0.75, -1.6, y1 + 0.75, z + 0.92, SEAT); G.box(1.6, y1, z + 0.75, 16.6, y1 + 0.75, z + 0.92, SEAT); }
+              G.box(-16.6, y1, z + 0.75, -1.6, y1 + 0.95, z + 0.92, SEAT); G.box(1.6, y1, z + 0.75, 16.6, y1 + 0.95, z + 0.92, SEAT);
+              G.box(-16.6, y1 + 0.2, z + 0.33, -1.6, y1 + 0.45, z + 0.75, SEAT); G.box(1.6, y1 + 0.2, z + 0.33, 16.6, y1 + 0.45, z + 0.75, SEAT); }   /* 859: a seat before each back (there was none), 0.45 m high, the height the people sit at */
             G.poly([[-1.4, 0, -9], [1.4, 0, -9], [1.4, 10.35, 25.5], [-1.4, 10.35, 25.5]], hx(0x5a2a3a), UP); G.flat(-1.4, 25.5, 1.4, 26, 10.35, hx(0x5a2a3a));
             G.box(-1.0, 10.35, 25.9, 1.0, 12.8, 26, hx(0x7a4a2c)); G.box(-0.4, 12.9, 25.94, 0.4, 13.1, 26, GLOWW, { glow: true }); } }
       ] },
@@ -500,7 +501,7 @@ window.WFR_INTERIORS729 = (function () {
         G.box(-hw + 0.4, 0, -hd + 2.5, -hw + 1.2, 0.45, -hd + 4.7, ACC); G.box(-hw + 0.4, 0.45, -hd + 2.5, -hw + 0.6, 0.85, -hd + 4.7, ACC); block.push([-hw, -hd + 2.3, -hw + 1.4, -hd + 4.9]);
         [[-hw + 0.7, -hd + 0.9], [hw - 0.7, -hd + 0.9]].forEach(function (q) { G.cyl(q[0], q[1], 0.3, 0, 0.5, 8, hx(0x6a5a4a), { cap: true }); G.box(q[0] - 0.35, 0.5, q[1] - 0.35, q[0] + 0.35, 1.5, q[1] + 0.35, hx(0x3f7a4a)); block.push([q[0] - 0.45, q[1] - 0.45, q[0] + 0.45, q[1] + 0.45]); });
         block.push([-1.8, hd - 4.1, 1.8, hd]); people.push(pp('local', 'at the front desk', 0, hd - 2.4, Math.PI, 'stand', 'idle', 'Good morning! Welcome. How can I help?'));
-        people.push(pp('local', 'waiting for a lift', hw - 1.6, -hd + 3.0, Math.PI / 2, 'stand', 'interact')); if (r() < 0.6) people.push(pp('local', 'waiting', -hw + 0.9, -hd + 3.6, Math.PI / 2, 'sit', 'sit'));
+        people.push(pp('local', 'waiting for a lift', hw - 1.6, -hd + 3.0, Math.PI / 2, 'stand', 'interact')); if (r() < 0.6) people.push(pp('local', 'waiting', -hw + 0.9, -hd + 3.6, Math.PI / 2, 'sit', 'seat'));
         sig.push('lifts' + nl);
       } else if (g.gk === 'shop') {
         var GOODS = [0xc8314a, 0x2d6a9f, 0xf2c94c, 0x2f8a5a, 0xf2994a, 0x9b51e0, 0xffffff, 0x56ccf2];
@@ -518,7 +519,7 @@ window.WFR_INTERIORS729 = (function () {
         block.push([-hw + 0.8, hd - 1.4, hw - 0.8, hd]);
         var nt = Math.min(5, Math.max(3, Math.floor((w - 2) * (d - 4) / 9))), tables = []; for (k = 0; k < nt; k++) { var tx = -hw + 1.6 + (k % 3) * Math.max(2.2, (w - 3.2) / 2), tz = -hd + 2.6 + Math.floor(k / 3) * 2.6; if (tx > hw - 1.2 || tz > hd - 2.4 || Math.hypot(tx, tz - (-hd + 2.4)) < 2.0 || Math.hypot(tx, tz - (-hd + 0.6)) < 2.4) continue; tables.push([tx, tz]); }
         tables.forEach(function (t, i) { G.cyl(t[0], t[1], 0.42, 0.72, 0.76, 12, hx(0xe9e4da), { cap: true }); G.cyl(t[0], t[1], 0.05, 0, 0.72, 6, hx(0x2a2a2c)); [-1, 1].forEach(function (sd) { var cx = t[0] + sd * 0.75; G.box(cx - 0.2, 0, t[1] - 0.2, cx + 0.2, 0.45, t[1] + 0.2, hx(0x8a5a3a)); G.box(cx + sd * 0.16 - 0.03, 0.45, t[1] - 0.2, cx + sd * 0.16 + 0.03, 0.95, t[1] + 0.2, hx(0x8a5a3a)); });
-          block.push({ c: t, r: 1.0 }); if (i < 3 && r() < 0.8) people.push(pp('local', 'having a coffee', t[0] + 0.75, t[1], -Math.PI / 2, 'sit', 'sit')); });
+          block.push({ c: t, r: 1.0 }); if (i < 3 && r() < 0.8) people.push(pp('local', 'having a coffee', t[0] + 0.75, t[1], -Math.PI / 2, 'sit', 'seat')); });
         people.push(pp('local', 'behind the counter', 0.2, hd - 0.2, Math.PI, 'stand', 'interact', 'Hello! What can I get you? Crumbs are free.'));
         sig.push('tables' + tables.length);
       }
@@ -546,6 +547,9 @@ window.WFR_INTERIORS729 = (function () {
   var FQ = { x: 0, y: 0, z: 0 };
   function clearAt(x, z, pad) { FQ.x = x; FQ.z = z; FQ.y = Math.max(0, X.travelH(x, z)) + C.DOOR_Y; return !window.WFR_FEATURES.solid808(FQ, pad, null); }
   function wayOut(x, z, nx, nz, pad) { if (window.WFR_DOOR && window.WFR_DOOR.classic) return true; /* Classic is frozen: its doors stay where they were */ if (!clearAt(x, z, pad)) return false; for (var r = 0.5; r <= C.FIT_RUN; r += 0.5) if (!clearAt(x + nx * r, z + nz * r, C.FIT_PAD)) return false; return true; }
+  function skyOver(x, z) { var g = Math.max(0, X.travelH(x, z)); for (var h = C.DOOR_Y; h < 14; h++) { FQ.x = x; FQ.z = z; FQ.y = g + h; if (window.WFR_FEATURES.solid808(FQ, C.FIT_PAD, null)) return false; } return true; }
+  function openAir(x, z, nx, nz) {   /* 859: 3.5 m of room in front is not a way there: a door in a pocket built over on every side had it (one by the Empire State Building). Out along its own way, within 12 m, the sky has to open */
+    if (window.WFR_DOOR && window.WFR_DOOR.classic) return true; for (var r = 0; r <= 12; r += 0.5) { if (r && !clearAt(x + nx * r, z + nz * r, C.FIT_PAD)) return false; if (r % 3 === 0 && skyOver(x + nx * r, z + nz * r)) return true; } return false; }
   function canAsk() { return !!(window.WFR_FEATURES && WFR_FEATURES.solid808) && !k1(); }   // inside a room the walls answer nothing: asked again once she is out
   function fitDoor(dr) {
     if (!canAsk()) return; var t0 = now(), T = X.TR, p = W.toLocal(T.f, dr.lat0, dr.lon0), s = 0, ll; dr.ask = false;
@@ -581,7 +585,7 @@ window.WFR_INTERIORS729 = (function () {
       E.push({ d: d, qx: qx, qz: qz, ex: ex, ez: ez, L: Math.sqrt(L2) }); }
     E.sort(function (a, b) { return a.d - b.d; });
     for (i = 0; i < E.length && !best; i++) { var e = E[i], L = e.L, nx = -e.ez / L, nz = e.ex / L; if (nx * (e.qx - cx) + nz * (e.qz - cz) < 0) { nx = -nx; nz = -nz; }
-      for (j = 0; j < 2 && !best; j++) { if (wayOut(o.x + e.qx + nx * 0.8, o.z + e.qz + nz * 0.8, nx, nz, C.FIT_PAD)) best = e; else { nx = -nx; nz = -nz; } } }   /* 856: the nearest shopfront she can get to: a wall shared with the house next door is no shopfront (and in a bent house the middle's far side is not always the street) */
+      for (j = 0; j < 2 && !best; j++) { if (wayOut(o.x + e.qx + nx * 0.8, o.z + e.qz + nz * 0.8, nx, nz, C.FIT_PAD) && openAir(o.x + e.qx + nx * 0.8, o.z + e.qz + nz * 0.8, nx, nz)) best = e; else { nx = -nx; nz = -nz; } } }   /* 856: the nearest shopfront she can get to: a wall shared with the house next door is no shopfront (and in a bent house the middle's far side is not always the street) */
     if (!best) return (c.door = null);   /* walled in on every side: no door, and no tag that promises one */
     if (c.door && c.door.qx === best.qx && c.door.qz === best.qz && c.door.nx === nx) return c.door;   /* the same walls, the same door */
     var w = 0, dd = 0; P.forEach(function (q) { var u = (q[0] - best.qx) * best.ex / L + (q[1] - best.qz) * best.ez / L, v = -((q[0] - best.qx) * nx + (q[1] - best.qz) * nz); w = Math.max(w, Math.abs(u)); dd = Math.max(dd, v); });
@@ -597,9 +601,9 @@ window.WFR_INTERIORS729 = (function () {
     return A;
   }
   function selectGen() {
-    var A = anchors(), out = [], per = {}, lmL = LMDOORS; if (!A.length) { st.gen = []; return; }
-    var list = []; st.cand.forEach(function (c) { var best = 1e9; for (var i = 0; i < A.length; i++) { var d = W.distance(A[i], c); if (d < best) best = d; } if (best > C.GEN_R) return;
-      for (i = 0; i < lmL.length; i++) if (W.distance(lmL[i], c) < C.GEN_CLEAR) return; list.push({ c: c, d: best }); });
+    var A = anchors(), out = [], per = {}, lmL = LMDOORS, me = X.TR && X.TR.ll, was = st.gen; if (!A.length || !me) { st.gen = []; return; }   /* 859: the doors nearest HER. They were ranked by how near a landmark they stood: at Tokyo's government building all nine were Shibuya's, 3.5 km behind her, and not one shop round her had a door */
+    var list = []; st.cand.forEach(function (c) { var her = W.distance(me, c), best = 1e9; if (her > C.NEAR_DOORS + 200) return; for (var i = 0; i < A.length; i++) { var d = W.distance(A[i], c); if (d < best) best = d; } if (best > C.GEN_R) return;
+      for (i = 0; i < lmL.length; i++) if (W.distance(lmL[i], c) < C.GEN_CLEAR) return; list.push({ c: c, d: her - (c.door && was.indexOf(c.door) >= 0 ? 15 : 0) }); });   /* 15 m of loyalty: two doors as near as each other never take turns as she walks */
     list.sort(function (a, b) { return a.d - b.d || (a.c.id < b.c.id ? -1 : 1); });
     for (var i = 0; i < list.length && out.length < C.GEN_MAX; i++) { var c = list[i].c; if ((per[c.gk] || 0) >= C.GEN_PER) continue; var dr = genDoor(c); if (!dr) continue; per[c.gk] = (per[c.gk] || 0) + 1; out.push(dr); }
     st.gen = out;
@@ -886,6 +890,10 @@ window.WFR_INTERIORS729 = (function () {
   function doorPeek(id) { var d = lmDoor(id) || st.gen.filter(function (g) { return g.id === id; })[0]; if (!d || !X.TR || !X.TR.on) return null; var p = doorWorld(d, { x: 0, y: 0, z: 0 }), S = X.S;
     return { id: d.id, kind: d.kind, fit: d.fit, ask: d.ask, lat: d.lat, lon: d.lon, p: [p.x, p.y, p.z], out: [p.x + d.nx * C.EXIT_OUT, p.z + d.nz * C.EXIT_OUT], n: [d.nx, d.nz], d: Math.hypot(p.x - S.pos.x, p.y - S.pos.y, p.z - S.pos.z), dh: Math.hypot(p.x - S.pos.x, p.z - S.pos.z) }; }
   function msStats(reset) { var a = st.ms.slice().sort(function (x, y) { return x - y; }), q = function (p) { return a.length ? +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(3) : null; }, o = { n: a.length, med: q(0.5), p95: q(0.95), max: a.length ? +a[a.length - 1].toFixed(3) : null }; if (reset) { st.ms = []; st.msMax = 0; } return o; }
+  function topAt(G, x, z, under) {   // the highest face over a spot of a built room, below 'under' (the guard's read)
+    var best = -1e9; for (var t = 0; t < G.i.length; t += 3) { var a = G.i[t] * 3, b = G.i[t + 1] * 3, c = G.i[t + 2] * 3, P = G.p, d = (P[b + 2] - P[c + 2]) * (P[a] - P[c]) + (P[c] - P[b]) * (P[a + 2] - P[c + 2]); if (Math.abs(d) < 1e-9) continue;
+      var u = ((P[b + 2] - P[c + 2]) * (x - P[c]) + (P[c] - P[b]) * (z - P[c + 2])) / d, v = ((P[c + 2] - P[a + 2]) * (x - P[c]) + (P[a] - P[c]) * (z - P[c + 2])) / d; if (u < 0 || v < 0 || u + v > 1) continue; var y = u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1]; if (y < under && y > best) best = y; }
+    return best; }
   function selfTest() {   // every room of every landmark, and one of each everyday kind: built (no scene), finite, its spawn, links and view on its floor
     var out = []; function chk(id, R, i) { var G = new Geo(); G.yh = R.yh || 6; G.glowN = [0.3, 0.9, 0.3]; R.build(G, rng(hash(id + ':' + i)), { clock: function () { return 600; } });
       var bad = 0; for (var k = 0; k < G.p.length; k++) if (!isFinite(G.p[k])) bad++; for (k = 0; k < G.n.length; k++) if (!isFinite(G.n[k])) bad++;
@@ -893,12 +901,13 @@ window.WFR_INTERIORS729 = (function () {
       pts.forEach(function (q) { var x = q[1][0], z = q[1][1], ok = okAt(R, x, z), r = q[0] === 'spawn' ? 0 : (q[0] === 'view' ? (R.view.r || C.VIEW_R) : C.LINK_R) - 0.15;   // a link or view counts if a walkable point lies within its radius
         if (!ok && r > 0) for (var a = 0; a < 24 && !ok; a++) for (var rr = 0.2; rr <= r && !ok; rr += 0.2) ok = okAt(R, x + Math.cos(a / 24 * Math.PI * 2) * rr, z + Math.sin(a / 24 * Math.PI * 2) * rr); reach[q[0]] = ok; });
       var linkAtSpawn = (R.links || []).filter(function (L) { return Math.hypot(R.spawn[0] - L.at[0], R.spawn[1] - L.at[1]) < C.LINK_R; }).map(function (L) { return L.label; });
-      out.push({ id: id, room: i, name: R.name, tris: G.i.length / 3, verts: G.p.length / 3, bad: bad, reach: reach, ok: bad === 0 && Object.keys(reach).every(function (k2) { return reach[k2]; }) && !linkAtSpawn.length && G.i.length > 0, linkAtSpawn: linkAtSpawn, quiet: !!R.quiet, people: (R.people || []).length }); }
+      var seats = (R.people || []).filter(function (q) { return q.clip === 'seat'; }).map(function (q) { return [q.title, +(topAt(G, q.x, q.z, (R.floorAt ? R.floorAt(q.x, q.z) : 0) + 0.8) - (R.floorAt ? R.floorAt(q.x, q.z) : 0)).toFixed(3)]; });   /* 859: what each seated one sits on */
+      out.push({ seats: seats, id: id, room: i, name: R.name, tris: G.i.length / 3, verts: G.p.length / 3, bad: bad, reach: reach, ok: bad === 0 && Object.keys(reach).every(function (k2) { return reach[k2]; }) && !linkAtSpawn.length && G.i.length > 0, linkAtSpawn: linkAtSpawn, quiet: !!R.quiet, people: (R.people || []).length }); }
     DEF_IDS.forEach(function (id) { DEFS[id].rooms.forEach(function (R, i) { chk(id, R, i); }); });
     ['office', 'shop', 'cafe'].forEach(function (gk, i) { chk('kit:' + gk, genRoom({ id: 'g' + (1000 + i), gk: gk, w: 8 + i * 4, d: 7 + i * 3, h: 12, name: null }), 0); });
     return out;
   }
 
-  return { C: C, DEFS: DEFS, LANDMARKS: LANDMARKS, crossPos: crossPos, crossPeek: crossPeek, crossLight: crossLight, XC: XC, init: init, tick: tick, frame: frame, k1: k1, floor: floor, cap: cap, questFor: questFor, doorAt: doorAt, doorLL: doorLL, atDoor: function () { return !!st.near; }, shut: function () { return !!(st.on && st.cur && st.cur.R && st.cur.R.shut); }, peek: peek, doorPeek: doorPeek, msStats: msStats, selfTest: selfTest,
+  return { C: C, DEFS: DEFS, LANDMARKS: LANDMARKS, crossPos: crossPos, crossPeek: crossPeek, crossLight: crossLight, crossT: function () { return st.crossT || 0; }, XC: XC, init: init, tick: tick, frame: frame, k1: k1, floor: floor, cap: cap, questFor: questFor, doorAt: doorAt, doorLL: doorLL, atDoor: function () { return !!st.near; }, shut: function () { return !!(st.on && st.cur && st.cur.R && st.cur.R.shut); }, peek: peek, doorPeek: doorPeek, msStats: msStats, selfTest: selfTest,
     genSig: function (id) { var c = st.cand.get(id); if (!c) return null; var d = genDoor(c); return d ? genRoom(d).sig : null; } };
 })();

@@ -133,6 +133,7 @@ window.WFR_TRAVEL712 = (function () {
         'wp712t.xyz = uEye712t + r712t * uInvK712t;',   // shrunk toward the eye: the same picture, inside the near and far planes
         'vec4 mvPosition = viewMatrix * wp712t;', 'gl_Position = projectionMatrix * mvPosition;'].join('\n'))
         .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  fogDepth /= uInvK712t;\n#endif');   // the haze at TRUE distance
+      if (window.WFR_CITY790 && WFR_CITY790.lit859) WFR_CITY790.lit859(sh, tag || '');   /* 859: the street lamps' light on the roads ('feat') and the sidewalks (the ground), last, on the anchors above; nothing in Classic */
     };
     var key = 'travel712far' + (tag || ''); m.customProgramCacheKey = function () { return key; };
     return m;

@@ -19,7 +19,8 @@
         returns true when it played; false when muted / not ready / at the voice cap (6)
      WFR_SOUND.near(kind, dist, pan, vol)   a call from a bird's home: dist 0 (beside her) .. 1 (edge of hearing)
      WFR_SOUND.ambient(dt, { mood, exclude, vol, pool })   optional background: one distant call every 6-14 s
-     WFR_SOUND.KINDS */
+     WFR_SOUND.KINDS
+     WFR_SOUND.bed859 / bell859 / hush859            the city under her (859): see their own note near the end */
 (function () {
   'use strict';
   var ctx = null, bus = null, busLp = null, noise = null, isMuted = null, voices = 0;
@@ -32,7 +33,7 @@
     if (!c) return false;
     if (opts && typeof opts.isMuted === 'function') isMuted = opts.isMuted;
     if (ctx === c && bus) return true;
-    ctx = c; voices = 0;
+    ctx = c; voices = 0; bell859At = -99;
     bus = c.createGain(); bus.gain.value = 1;
     busLp = c.createBiquadFilter(); busLp.type = 'lowpass'; busLp.frequency.value = 6000; busLp.Q.value = 0.5;
     bus.connect(busLp); busLp.connect(dest || c.destination);
@@ -51,7 +52,7 @@
   function run(v, s, t0, t1) { v.srcs++; s.onended = function () { if (--v.srcs === 0) finish(v); }; s.start(t0); s.stop(t1); }
   function finish(v) {
     for (var i = 0; i < v.nodes.length; i++) { try { v.nodes[i].disconnect(); } catch (e) { /* already gone */ } }
-    v.nodes.length = 0; if (v.rustle) rustleOn = 0; else if (v.step) stepsOn = Math.max(0, stepsOn - 1); else voices = Math.max(0, voices - 1);   // SU39: a step is counted apart from the calls
+    v.nodes.length = 0; if (v.rustle) rustleOn = 0; else if (v.step) stepsOn = Math.max(0, stepsOn - 1); else if (!v.bell) voices = Math.max(0, voices - 1);   // SU39: a step is counted apart from the calls; 859: so is a streetcar's bell
   }
   function envGain(v, t, dur, vol, atk, rel) {
     if (atk + rel > dur) { var k = dur / (atk + rel); atk *= k; rel *= k; }
@@ -379,7 +380,64 @@
       var ns = keep(v, ctx.createBufferSource()); ns.buffer = noise; ns.connect(bp); bp.connect(g); g.connect(vg); run(v, ns, t, t + d + 0.01); }
     return true;
   }
+  /* 859 / 778 · THE CITY UNDER HER (Marth, Dec 15 2026, board row 859: "i want it to look and play like a bigger gta"). Up to three quiet beds and one
+     bell; world-traffic.js (hear859) says how much, from the cars and people really near her. Nothing new is loaded or held: a bed is wind()'s shape, the
+     one noise buffer looped through filters onto the muted bus, and it fades by itself half a second after the last call. The buffer turns so slowly
+     (hum: an 11 s loop) that it is never heard going round, and the two filters (Q -6 dB: no ring) keep it between about 100 and 600 Hz: warm, no hiss.
+     Levels are DRAFT, his ear decides. In an offline model (tests/offline-ear.js), dB(A): ordinary rain -47; the hum 40 m over Kingston at 8 a.m. -56, over
+     Toronto -52, the fullest; a car going by 6 m away -57; the bell 40 m away -43 at its loudest moment; a cardinal's call -19.
+       bed859(id, { L, lp, pan, tc })   'hum', 'passA' or 'passB'; L 0..1. Asked about ten times a second
+       bell859({ dist, pan, pitch })    two soft strokes, dist 0 beside her .. 1 silent. Refused within 8 s of the last: never a string, whoever asks
+       hush859()                        all of it down to nothing now, a bell in the middle of its strokes too (a pause, a board, the app left, a fault) */
+  var BED859 = { hum: { G: 0.042, rate: 0.09, hp: 90, lp: 420 }, passA: { G: 0.032, rate: 0.13, hp: 130, lp: 650 }, passB: { G: 0.032, rate: 0.17, hp: 130, lp: 650 } };
+  var BELL859 = [[1, 1, 0.3], [2, 0.36, 0.2], [2.76, 0.2, 0.12], [5.4, 0.04, 0.05]], beds859 = {}, bell859At = -99, bellG859 = null, bells859 = 0, made859 = 0;   // the bell's partials: [ratio, loudness, seconds to fall to a third]
+  function can859() { return !!(ctx && bus && noise && ctx.state === 'running' && !(isMuted && isMuted())); }   // the game's own rule: her tap started the sound, and it is on. Never started from here
+  function dial859(v) { return { from: v, to: v, t: 0, tc: 1, off: 1e9 }; }   // the last order a dial was given: from, to, when, how slowly, and when it lets itself down to nothing
+  function ease859(p, d, v, t, tc, hold) {   // where the dial stands now is worked out from its last order, never read back from it (a browser that answers late would make the hum flutter); the old orders are wiped first, so an hour over a town never piles them up
+    var u = Math.min(t, d.off), now = (d.to + (d.from - d.to) * Math.exp(-(u - d.t) / d.tc)) * (t > d.off ? Math.exp(-(t - d.off) / 0.15) : 1);
+    p.cancelScheduledValues(0); p.setValueAtTime(now, t); p.setTargetAtTime(v, t, tc); d.from = now; d.to = v; d.t = t; d.tc = tc; d.off = 1e9; if (hold) { d.off = t + hold; p.setTargetAtTime(0, d.off, 0.15); }
+  }
+  function drop859(id, soft) {   // let a bed's nodes go: at once, or (soft) after a fade too short to notice
+    var b = beds859[id], off; if (!b) return; delete beds859[id];
+    off = function () { for (var i = 0; i < b.n.length; i++) { try { b.n[i].disconnect(); } catch (e) { /* already gone */ } } };
+    try { if (soft && b.c === ctx) { ease859(b.g.gain, b.dG, 0, ctx.currentTime, 0.03); b.n[0].onended = off; b.n[0].stop(ctx.currentTime + 0.3); return; } b.n[0].stop(); } catch (e) { /* already stopped */ }
+    off();
+  }
+  function bed859(id, o) {
+    var K = BED859[id], b = beds859[id], t, L, pan, s, hp, lp, g; if (b && b.c !== ctx) { drop859(id); b = null; }   // the page made a new context: this bed belonged to the old one
+    if (!K || !ctx || !bus || !noise || ctx.state !== 'running') return false;
+    t = ctx.currentTime; L = can859() ? Math.max(0, Math.min(1, o.L || 0)) : 0; pan = Math.max(-0.8, Math.min(0.8, o.pan || 0));
+    if (!b) {
+      if (L < 0.004) return false;
+      s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.playbackRate.value = K.rate; hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = K.hp; hp.Q.value = -6;
+      lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.lp || K.lp; lp.Q.value = -6; g = ctx.createGain(); g.gain.value = 0; s.connect(hp); hp.connect(lp); lp.connect(g);
+      b = beds859[id] = { c: ctx, n: [s, hp, lp, g], lp: lp, g: g, pn: null, quiet: 0, dG: dial859(0), dF: dial859(o.lp || K.lp), dP: dial859(pan) }; made859++;
+      if (ctx.createStereoPanner) { b.pn = ctx.createStereoPanner(); b.pn.pan.value = pan; g.connect(b.pn); b.n.push(b.pn); b.pn.connect(bus); } else g.connect(bus);
+      s.start(t);
+    }
+    if (L >= 0.004) b.quiet = 0; else if (!b.quiet) b.quiet = t; else if (t - b.quiet > 3) { drop859(id); return false; }   // three quiet seconds: its nodes are let go until she is over a street again
+    ease859(b.g.gain, b.dG, K.G * L, t, o.tc || 0.35, 0.5); ease859(b.lp.frequency, b.dF, o.lp || K.lp, t, 0.3); if (b.pn) ease859(b.pn.pan, b.dP, pan, t, 0.25);   // 0.5: it lets itself down half a second after the last call
+    return true;
+  }
+  function hush859() {
+    var q = bellG859, id; bellG859 = null; if (q && q.c === ctx) { q.p.setValueAtTime(q.v, ctx.currentTime); q.p.setTargetAtTime(0, ctx.currentTime, 0.03); }
+    for (id in beds859) drop859(id, true);
+  }
+  function bell859(o) {
+    var d = Math.max(0, o.dist || 0), t, v, vg, lp, tail, s, i, P, t0, os, g; if (d >= 1 || !can859()) return false;
+    t = ctx.currentTime + 0.01; if (t - bell859At < 8) return false; bell859At = t; bells859++;
+    v = { nodes: [], srcs: 0, bell: true }; vg = keep(v, ctx.createGain()); bellG859 = { c: ctx, p: vg.gain, v: 0.02 * Math.pow(1 - d, 1.5) }; vg.gain.value = bellG859.v;
+    lp = keep(v, ctx.createBiquadFilter()); lp.type = 'lowpass'; lp.frequency.value = 3600 - 2200 * d; lp.Q.value = -6; vg.connect(lp); tail = lp;
+    if (ctx.createStereoPanner) { tail = keep(v, ctx.createStereoPanner()); tail.pan.value = Math.max(-0.8, Math.min(0.8, o.pan || 0)); lp.connect(tail); } tail.connect(bus);
+    for (s = 0; s < 2; s++) for (i = 0; i < BELL859.length; i++) {
+      P = BELL859[i]; t0 = t + s * 0.36; os = keep(v, ctx.createOscillator()); g = keep(v, ctx.createGain()); os.frequency.value = 784 * (o.pitch || 1) * P[0];
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(P[1] * (s ? 0.75 : 1), t0 + 0.008); g.gain.setTargetAtTime(0, t0 + 0.008, P[2]); os.connect(g); g.connect(vg); run(v, os, t0, t0 + P[2] * 7);
+    }
+    return true;
+  }
+  function state859() { var o = {}, id; for (id in beds859) o[id] = +beds859[id].g.gain.value.toFixed(5); return { beds: o, made: made859, bells: bells859, bellAt: bell859At, now: ctx ? ctx.currentTime : null, can: can859() }; }   // the bench's read
   window.WFR_SOUND = {
+    bed859: bed859, bell859: bell859, hush859: hush859, can859: can859, state859: state859,
     rustle: rustle, get rustles() { return rustleN; },
     step: step, get steps() { return stepN; }, phrase: phrase,
     init: init, setMuted: setMuted, call: call, wind: wind, windState: windState, near: near, ambient: ambient, KINDS: KINDS, VARIANTS: VARIANTS, MOODS: MOODS, CAL: CAL,

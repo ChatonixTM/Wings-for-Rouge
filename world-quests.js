@@ -30,7 +30,11 @@
 window.WFR_QUESTS720 = (function () {
   'use strict';
   var C = { MARK_NEAR: 45, MARK_ISLAND: 60, MARK_TARGET: 160, POOL: 10, GIVER_MOD: 6, PER_PERSON: 3, MAX_ACTIVE: 6, TOUCH: 2.6, TOUCH_Y: 4, DONE_KEEP: 40,
-    FRIEND: [30, 160], FRIEND_WIDE: [12, 420], LOST: [20, 90], LOST_OFF: 1.8, OFFER_EVERY: 0.25, SAVE_V: 1, SHOW: 6, HOLD: 8 };   // 856: SHOW, the places on the board before More; 859: HOLD, how near (m) a person's mark never leaves the top of the glass
+    FRIEND: [30, 160], FRIEND_WIDE: [12, 420], LOST: [20, 90], LOST_OFF: 1.8, OFFER_EVERY: 0.25, SAVE_V: 1, SHOW: 6, HOLD: 8,   // 856: SHOW, the places on the board before More; 859: HOLD, how near (m) a person's mark never leaves the top of the glass
+    /* 859 P3, out in real towns (DRAFT): TOWN how far the other neighbour stands (m); GIVER_TOWN one neighbour in so many has a favour to ask; AWAY, AWAY_UP how near and how far under her they wear the mark, AWAY_N at
+       most so many; EVERY, LOOK seconds between two searches, and two looks for a wall in the way; DOOR no errand at a door's own step (m); NEAR_M past this the card says which town; KEEP the town people the save
+       remembers */
+    TOWN: [80, 250], GIVER_TOWN: 2, AWAY: 160, AWAY_UP: 130, AWAY_N: 3, AWAY_EVERY: 0.5, AWAY_LOOK: 0.1, DOOR: 5, NEAR_M: 600, KEEP: 80 };
   var NO_GIVE = { Go: 1, Eli: 1 };   // Go and Eli wait behind 719's gate (PLAN 724 Q4, 724h): they neither ask nor are asked for, yet
   var GIVERS_ISLAND = { Ada: 1, Bo: 1, Cyril: 1, Faye: 1 };
 
@@ -40,30 +44,42 @@ window.WFR_QUESTS720 = (function () {
     follow: 'Follow', start: 'Start', pinned: 'Following', near: '{n} near you {have} a favour to ask. Look for the ❗.',
     far: 'Far away: the whole world opens after the climb.', mapGo: 'Open the map (tap the radar) and choose Fly there.',
     got: '📜 New quest: {t}', fin: '✓ {t}', found: 'You found {g}\'s {i}!', busy: 'Your beak is full of favours. Finish one first.',
-    reward: '+{xp} XP · ✦ {r}', helped: 'helps {g}', more: 'More quests ({n})'
+    reward: '+{xp} XP · ✦ {r}', helped: 'helps {g}', more: 'More quests ({n})',
+    inTown: 'In {p}.', townFar: 'In {p}, {d} away.', aTown: 'a far town'   /* 859: where a town's errand waits; aTown: a street no map of ours names */
   };
   var ITEMS = {
     courier: [['✉️', 'letter'], ['🥭', 'mango'], ['💐', 'flowers'], ['🍌', 'bananas']],
     fetch: [['🧺', 'basket'], ['☂️', 'umbrella'], ['🥥', 'coconut'], ['🧣', 'scarf']],
     find: [['👒', 'hat'], ['🔑', 'keys'], ['🕶️', 'sunglasses'], ['🩴', 'sandal'], ['📘', 'book']]
   };
+  ITEMS.town = [ITEMS.courier[0], ['📦', 'parcel']];   // 859 P3: out in real towns, a letter or a parcel
+  /* 859: how a thing is spoken of (found Dec 15: "this bananas", "A bananas for Bo"). Most are one thing: a mango, this mango, it. These are more than one, or want "an". forms() fills the words in {braces} below */
+  var MANY = { flowers: 1, bananas: 1, keys: 1, sunglasses: 1 }, AN = { umbrella: 1 };
   var ASK = {
-    courier: ['Would you take this {i} to {to}? {to} is just over there.', 'Could you fly this {i} over to {to} for me? Thank you, little one.'],
-    fetch: ['{to} has my {i}. Could you ask for it and bring it back to me?', 'Would you fetch my {i} from {to}? My legs are tired today.'],
-    find: ['I lost my {i}! I think I left it near {to}. Could you look?', 'Have you seen my {i}? It must be somewhere near {to}.'],
+    courier: ['Would you take {this} to {to}? {to} is just over there.', 'Could you fly {this} over to {to} for me? Thank you, little one.'],
+    town: ['Hello, little one! Would you take {this} to {to}? It is only a street or two away.', 'Could your wings carry {this} to {to} for me? It is not far.', 'I promised {to} {this} today. Would you take {it} over for me?'],
+    fetch: ['{to} has my {i}. Could you ask for {it} and bring {it} back to me?', 'Would you fetch my {i} from {to}? My legs are tired today.'],
+    find: ['I lost my {i}! I think I left {it} near {to}. Could you look?', 'Have you seen my {i}? {It} must be somewhere near {to}.'],
     lm: ['Have you ever seen {lm}? Fly there one day, and see it for me.', 'They say {lm} is a wonder. Go and see it, then you can tell me.']
   };
   var SAY = {
-    give: ['From {g}? Oh, thank you! Tell {g} I said hello.', 'A {i}, from {g}! And delivered by air, no less.'],
-    get: ['{g}\'s {i}? Here you are. Mind how you go.', 'Ah, {g} sent you! Here is the {i}.'],
-    back: ['My {i}! Where was it? No, don\'t tell me. Thank you.', 'You found it! I knew you would.'],
+    give: ['From {g}? Oh, thank you! Tell {g} I said hello.', '{A}, from {g}! And delivered by air, no less.'],
+    get: ['{g}\'s {i}? Here you are. Mind how you go.', 'Ah, {g} sent you! Here {is} the {i}.'],
+    back: ['My {i}! Where {was}? No, don\'t tell me. Thank you.', 'You found {it}! I knew you would.'],
     wait: ['Did you manage it? {to} is not far.', 'Take your time. I will be right here.'],
-    warm: ['You came back! I still smile about that {i}.', 'There she is! Thank you again for the {i}.']
+    warm: ['You came back! I still smile about {that}.', 'There she is! Thank you again for {the}.']
   };
-  var TITLE = { courier: 'A {i} for {to}', fetch: '{g}\'s {i}, from {to}', find: '{g}\'s lost {i}', lm: '{lm}' };
-  var LINE = { courier: '{g} asked you to take a {i} to {to}.', fetch: 'Ask {to} for {g}\'s {i}, then bring it back.', find: '{g} lost a {i} near {to}. It sparkles.' };
-  var STEP = { give: '{e} Take it to {to}', get: '{e} Ask {to} for it', spot: '{e} Find {g}\'s {i}', back: '{e} Back to {g}', lm: '{e} {lm}' };
+  var TITLE = { courier: '{A} for {to}', fetch: '{g}\'s {i}, from {to}', find: '{g}\'s lost {i}', lm: '{lm}' };
+  var LINE = { courier: '{g} asked you to take {a} to {to}.', fetch: 'Ask {to} for {g}\'s {i}, then bring {it} back.', find: '{g} lost {a} near {to}. {sparkles}' };
+  var STEP = { give: '{e} Take {it} to {to}', away: '{e} Take {it} to {to}, in {p}', get: '{e} Ask {to} for {it}', spot: '{e} Find {g}\'s {i}', back: '{e} Back to {g}', lm: '{e} {lm}' };   // 859 P3: away, the same step when that town is far from her
   var REWARD = { courier: [25, 3], fetch: [30, 4], find: [35, 5] };
+  var THINGS = {}; Object.keys(ITEMS).forEach(function (k) { ITEMS[k].forEach(function (q) { THINGS[q[1]] = 1; }); });
+  function forms(i, o) {   // 859: the words a sentence needs for this thing, into o. What she did for someone may also be a landmark seen for them ("the Eiffel Tower"): that keeps its own name
+    var m = !!MANY[i], own = !!i && !THINGS[i], w = i || 'help', a = (AN[w] ? 'an ' : 'a ') + w; o.i = w;
+    o.a = m ? 'some ' + w : a; o.A = m ? w.charAt(0).toUpperCase() + w.slice(1) : a.charAt(0).toUpperCase() + a.slice(1); o['this'] = (m ? 'these ' : 'this ') + w; o.that = own ? w : (m ? 'those ' : 'that ') + w; o.the = own ? w : 'the ' + w;
+    o.it = m ? 'them' : 'it'; o.It = m ? 'They' : 'It'; o.is = m ? 'are' : 'is'; o.was = m ? 'were they' : 'was it'; o.sparkles = m ? 'They sparkle.' : 'It sparkles.'; return o; }
+  var TIDY = new RegExp('(^|[^A-Za-z])(A|a) (' + Object.keys(MANY).join('|') + ')(?![a-z])', 'g');
+  function tidy(t) { return String(t == null ? '' : t).replace(TIDY, function (all, pre, A, w) { return pre + (A === 'A' ? w.charAt(0).toUpperCase() + w.slice(1) : 'some ' + w); }); }   // 859: an errand taken before this reads right too ("A bananas for Bo"): mended as it is shown, her save is left as it is
 
   /* ---------- the world's landmark quests (starter set of ten). kind fly: within r, under aglMax over the ground; see: within r;
      top: within r and at the top's height (above: [lo, hi] metres over the ground at the landmark's point). DRAFT ---------- */
@@ -124,13 +140,113 @@ window.WFR_QUESTS720 = (function () {
   function spotOf(leg, out) {   // a lost thing: a still person's spot plus a small offset, seeded (they stand on walkable ground)
     var b = posOf(leg.base, out); if (!b) return null; out.x += Math.cos(leg.a) * C.LOST_OFF; out.z += Math.sin(leg.a) * C.LOST_OFF; out.y += 0.35; return out; }
 
+  /* ---------- 859 P3 · ERRANDS OUT IN REAL TOWNS (Marth, Dec 15 2026, verbatim: "i want it to look and play like a bigger gta") ----------
+     The cities had people, and nothing she could do for them. Now NEIGHBOURS stand on the sidewalks of any real town, about one to a block, and every other one has a small kindness to ask:
+     a letter or a parcel for another neighbour a street or two away. They are world-people.js's people, in places made here (one a map tile, id 'n:14/x/y'); where they stand is worked out from the streets
+     and houses world-life790.js already keeps in memory (map859), a little a frame, once a tile: nothing more is downloaded or kept.
+     THE SAME TWO PEOPLE, ALWAYS: a neighbour belongs to a patch of ground (each tile cut 16 by 16), never to a place in a list, so 'n:14/4697/7360:87' is the same person, name, looks and spot on every
+     visit. And an errand she has taken writes down where its two people stand (its record's town: g, to): should the map under them be redrawn, they are put back on those very spots.
+     NEVER IN A WALL: on the sidewalk as the city lays it (WFR_CITY790.C: widths, sidewalks, trees), WALL m clear of every house, nothing between them and the street, off every other road, rail and water, 15 m
+     from a crossing, between the trees. Standard only: Classic is frozen, and has no town people at all. Every number DRAFT. */
+  var TOWN = { N: 16, TRY: 14, IN: 8, STAND: 0.45, JUNC: 15, WALL: 0.7, ROAD: 0.5, RAIL: 2.6, LAMP: 2, SOLID: 0.6, SLICE: 0.8, NEAR: 500, FAR: 1500, JM: [17.6, -78.5, 18.6, -76.1] };   // JM: world-people.js's Jamaica (its names and looks)
+  var WALKED = { minor: 1, tertiary: 1, secondary: 1, primary: 1 }, TOWNY = { town: 1, city: 1, capital: 1 };
+  var NB = { by: new Map(), job: null, t: 0, done: 0, ms: 0, msMax: 0 };   // by: a tile's key -> { at: cell -> [lat, lon, yaw], full }
+  var AT = { x: 0, z: 0, tx: 0, tz: 1 }, HIT = { P: null, s: 0 }, HER = [0, 0], SP = { x: 0, y: 0, z: 0 }, LL9 = { lat: 0, lon: 0, e: '' };
+  function town859(pid) { return pid.charCodeAt(0) === 110 && pid.charCodeAt(1) === 58; }   // one of these neighbours: 'n:...'
+  function cityC() { var K = window.WFR_CITY790; return K && K.C && K.C.SIDE && K.C.W && K.on && K.on() ? K.C : null; }   // the city's own widths; null when it lays no sidewalks
+  function along(P, s) {   // the point s metres along a street, and its way
+    var U = P.cum, m = P.m, lo = 0, hi = U.length - 2, md; while (lo < hi) { md = (lo + hi + 1) >> 1; if (U[md] <= s) lo = md; else hi = md - 1; }
+    var l = U[lo + 1] - U[lo] || 1, t = (s - U[lo]) / l, ex = m[2 * lo + 2] - m[2 * lo], ez = m[2 * lo + 3] - m[2 * lo + 1]; AT.x = m[2 * lo] + ex * t; AT.z = m[2 * lo + 1] + ez * t; AT.tx = ex / l; AT.tz = ez / l; return AT; }
+  function segD2(P, k, x, z) { var m = P.m, x0 = m[2 * k], z0 = m[2 * k + 1], ex = m[2 * k + 2] - x0, ez = m[2 * k + 3] - z0, l2 = ex * ex + ez * ez || 1, t = ((x - x0) * ex + (z - z0) * ez) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; HIT.t = t; x0 += ex * t - x; z0 += ez * t - z; return x0 * x0 + z0 * z0; }
+  function streetBy(T, x, z) {   // the nearest street with sidewalks, and how far along it
+    var gx = Math.floor(x / 25), gz = Math.floor(z / 25), bd = 1e9; HIT.P = null;
+    for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) { var L = T.grid.get((gx + a) + ',' + (gz + b)); if (!L) continue;
+      for (var q = 0; q < L.length; q += 2) { var P = L[q], k = L[q + 1]; if (!WALKED[P.cls]) continue; var d = segD2(P, k, x, z); if (d < bd) { bd = d; HIT.P = P; HIT.s = P.cum[k] + HIT.t * (P.cum[k + 1] - P.cum[k]); } } }
+    return HIT.P; }
+  function wayBy(T, K, x, z) {   // standing in a road or on a railway? (their own street's edge is ROAD m away at least)
+    var gx = Math.floor(x / 25), gz = Math.floor(z / 25), q, L, r;
+    for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) { var key = (gx + a) + ',' + (gz + b);
+      if ((L = T.grid.get(key))) for (q = 0; q < L.length; q += 2) { r = (K.W[L[q].cls] || 6) / 2 + TOWN.ROAD; if (segD2(L[q], L[q + 1], x, z) < r * r) return true; }
+      if ((L = T.rgrid && T.rgrid.get(key))) for (q = 0; q < L.length; q += 2) if (segD2(L[q], L[q + 1], x, z) < TOWN.RAIL * TOWN.RAIL) return true; }
+    return false; }
+  function ringIn(r, x, z) { var c = false; for (var i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) { var zi = r[2 * i + 1], zj = r[2 * j + 1]; if ((zi > z) !== (zj > z) && x < (r[2 * j] - r[2 * i]) * (z - zi) / (zj - zi) + r[2 * i]) c = !c; } return c; }
+  function wallBy(T, x, z, pad) {   // in a house, or within pad m of its wall?
+    for (var gx = Math.floor((x - pad) / 30); gx <= Math.floor((x + pad) / 30); gx++) for (var gz = Math.floor((z - pad) / 30); gz <= Math.floor((z + pad) / 30); gz++) { var L = T.bgrid.get(gx + ',' + gz); if (!L) continue;
+      for (var i = 0; i < L.length; i++) { var p = L[i], r = p.rings[0]; if (x < p.x0 - pad || x > p.x1 + pad || z < p.z0 - pad || z > p.z1 + pad) continue; if (ringIn(r, x, z)) return true;
+        for (var a = 0, n = r.length / 2, b = n - 1; a < n; b = a++) { var ex = r[2 * b] - r[2 * a], ez = r[2 * b + 1] - r[2 * a + 1], l2 = ex * ex + ez * ez || 1, t = ((x - r[2 * a]) * ex + (z - r[2 * a + 1]) * ez) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; var dx = r[2 * a] + ex * t - x, dz = r[2 * a + 1] + ez * t - z; if (dx * dx + dz * dz < pad * pad) return true; } } }
+    return false; }
+  function wetAt(T, x, z) { for (var i = 0; i < T.water.length; i++) { var p = T.water[i], h; if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1 || !ringIn(p.rings[0], x, z)) continue; for (h = 1; h < p.rings.length; h++) if (ringIn(p.rings[h], x, z)) break; if (h >= p.rings.length) return true; } return false; }   // on a bridge
+  function houses(J, B, until) {   // how many houses stand in each 40 m square (the city's own rule for a street with sidewalks); true when all are counted
+    var m = J.nb || (J.nb = new Map()), seen = J.seen || (J.seen = new Set()), it = J.it || (J.it = J.T.bgrid.values()), q, i, p, k;
+    while (!(q = it.next()).done) { for (i = 0; i < q.value.length; i++) { p = q.value[i]; if (seen.has(p)) continue; seen.add(p); k = (Math.floor((p.x0 + p.x1) / 2 / B) + 512) * 1024 + Math.floor((p.z0 + p.z1) / 2 / B) + 512; m.set(k, (m.get(k) || 0) + 1); } if (performance.now() > until) return false; }
+    J.it = J.seen = null; return (J.counted = true); }
+  function inTown(J, K, P) {   // does the city lay sidewalks on this street? Its rule, asked a little harder (our squares start from another corner than its own)
+    var o = J.town.get(P), hit = 0, n = 0, B = K.URB_R || 40; if (o != null) return o;
+    for (var s = 0; s <= P.len; s += 25) { var q = along(P, s), gx = Math.floor(q.x / B) + 512, gz = Math.floor(q.z / B) + 512, c = 0; n++; for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) c += J.nb.get((gx + a) * 1024 + gz + b) || 0; if (c >= (K.URB_N || 2)) hit++; }
+    o = hit >= Math.max(1, n * TOWN.SOLID); J.town.set(P, o); return o; }
+  function crossing(P, s) { for (var i = 0, X9 = P.xs; X9 && i < X9.length; i++) if (Math.abs(X9[i] - s) < TOWN.JUNC) return true; return false; }
+  function standIn(J, K, c) {   // the one spot of a patch where its neighbour stands: [lat, lon, the way they face], or null (a park, the water, a wood). The same numbers in, the same spot out
+    var T = J.T, N = TOWN.N, cw = (T.x1 - T.x0) / N, ch = (T.z1 - T.z0) / N, x0 = T.x0 + (c % N) * cw, z0 = T.z0 + Math.floor(c / N) * ch, r = rng(hash('n859:' + T.key + ':' + c)), IN = TOWN.IN;
+    for (var a = 0; a < TOWN.TRY; a++) {
+      var px = x0 + (0.06 + 0.88 * r()) * cw, pz = z0 + (0.06 + 0.88 * r()) * ch, sg = r() < 0.5 ? -1 : 1, P = streetBy(T, px, pz); if (!P) continue;
+      var step = (K.TREE_STEP || 11) * (P.cls === 'primary' ? 1.6 : 1), s = Math.max(1, Math.round(HIT.s / step)) * step, LS = K.LAMP_STEP || 32, dl = ((s - LS * 0.4) % LS + LS) % LS;   // whole steps: halfway between two trees; and off the lamps' own spots
+      if (s < TOWN.JUNC || s > P.len - TOWN.JUNC || dl < TOWN.LAMP || dl > LS - TOWN.LAMP || crossing(P, s) || !inTown(J, K, P)) continue;
+      var q = along(P, s), mx = q.x, mz = q.z, tx = q.tx, tz = q.tz, off = K.W[P.cls] / 2 + K.SIDE[P.cls] * TOWN.STAND;
+      for (var e = 0; e < 2; e++, sg = -sg) { var nx = -tz * sg, nz = tx * sg, x = mx + nx * off, z = mz + nz * off, ok = x > x0 + IN && x < x0 + cw - IN && z > z0 + IN && z < z0 + ch - IN && !wallBy(T, x, z, TOWN.WALL) && !wayBy(T, K, x, z);
+        for (var w = off - 1; ok && w > 0; w -= 1) ok = !wallBy(T, mx + nx * w, mz + nz * w, 0.05);   // nothing between them and the middle of the street
+        if (!ok || wetAt(T, x, z)) continue; var ll = T.ll(x, z); return [+ll.lat.toFixed(7), +ll.lon.toFixed(7), +Math.atan2(-nx, -nz).toFixed(3)]; } }
+    return null; }
+  function nbStep(J, K, until) {   // a few patches of one tile a frame; true when the tile is done
+    if (!J.counted && !houses(J, K.URB_R || 40, until)) return false;
+    while (J.c < TOWN.N * TOWN.N) { var s = standIn(J, K, J.c); if (s) J.at.set(J.c, s); J.c++; if (performance.now() > until) break; } return J.c >= TOWN.N * TOWN.N; }
+  function recOf(pid) {   // where an errand of hers says this neighbour stands, and their name: hers wins over the map
+    for (var i = 0; i < Q.active.length; i++) { var a = Q.active[i], t = a.town, q = t && (a.giver === pid ? t.g : a.to === pid ? t.to : null); if (q && isFinite(q[0]) && isFinite(q[1])) return { q: q, name: a.giver === pid ? a.gname : a.toName }; } return null; }
+  function spotLL(pid) { var r = recOf(pid), k = pid.lastIndexOf(':'), o = r ? null : NB.by.get(pid.slice(2, k)); return r ? r.q : (o && o.at.get(+pid.slice(k + 1))) || null; }
+  function nbPlace(key, at, full) {   // a tile's neighbours, handed to world-people.js as a place
+    var q = key.split('/'), W = window.WFR_WORLD, K = cityC(), la1 = W.tileLat(14, +q[2]), la0 = W.tileLat(14, +q[2] + 1), lo0 = W.tileLon(14, +q[1]), lo1 = W.tileLon(14, +q[1] + 1), lat = (la0 + la1) / 2, lon = (lo0 + lo1) / 2, S8 = window.WFR_SACRED830, J = TOWN.JM;
+    NB.by.set(key, { at: at, full: full, la0: la0, la1: la1, lo0: lo0, lo1: lo1 }); st.gens.clear(); st.givers.clear();
+    X.P.addPlace({ id: 'n:' + key, name: WORDS.aTown, lat: lat, lon: lon, r: Math.hypot(la1 - la0, (lo1 - lo0) * Math.cos(lat * Math.PI / 180)) * 55660 + 20, folk: lat > J[0] && lat < J[2] && lon > J[1] && lon < J[3] ? 'jm' : 'world', reg: S8 && S8.region ? S8.region(lat, lon) : null,
+      exact: true, first: true, lift: K && K.LIFT_S || 0, build: nbBuild }); }
+  function nbBuild(p, r, add) {   // each one is seeded by their own id, and keeps their patch's number as their number
+    var at = NB.by.get(p.id.slice(2)).at; for (var c = 0; c < TOWN.N * TOWN.N; c++) { var id = p.id + ':' + c, rec = recOf(id), q = rec ? rec.q : at.get(c); if (!q) continue; var l = WFR_WORLD.toLocal(p.f, q[0], q[1]);
+      p.spawns.length = c; add(rng(hash(id)), { role: 'local', x: l.x, z: l.z, yaw: +q[2] || 0, clip: 'idle', name: rec ? rec.name : null }); } }
+  function nbClear() { NB.by.forEach(function (o, key) { X.P.dropPlace('n:' + key); }); NB.by.clear(); NB.job = null; NB.t = 0; AW.n = 0; st.gens.clear(); st.givers.clear(); }
+  function offBox(o, ll) { var dy = Math.max(o.la0 - ll.lat, 0, ll.lat - o.la1), dx = Math.max(o.lo0 - ll.lon, 0, ll.lon - o.lo1) * Math.cos(ll.lat * Math.PI / 180); return Math.hypot(dx, dy) * 111320; }   // metres from her to a tile
+  function nbTick(dt) {   // out in the world: the tiles near her get their neighbours (a slice a frame while one is being worked out, else a look twice a second)
+    var T = X.TR, K = cityC(), L7 = window.WFR_LIFE790, M, best = null, bd = TOWN.NEAR, i, a;
+    if (!std720() || !T || !T.on || !T.ll || !K || !window.WFR_WORLD || !X.P || !X.P.addPlace) { if (NB.by.size || NB.job) nbClear(); return; }
+    if (NB.job) { var t0 = performance.now(); if (nbStep(NB.job, K, t0 + TOWN.SLICE)) { nbPlace(NB.job.T.key, NB.job.at, true); NB.job = null; NB.done++; } t0 = performance.now() - t0; NB.ms += t0; if (t0 > NB.msMax) NB.msMax = t0; }
+    if ((NB.t -= dt || 0) > 0) return; NB.t = C.AWAY_EVERY;
+    NB.by.forEach(function (o, key) { if (offBox(o, T.ll) > TOWN.FAR) { X.P.dropPlace('n:' + key); NB.by.delete(key); } });
+    M = !NB.job && L7 && L7.map859 ? L7.map859() : null;
+    if (M && !M.late) { M.tiles.forEach(function (t, key) { var o = NB.by.get(key); if (!t.ready || (o && o.full)) return; t.m(T.ll.lat, T.ll.lon, HER); var d = Math.hypot(Math.max(t.x0 - HER[0], 0, HER[0] - t.x1), Math.max(t.z0 - HER[1], 0, HER[1] - t.z1)); if (d < bd) { bd = d; best = t; } });
+      if (best) NB.job = { T: best, c: 0, at: new Map(), nb: null, seen: null, it: null, counted: false, town: new Map() }; }
+    for (i = 0; i < Q.active.length; i++) { a = Q.active[i]; if (a.town) { recPlace(a.giver, a.town.g, T.ll); recPlace(a.to, a.town.to, T.ll); } } }
+  function recPlace(pid, q, ll) {   // an errand's two people are there even before their street is (a slow signal): the whole tile takes their place when it is in
+    if (!pid || !q || !town859(pid)) return; var key = pid.slice(2, pid.lastIndexOf(':')); if (NB.by.has(key) || !(WFR_WORLD.distance(ll, { lat: q[0], lon: q[1] }) < 2 * TOWN.NEAR)) return; nbPlace(key, new Map(), false); }
+  function townName(q) {   // what the game's own maps call this place (places790.js, then the chart's nearest town): never a name made up here
+    var P = window.WFR_PLACES790, M = window.WMAP712, L, i; try { L = P && P.near ? P.near(q[0], q[1], 0) : []; for (i = 0; i < L.length; i++) if (TOWNY[L[i].k]) return L[i].n; L = M && M.near ? M.near(q[0], q[1], 40) : null; if (L) return String(L).split(',')[0]; } catch (e) { /* a street our maps do not name */ }
+    return WORDS.aTown; }
+  function doorBy(x, y, z) {   // a door's own step (729): 🚪 Enter has the button there, so nobody asks from it. The door's draw-in tells how near the nearest one is, asked facing each way
+    var I = window.WFR_INTERIORS729; if (!I || !I.cap || !I.C) return false; SP.x = x; SP.y = y + (I.C.DOOR_Y || 1.6); SP.z = z; for (var k = 0; k < 4; k++) if (I.cap(1e9, SP, k * Math.PI / 2) <= I.C.CAP_K * (C.DOOR - I.C.CAP_PAD)) return true; return false; }
+  function genTown(pid, me, n) {   // what a neighbour asks: a letter or a parcel for another one TOWN m away (never of the same name, never at a door's step)
+    var r = rng(hash(pid + '#' + n)), L = X.P.peers(pid, C.TOWN[0], C.TOWN[1]).filter(function (q) { return q.name !== me.name; }), g = spotLL(pid), k = Math.floor(r() * L.length), t = null, to, i, w; if (!g) return null;
+    for (i = 0; i < L.length && !t; i++) { to = L[(k + i) % L.length]; t = spotLL(to.id); if (!t) continue; w = WFR_WORLD.toLocal(X.TR.f, t[0], t[1]); if (doorBy(w.x, Math.max(0, X.travelH ? X.travelH(w.x, w.z) : 0), w.z)) t = null; }
+    if (!t) return null; var it = pick(r, ITEMS.town), o = forms(it[1], { e: it[0], g: me.name, to: to.name });
+    return { id: pid + '#' + n, kind: 'courier', giver: pid, gname: me.name, to: to.id, toName: to.name, item: it[1], e: it[0], title: fill(TITLE.courier, o), line: fill(LINE.courier, o), ask: fill(pick(r, ASK.town), o),
+      legs: [{ k: 'give', who: to.id }], xp: REWARD.courier[0], runes: REWARD.courier[1], place: me.place, placeName: null, town: { g: g.slice(0, 3), to: t.slice(0, 3) } }; }
+  function legLL(a) { var L = a.legs[a.leg], t = a.town, q = L && t ? (L.who === a.giver ? t.g : t.to) : null; if (!q || !isFinite(q[0]) || !isFinite(q[1])) return null; LL9.lat = q[0]; LL9.lon = q[1]; LL9.e = a.e; return LL9; }   // where a town errand leads now
+  function metresOff(a) { var T = X.TR, q = legLL(a); return q ? (T && T.on && T.ll && window.WFR_WORLD ? WFR_WORLD.distance(T.ll, q) : Infinity) : 0; }   // Infinity: she is home on the island
+  function keep859() {   // the save does not swell with every stranger she helps out there: the last KEEP of them, and never one whose errand she has
+    [Q.given, X.S.people724 || {}].forEach(function (o) { var L = Object.keys(o).filter(function (k) { return town859(k); }), i; for (i = 0; i < L.length - C.KEEP; i++) if (!Q.active.some(function (a) { return a.giver === L[i] || a.to === L[i]; })) delete o[L[i]]; }); }
+
   /* ---------- 724c: what a person asks (generated from their id and how many errands she has done for them) ---------- */
   function lmOpen() { for (var i = 0; i < LANDMARKS.length; i++) { var L = LANDMARKS[i]; if (!Q.lm[L.id] && !activeLm(L.id)) return L; } return null; }
   function gen(pid) {
     var n = Q.given[pid] || 0, key = pid + '#' + n; if (st.gens.has(key)) return st.gens.get(key);
     var g = null; try { g = gen1(pid, n); } catch (e) { st.fault = 'gen ' + pid + ': ' + (e && e.message || e); g = null; } st.gens.set(key, g); return g; }
   function gen1(pid, n) {
-    var me = personInfo(pid); if (!me) return null; var r = rng(hash(pid + '#' + n)), kinds, friend = null, base = null;
+    var me = personInfo(pid); if (!me) return null; if (town859(pid)) return genTown(pid, me, n); var r = rng(hash(pid + '#' + n)), kinds, friend = null, base = null;
     if (me.island) { var nn = npcByName(me.name), b = nn && nn.bond && nn.bond.to; if (!b || NO_GIVE[b.name]) return null; friend = { id: 'v:' + b.name, name: b.name }; kinds = ['courier', 'courier', 'fetch']; }
     else {
       var Lp = X.P.peers(pid, C.FRIEND[0], C.FRIEND[1]); if (!Lp.length) Lp = X.P.peers(pid, C.FRIEND_WIDE[0], C.FRIEND_WIDE[1]);
@@ -142,15 +258,17 @@ window.WFR_QUESTS720 = (function () {
     if (kind === 'lm') { var L = lmOpen(); if (!L) return null; o = { lm: L.name, g: g };
       return { id: id, kind: 'lm', lm: L.id, giver: pid, gname: g, e: L.e, title: L.title, line: L.line, ask: fill(pick(r, ASK.lm), o), legs: [{ k: 'lm', lm: L.id }], xp: L.xp, runes: L.runes, place: me.place, placeName: me.placeName }; }
     it = pick(r, ITEMS[kind]);
-    var to = kind === 'find' ? base : friend; o = { i: it[1], e: it[0], g: g, to: to.name };
+    var to = kind === 'find' ? base : friend; o = forms(it[1], { e: it[0], g: g, to: to.name });
     var legs = kind === 'courier' ? [{ k: 'give', who: to.id }] : kind === 'fetch' ? [{ k: 'get', who: to.id }, { k: 'back', who: pid }] : [{ k: 'spot', base: to.id, a: +(r() * Math.PI * 2).toFixed(3) }, { k: 'back', who: pid }];
     return { id: id, kind: kind, giver: pid, gname: g, to: to.id, toName: to.name, item: it[1], e: it[0], title: fill(TITLE[kind], o), line: fill(LINE[kind], o), ask: fill(pick(r, ASK[kind]), o),
       legs: legs, xp: REWARD[kind][0], runes: REWARD[kind][1], place: me.place, placeName: me.placeName };
   }
   function activeFrom(pid) { for (var i = 0; i < Q.active.length; i++) if (Q.active[i].giver === pid) return Q.active[i]; return null; }
+  function wants859(pid) { for (var i = 0; i < Q.active.length; i++) { var a = Q.active[i]; if (a.giver === pid || a.to === pid || (a.legs || []).some(function (g) { return g.who === pid || g.base === pid; })) return true; } return false; }   // 859: an errand of hers names this person (world-people.js keeps them where they are then)
   function activeLm(id) { for (var i = 0; i < Q.active.length; i++) { var a = Q.active[i]; if (a.kind === 'lm' && a.lm === id) return a; } return null; }
-  function isGiver(pid) {   // the cheap test first (a sixth of the townsfolk, the four village friends), then the errand itself
-    var c = st.givers.get(pid); if (c == null) { c = pid.indexOf('v:') === 0 ? !!GIVERS_ISLAND[pid.slice(2)] : hash('q720:' + pid) % C.GIVER_MOD === 0; st.givers.set(pid, c); } return c; }
+  function isGiver(pid) {   // the cheap test first (a sixth of the townsfolk, the four village friends; 859: every other neighbour out in a real town), then the errand itself
+    var c = st.givers.get(pid); if (c == null) { c = pid.indexOf('v:') === 0 ? !!GIVERS_ISLAND[pid.slice(2)] : town859(pid) ? hash('q859:' + pid) % C.GIVER_TOWN === 0 : hash('q720:' + pid) % C.GIVER_MOD === 0; st.givers.set(pid, c); } return c; }
+  function mayAsk(pid) { return !(X.TR && X.TR.on) || town859(pid) || pid.indexOf('i729:') === 0; }   // 859: under the open sky of the wide world only the neighbours ask (their two people stand where she can reach them); the crowd at the doors, the falls' people and the hamlets' keep their own word. Indoors (729) as before
   function offers(pid) {   // a ❗: a giver, after the Crow's lesson (before it, people only sing), with no errand of theirs running, under their count
     if (!X.S.lessons || !X.S.lessons.crow || !isGiver(pid)) return false; if (((Q.given[pid] || 0) >= C.PER_PERSON && !daily(pid)) || activeFrom(pid) || Q.active.length >= C.MAX_ACTIVE) return false;
     var g = gen(pid); return !!g && !(g.kind === 'lm' && (Q.lm[g.lm] || activeLm(g.lm))); }
@@ -162,11 +280,11 @@ window.WFR_QUESTS720 = (function () {
   function daily(pid) { return pid.indexOf('v:') === 0 && !!(X.daily && X.daily()) && dailyLeft() > 0; }
   /* ---------- the errand's life: accept, a leg done, the reward ---------- */
   function accept(g) {
-    var a = JSON.parse(JSON.stringify(g)); a.leg = 0; a.day = X.S.dawns || 0; delete a.ask;
+    var a = JSON.parse(JSON.stringify(g)); a.leg = 0; a.day = X.S.dawns || 0; delete a.ask; if (a.town) a.placeName = townName(a.town.g);   /* 859: which town it waits in, asked once, now */
     if (a.giver && (Q.given[a.giver] || 0) >= C.PER_PERSON && daily(a.giver)) { var dd = X.day ? X.day() : -1; if (!Q.daily || Q.daily.d !== dd) Q.daily = { d: dd, n: 0 }; Q.daily.n++; a.daily = 1; st.dailies = (st.dailies || 0) + 1; }   /* 786 */
     if (a.kind === 'lm') { var had = activeLm(a.lm); if (had) { had.giver = a.giver; had.gname = a.gname; } else Q.active.push(a); }
     else Q.active.push(a);
-    Q.given[a.giver] = (Q.given[a.giver] || 0) + 1; Q.pin = (activeLm(a.lm) || a).id; st.accepted++; st.events.push('accept ' + a.id); saveNow(); hudNow(); refreshBoard(); return a; }
+    Q.given[a.giver] = (Q.given[a.giver] || 0) + 1; Q.pin = (activeLm(a.lm) || a).id; st.accepted++; st.events.push('accept ' + a.id); AW.t = 0; keep859(); saveNow(); hudNow(); refreshBoard(); return a; }
   function finish(a, how) {
     Q.active = Q.active.filter(function (q) { return q !== a; }); if (Q.pin === a.id) Q.pin = Q.active.length ? Q.active[Q.active.length - 1].id : null;
     Q.done.push({ id: a.id, kind: a.kind, title: a.title, e: a.e, xp: a.xp, runes: a.runes, giver: a.gname || null, day: X.S.dawns || 0 }); if (Q.done.length > C.DONE_KEEP) Q.done.splice(0, Q.done.length - C.DONE_KEEP);
@@ -174,11 +292,11 @@ window.WFR_QUESTS720 = (function () {
     if (a.kind === 'lm' && window.WFR_INTERIORS729) { var in729 = WFR_INTERIORS729.questFor(a.lm, X.S.dawns || 0); if (in729 && !Q.lm[in729.id] && !Q.active.some(function (q) { return q.id === in729.id; })) { Q.active.push(in729); Q.pin = in729.id; } }   /* 729: a landmark she can enter: going inside follows */
     if (a.giver) { var h = help(a.giver); h.help++; h.last = a.item || (LMB[a.lm] && LMB[a.lm].name) || ''; }
     if (a.to && a.kind !== 'find') { var h2 = help(a.to); h2.help++; h2.last = a.item; }
-    X.S.runes = (X.S.runes || 0) + (a.runes || 0); st.completed++; st.events.push('finish ' + a.id + ' ' + how);
-    if (a.daily && X.coin) { try { X.coin(DAILY.coins, a.title); } catch (e) { /* the errand is done without its coins */ } st.dailyPaid = (st.dailyPaid || 0) + DAILY.coins; }   /* 786 */
-    try { X.toast(fill(WORDS.fin, { t: a.title }) + '  ' + fill(WORDS.reward, { xp: a.xp, r: a.runes }), 3400); } catch (e) { /* no toast */ }
+    X.S.runes = (X.S.runes || 0) + (a.runes || 0); st.completed++; st.events.push('finish ' + a.id + ' ' + how); AW.t = 0; keep859(); var ti = tidy(a.title);
+    if (a.daily && X.coin) { try { X.coin(DAILY.coins, ti); } catch (e) { /* the errand is done without its coins */ } st.dailyPaid = (st.dailyPaid || 0) + DAILY.coins; }   /* 786 */
+    try { X.toast(fill(WORDS.fin, { t: ti }) + '  ' + fill(WORDS.reward, { xp: a.xp, r: a.runes }), 3400); } catch (e) { /* no toast */ }
     try { if (X.ding) X.ding(); } catch (e) { /* no sound */ }
-    try { X.xp(a.xp, a.title); } catch (e) { saveNow(); }   // gainXP saves and calls hud()
+    try { X.xp(a.xp, ti); } catch (e) { saveNow(); }   // gainXP saves and calls hud()
     saveNow(); hudNow(); refreshBoard();
   }
   function advance(a, how) { a.leg++; st.events.push('leg ' + a.id + ' ' + how); if (a.leg >= a.legs.length) finish(a, how); else { saveNow(); hudNow(); refreshBoard(); } }
@@ -189,12 +307,12 @@ window.WFR_QUESTS720 = (function () {
     try {
       var pid = idOf(tg); if (!pid) return false; var me = personInfo(pid); if (!me) return false; var who = me.label, i, a, L, lines = null, now = null, after = null;
       for (i = 0; i < Q.active.length && !lines; i++) { a = Q.active[i]; L = a.legs[a.leg]; if (!L || L.who !== pid) continue;   // a step of hers ends with this person
-        lines = [[who, fill(pick(rng(hash(a.id + ':' + a.leg)), SAY[L.k] || SAY.give), { g: a.gname, i: a.item, to: a.toName })]];
+        lines = [[who, fill(pick(rng(hash(a.id + ':' + a.leg)), SAY[L.k] || SAY.give), forms(a.item, { g: a.gname, to: a.toName }))]];
         now = (function (q, k) { return function () { advance(q, 'talk ' + k); }; })(a, L.k); }
       if (!lines) { a = activeFrom(pid); if (a && a.kind !== 'lm') lines = [[who, fill(pick(rng(hash(a.id + ':w')), SAY.wait), { to: a.toName })]]; }   // theirs is running: a reminder
-      if (!lines && offers(pid)) { var g = gen(pid); lines = [[who, g.ask]]; now = function () { accept(g); st.lastOffer = g.id; };   // the ❗: they ask, and it is hers
+      if (!lines && mayAsk(pid) && offers(pid)) { var g = gen(pid); lines = [[who, g.ask]]; now = function () { accept(g); st.lastOffer = g.id; };   // the ❗: they ask, and it is hers
         after = function () { try { X.toast(fill(WORDS.got, { t: g.title }), 3000); } catch (e) { /* no toast */ } }; }
-      if (!lines) { var h = (X.S.people724 || {})[pid], day = X.S.dawns || 0; if (h && h.help > 0 && h.day !== day) { h.day = day; lines = [[who, fill(pick(rng(hash(pid + day)), SAY.warm), { i: h.last || 'help' })]]; } }   // 724b: remembered, once a day
+      if (!lines) { var h = (X.S.people724 || {})[pid], day = X.S.dawns || 0; if (h && h.help > 0 && h.day !== day) { h.day = day; lines = [[who, fill(pick(rng(hash(pid + day)), SAY.warm), forms(h.last || '', {}))]]; } }   // 724b: remembered, once a day
       if (!lines) return false;
       st.lastTalk = { id: pid, text: lines[0][1] };
       if (!(X.P && X.P.talk && X.P.talk(tg, lines, after))) X.say(lines, after);   // they turn to her (world-people.js), else the plain dialogue
@@ -234,31 +352,32 @@ window.WFR_QUESTS720 = (function () {
   function legTarget(a, out) { var L = a.legs[a.leg]; if (!L) return null; if (L.k === 'in') return window.WFR_INTERIORS729 ? WFR_INTERIORS729.doorAt(L.lm, out) : null; if (L.k === 'lm') return lmTarget(LMB[L.lm], out); if (L.k === 'spot') return spotOf(L, out); return posOf(L.who, out); }
   function goal() {   // goalTarget(): the pinned quest's next step where she is now, else null (the game's own chain carries on)
     if (!st.inited || st.fault) return null; var a = pinned(); if (!a) return null; var p = legTarget(a, TMPP); if (!p) return null; if (!V) V = new X.THREE.Vector3(); V.set(p.x, p.y, p.z); return V; }
-  function stepText(a) { var L = a.legs[a.leg]; if (!L) return a.title; var o = { e: a.e, to: a.toName, g: a.gname, i: a.item, lm: a.title };
-    if (L.k === 'give' || L.k === 'get') o.to = (personInfo(L.who) || {}).name || a.toName; return fill(STEP[L.k] || '{e} {lm}', o); }
+  function stepText(a, brief) { var L = a.legs[a.leg]; if (!L) return tidy(a.title); var o = forms(a.item, { e: a.e, to: a.toName, g: a.gname, lm: tidy(a.title), p: a.placeName || WORDS.aTown });   // brief (859): the board says the town in its own words (where)
+    if (L.k === 'give' || L.k === 'get') o.to = (personInfo(L.who) || {}).name || a.toName; return fill(STEP[!brief && L.k === 'give' && metresOff(a) > C.NEAR_M ? 'away' : L.k] || '{e} {lm}', o); }
   function pill() { if (!st.inited) return null; var a = pinned(); return a ? stepText(a) : null; }
   /* 859 (the Dec 14 gate): does the quest she follows lead somewhere from where she is? On the island: its next step has a spot here (goal()); out in the world: any pinned quest.
      The page's own pointers ask this and wait: for up to 5 minutes the Chick Haven's one-time hint (782) held the level card AND the arrow over an errand she had just taken */
   function follows() { return !!(st.inited && (X.TR && X.TR.on ? pinned() : goal())); }
-  var AR = { a: null };
+  function kmText(km) { return km < 2 ? Math.round(km * 1000) + ' m' : Math.round(km).toLocaleString('en-US') + ' km'; }
   function travelHud(T, viewYaw) {   // the travel zone: a pinned landmark gets the arrow and the distance (unless 725d's own route holds them)
-    st.travelArrow = false; if (!st.inited) return; hideMarks();
-    var a = pinned(), F = window.WFR_FAST725D, W = window.WFR_WORLD; if (!a || (a.kind !== 'lm' && a.kind !== 'in') || !T || !T.on || !T.ll || !W) return; if (F && F.state && F.state().on) return;
-    var L = (a.kind === 'in' && window.WFR_INTERIORS729 && WFR_INTERIORS729.doorLL(a.lm)) || LMB[a.lm], km = W.flownKm(T.ll, L), d = km < 2 ? Math.round(km * 1000) + ' m' : Math.round(km).toLocaleString('en-US') + ' km', el = $('dist'), ar = $('arrowSvg');
+    st.travelArrow = false; if (!st.inited) return; townMarks(T);
+    var a = pinned(), F = window.WFR_FAST725D, W = window.WFR_WORLD; if (!a || !T || !T.on || !T.ll || !W) return; if (F && F.state && F.state().on) return;
+    var L = a.kind === 'lm' || a.kind === 'in' ? (a.kind === 'in' && window.WFR_INTERIORS729 && WFR_INTERIORS729.doorLL(a.lm)) || LMB[a.lm] : std720() ? legLL(a) : null; if (!L) return;   // 859: or the neighbour a town errand leads to (Standard)
+    var d = kmText(W.flownKm(T.ll, L)), el = $('dist'), ar = $('arrowSvg');
     if (el && el.textContent !== L.e + ' ' + d) el.textContent = L.e + ' ' + d;
     if (ar) { var rel = W.yawToward(T.ll, L) - viewYaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); ar.style.transform = 'rotate(' + (-rel * 180 / Math.PI).toFixed(1) + 'deg)'; if (ar.style.opacity !== '1') ar.style.opacity = '1'; }
     st.travelArrow = true;
   }
 
   /* ---------- the ❗ marks (DOM over the canvas, a small pool) ---------- */
-  var CAND = [], CN = 0, PV = null;
+  var CAND = [], CN = 0, PV = null, IDX = [], SHOWN = [];
   function candPush(id, x, y, z, d, kind, txt) { var c = CAND[CN] || (CAND[CN] = {}); c.id = id; c.x = x; c.y = y; c.z = z; c.d = d; c.kind = kind; c.txt = txt; CN++; }
   function legWho() { var m = {}; for (var i = 0; i < Q.active.length; i++) { var a = Q.active[i], L = a.legs[a.leg]; if (L && L.who) m[L.who] = a; } return m; }
   function hideMarks() { for (var i = 0; i < st.marks.length; i++) if (!st.marks[i].hidden) st.marks[i].hidden = true; st.shown.length = 0; }
   function draw() {
     if (!st.inited || !st.el) return;
     try {
-      var S = X.S; CN = 0; st.shown.length = 0;
+      var S = X.S; CN = 0;
       if (!S.lessons || !S.lessons.crow || S.inside || S.mode === 'menu' || S.mode === 'paused' || (X.TR && X.TR.on)) { hideMarks(); return; }
       var to = legWho(), k, n, d;
       var L = X.npcs || []; for (k = 0; k < L.length; k++) { n = L[k]; if (!n.g.visible) continue; var pid = 'v:' + n.name; d = Math.hypot(n.g.position.x - S.pos.x, n.g.position.z - S.pos.z);
@@ -266,19 +385,46 @@ window.WFR_QUESTS720 = (function () {
         else if (d < C.MARK_ISLAND && offers(pid)) candPush(pid, n.g.position.x, n.g.position.y + 4.3, n.g.position.z, d, 'give', '❗'); }
       if (X.P && X.P.each) X.P.each(eachTown);
       for (k = 0; k < Q.active.length; k++) { var a = Q.active[k], g = a.legs[a.leg]; if (!g || g.k !== 'spot') continue; var p = spotOf(g, TMPP); if (!p) continue; d = Math.hypot(p.x - S.pos.x, p.z - S.pos.z); if (d < C.MARK_TARGET) candPush('spot:' + a.id, p.x, p.y + 0.5, p.z, d, 'lost', a.e); }
-      var idx = []; for (k = 0; k < CN; k++) idx.push(k); idx.sort(function (x, y) { return (CAND[x].kind === 'give') - (CAND[y].kind === 'give') || CAND[x].d - CAND[y].d; });
+      paint();
+    } catch (e) { st.fault = 'draw: ' + (e && e.message || e); hideMarks(); }
+  }
+  function later(a, b) { return ((a.kind === 'give') - (b.kind === 'give') || a.d - b.d) > 0; }   // those her errands lead to first, then the nearest
+  function paint() {   // CAND[0 .. CN) onto the glass: the island's marks and (859) a town's, one way of drawing them. Nothing is made here while they only move
+      var k, j; for (k = 0; k < CN; k++) { for (j = k; j > 0 && later(CAND[IDX[j - 1]], CAND[k]); j--) IDX[j] = IDX[j - 1]; IDX[j] = k; }
       var w = innerWidth, h = innerHeight, used = 0; if (!PV) PV = new X.THREE.Vector3();
-      for (k = 0; k < idx.length && used < C.POOL; k++) { var c = CAND[idx[k]], hold = c.d < C.HOLD && c.kind !== 'lost' && std720(); PV.set(c.x, c.y, c.z).project(X.camera); if (PV.z > 1 || PV.x < -1.1 || PV.x > 1.1 || PV.y < -1.1 || (PV.y > 1.1 && !hold)) continue;
+      for (k = 0; k < CN && used < C.POOL; k++) { var c = CAND[IDX[k]], hold = c.d < C.HOLD && c.kind !== 'lost' && std720(); PV.set(c.x, c.y, c.z).project(X.camera); if (PV.z > 1 || PV.x < -1.1 || PV.x > 1.1 || PV.y < -1.1 || (PV.y > 1.1 && !hold)) continue;
         var el = st.marks[used++], sx = (PV.x + 1) / 2 * w, sy = (1 - PV.y) / 2 * h, cls = 'q720m ' + c.kind;
         if (hold && st.markTop) { var stop = sx < st.markR ? st.markTop : 72; if (sy < stop) { sy = Math.max(sy, 36); sy += (stop - sy) * Math.min(1, (C.HOLD - c.d) / 2); } }   /* 859 (Standard): a wall or a trunk behind her lifts the camera over her (782's crane), and the mark of the person beside her left the top of the glass just as 💬 came up: from 8 m in it eases down to a stop (there by 6 m), under the level card where the card is */
-        if (el.className !== cls) el.className = cls; if (el.textContent !== c.txt) el.textContent = c.txt;
-        el.style.transform = 'translate(' + sx.toFixed(0) + 'px,' + sy.toFixed(0) + 'px) translate(-50%,-100%)'; if (el.hidden) el.hidden = false;
-        st.shown.push({ id: c.id, kind: c.kind, x: +sx.toFixed(0), y: +sy.toFixed(0), d: +c.d.toFixed(1) }); }
-      for (k = used; k < st.marks.length; k++) if (!st.marks[k].hidden) st.marks[k].hidden = true;
-    } catch (e) { st.fault = 'draw: ' + (e && e.message || e); hideMarks(); }
+        if (el.className !== cls) el.className = cls; if (el.textContent !== c.txt) el.textContent = c.txt; var ix = Math.round(sx), iy = Math.round(sy), o = SHOWN[used - 1] || (SHOWN[used - 1] = {});
+        if (el.qx !== ix || el.qy !== iy) { el.qx = ix; el.qy = iy; el.style.transform = 'translate(' + ix + 'px,' + iy + 'px) translate(-50%,-100%)'; } if (el.hidden) el.hidden = false;
+        o.id = c.id; o.kind = c.kind; o.x = ix; o.y = iy; o.d = c.d; st.shown[used - 1] = o; }
+      st.shown.length = used; for (k = used; k < st.marks.length; k++) if (!st.marks[k].hidden) st.marks[k].hidden = true;
   }
   function eachTown(id, x, y, z) { var S = X.S, d = Math.hypot(x - S.pos.x, z - S.pos.z), to = st.toMap;
     if (to && to[id] && d < C.MARK_TARGET) candPush(id, x, y + 2.45, z, d, 'to', to[id].e); else if (d < C.MARK_NEAR && offers(id)) candPush(id, x, y + 2.45, z, d, 'give', '❗'); }
+  /* 859 P3: THE SAME MARKS OUT IN A TOWN. Twice a second: the neighbours drawn near her who have a favour to ask (the nearest AWAY_N) and the one her errand leads to. Each wears the mark only while nothing
+     stands between it and the lens: the city's own wall test (WFR_FEATURES.solid808, the one her wings are asked) every 2 m along the line, one mark every tenth of a second. Pooled: a frame only moves them */
+  var AW = { n: 0, list: [], was: [], wasN: 0, t: 0, look: 0, at: 0, f: null, near: 0, far: false, walls: 0 }, EYE = { x: 0, y: 0, z: 0 };
+  function out859() { var S = X.S, T = X.TR, I = window.WFR_INTERIORS729; return !!(T && T.on && T.f && std720() && X.P && X.P.each && S.lessons && S.lessons.crow && !S.inside && S.mode !== 'menu' && S.mode !== 'paused' && !(I && I.k1 && I.k1())); }
+  function clear859(p, x, y, z) {   // nothing but air from the lens to the mark (and the mark not inside a house)
+    var F = window.WFR_FEATURES, dx = x - p.x, dy = y - p.y, dz = z - p.z, n = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy + dz * dz) / 2)), k; if (!F || !F.solid808) return true;
+    for (k = n; k >= 0; k--) { EYE.x = p.x + dx * k / n; EYE.y = p.y + dy * k / n - 0.2; EYE.z = p.z + dz * k / n; if (F.solid808(EYE, 0)) { AW.walls++; return false; } } return true; }
+  function awayEach(id, x, y, z) {   // one drawn person
+    if (!town859(id)) return; var S = X.S, d = Math.hypot(x - S.pos.x, z - S.pos.z), a = st.toMap && st.toMap[id], e, i; if (S.pos.y - y > C.AWAY_UP || d > C.MARK_TARGET || (!a && (d > C.AWAY || !offers(id) || doorBy(x, y, z)))) return; if (!a) AW.near++;
+    e = AW.list[AW.n] || (AW.list[AW.n] = {}); AW.n++; e.id = id; e.x = x; e.y = y + 2.45; e.z = z; e.d = d; e.kind = a ? 'to' : 'give'; e.txt = a ? a.e : '❗'; e.see = null; for (i = 0; i < AW.wasN; i++) if (AW.was[i].id === id) e.see = AW.was[i].see; }
+  function awayScan() {
+    var L = AW.was, i, j, e, give = 0; AW.was = AW.list; AW.list = L; AW.wasN = AW.n; AW.n = 0; AW.near = 0; AW.f = X.TR.f; if (!out859()) return; X.P.each(awayEach);
+    for (i = 1; i < AW.n; i++) { e = L[i]; for (j = i; j > 0 && later(L[j - 1], e); j--) L[j] = L[j - 1]; L[j] = e; }
+    for (i = 0; i < AW.n; i++) if (L[i].kind === 'give' && ++give > C.AWAY_N) { AW.n = i; break; }
+    for (i = 0; i < AW.n; i++) if (L[i].see == null) L[i].see = clear859(X.camera.position, L[i].x, L[i].y, L[i].z); }
+  function awayTick(dt) {
+    var T = X.TR; if (!T || !T.on || !T.f) { AW.n = AW.wasN = AW.near = 0; AW.t = 0; return; } if (T.f !== AW.f) AW.t = 0;   // the world laid out again round her (every 10 km): everything has new numbers
+    if ((AW.t -= dt || 0) <= 0) { AW.t = C.AWAY_EVERY; awayScan(); } else if (AW.n && (AW.look -= dt || 0) <= 0) { AW.look = C.AWAY_LOOK; AW.at = (AW.at + 1) % AW.n; var e = AW.list[AW.at]; e.see = clear859(X.camera.position, e.x, e.y, e.z); } }
+  function townMarks(T) {   // each travel frame, after the camera has moved
+    CN = 0; if (!AW.n || !T || T.f !== AW.f || !out859()) { hideMarks(); return; }
+    for (var i = 0, S = X.S, e; i < AW.n; i++) { e = AW.list[i]; if (e.see) candPush(e.id, e.x, e.y, e.z, Math.hypot(e.x - S.pos.x, e.z - S.pos.z), e.kind, e.txt); }
+    if (!CN) { hideMarks(); return; } if (X.camera.updateMatrixWorld) X.camera.updateMatrixWorld(); paint(); }
+  function farTick() { var a = pinned(), far = !!(a && metresOff(a) > C.NEAR_M); if (far !== AW.far) { AW.far = far; hudNow(); refreshBoard(); } }   // once a second: near enough to be led to the person, or far enough that the card should say which town
 
   /* ---------- the board ---------- */
   var CSS = [
@@ -354,20 +500,21 @@ window.WFR_QUESTS720 = (function () {
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function where(a) {   // a short "where" for a step that is not where she is
     var L = a.legs[a.leg]; if (!L) return ''; if (L.k === 'lm') { var M = LMB[L.lm]; return M.where + '. ' + (X.TR && X.TR.on ? M.line : (X.canWorld && X.canWorld() ? WORDS.mapGo : WORDS.far)); }
+    if (a.town) { var m = metresOff(a); return m > C.NEAR_M ? fill(m < 1e9 ? WORDS.townFar : WORDS.inTown, { p: a.placeName || WORDS.aTown, d: kmText(m / 1000) }) : ''; }   /* 859: a town's errand waits for her there */
     if (legTarget(a, TMPP)) return ''; return a.placeName ? 'At ' + a.placeName + '.' : ''; }
   function row(q, cls, btn) {
-    return '<div class="q ' + cls + '"><span class="e">' + esc(q.e) + '</span><span class="t">' + esc(q.title) + '</span>' + (btn || '') +
-      '<span class="l">' + esc(q.line) + '</span><span class="rw">' + esc(fill(WORDS.reward, { xp: q.xp, r: q.runes })) + (q.gname ? ' · 🤝 ' + esc(fill(WORDS.helped, { g: q.gname })) : '') + '</span></div>'; }
+    return '<div class="q ' + cls + '"><span class="e">' + esc(q.e) + '</span><span class="t">' + esc(tidy(q.title)) + '</span>' + (btn || '') +
+      '<span class="l">' + esc(tidy(q.line)) + '</span><span class="rw">' + esc(fill(WORDS.reward, { xp: q.xp, r: q.runes })) + (q.gname ? ' · 🤝 ' + esc(fill(WORDS.helped, { g: q.gname })) : '') + '</span></div>'; }
   function boardHtml() {
     var h = '', i, a, pin = pinned();
     h += '<h3>' + WORDS.active + ' (' + Q.active.length + ')</h3>';
     if (!Q.active.length) h += '<div class="q720hint">' + esc(WORDS.none) + '</div>';
     var act2 = Q.active.slice().sort(function (x, y) { return (y === pin) - (x === pin); });
     for (i = 0; i < act2.length; i++) { a = act2[i]; var on = a === pin, w = where(a);
-      h += row({ e: a.e, title: a.title, line: stepText(a).replace(/^\S+\s/, 'Now: ') + (w ? ' · ' + w : '') + (a.kind === 'lm' ? '' : ' · ' + a.line), xp: a.xp, runes: a.runes, gname: a.gname }, on ? 'pin' : '',
+      h += row({ e: a.e, title: a.title, line: stepText(a, true).replace(/^\S+\s/, 'Now: ') + (w ? ' · ' + w : '') + (a.kind === 'lm' ? '' : ' · ' + a.line), xp: a.xp, runes: a.runes, gname: a.gname }, on ? 'pin' : '',
         on ? '<span class="on">' + WORDS.pinned + '</span>' : '<button type="button" data-q="' + esc(a.id) + '" data-a="pin">' + WORDS.follow + '</button>'); }
     h += '<h3>' + WORDS.avail + '</h3>';
-    var n = 0; if (X.S.lessons && X.S.lessons.crow && !(X.TR && X.TR.on)) { (X.npcs || []).forEach(function (v) { if (Math.hypot(v.g.position.x - X.S.pos.x, v.g.position.z - X.S.pos.z) < 120 && offers('v:' + v.name)) n++; }); if (X.P && X.P.each) X.P.each(function (id) { if (offers(id)) n++; }); }
+    var n = 0; if (X.S.lessons && X.S.lessons.crow && !(X.TR && X.TR.on)) { (X.npcs || []).forEach(function (v) { if (Math.hypot(v.g.position.x - X.S.pos.x, v.g.position.z - X.S.pos.z) < 120 && offers('v:' + v.name)) n++; }); if (X.P && X.P.each) X.P.each(function (id) { if (offers(id)) n++; }); } else if (X.TR && X.TR.on) n = AW.near;   /* 859: out in a town, the neighbours who wear the mark */
     st.near = n; if (Q.active.length >= C.MAX_ACTIVE) h += '<div class="q720hint">' + esc(WORDS.busy) + '</div>'; else if (n) h += '<div class="q720hint">' + esc(fill(WORDS.near, { n: n === 1 ? 'One person' : n + ' people', have: n === 1 ? 'has' : 'have' })) + '</div>';
     var lmOpen = !X.canWorld || X.canWorld(), here = X.TR && X.TR.on && X.TR.ll ? X.TR.ll : std720() && window.WFR_WORLD && WFR_WORLD.HOME ? WFR_WORLD.HOME : null, LMS = LANDMARKS.slice();   /* 795 (30): the wide world after the climb, the nearest first; 856 (Obito): at home (Standard) the nearest to home, so the six shown are the six nearest there too */
     if (!lmOpen) h += '<div class="q720hint">' + esc(WORDS.later || 'The wide world waits past the climb: Paris, New York, the falls.') + '</div>';
@@ -394,7 +541,8 @@ window.WFR_QUESTS720 = (function () {
     try {
       if (X.S.quests !== Q) X.S.quests = Q = clean(X.S.quests);   // a restore (Back up / Restore, a file switch) put a new record in
       checkWorld(); st.toMap = legWho();
-      if ((st.offerT -= dt || 0) <= 0) { st.offerT = 1; place(); if (st.open && ((($('missions') && !$('missions').hidden)) || ($('quick') && !$('quick').hidden))) openBoard(false); }
+      nbTick(dt); awayTick(dt);   /* 859: the neighbours of the towns near her, and who wears a mark */
+      if ((st.offerT -= dt || 0) <= 0) { st.offerT = 1; place(); farTick(); if (st.open && ((($('missions') && !$('missions').hidden)) || ($('quick') && !$('quick').hidden))) openBoard(false); }
     } catch (e) { st.fault = 'tick: ' + (e && e.message || e); }
   }
   function peek() {
@@ -403,7 +551,9 @@ window.WFR_QUESTS720 = (function () {
       active: Q ? Q.active.map(function (a) { var L = a.legs[a.leg] || {}; return { id: a.id, kind: a.kind, leg: a.leg, legs: a.legs.length, k: L.k || null, next: L.who || L.base || L.lm || null, giver: a.giver, to: a.to || null, title: a.title, step: stepText(a) }; }) : [],
       nearId: X && X.S.nearPerson724 ? idOf(X.S.nearPerson724) : null,
       done: Q ? Q.done.map(function (d) { return d.id; }) : [], pin: Q ? Q.pin : null, given: Q ? Object.assign({}, Q.given) : {}, lm: Q ? Object.assign({}, Q.lm) : {}, lmLast: st.lmLast,
-      shown: st.shown.slice(), busted: st.busted || 0, lastTalk: st.lastTalk, lastOffer: st.lastOffer || null, travelArrow: st.travelArrow, near: st.near,
+      shown: st.shown.map(function (m) { return { id: m.id, kind: m.kind, x: m.x, y: m.y, d: +m.d.toFixed(1) }; }), busted: st.busted || 0, lastTalk: st.lastTalk, lastOffer: st.lastOffer || null, travelArrow: st.travelArrow, near: st.near,
+      town: { tiles: Array.from(NB.by.keys()), spots: Array.from(NB.by.values()).reduce(function (s, o) { return s + o.at.size; }, 0), done: NB.done, busy: !!NB.job, ms: +NB.ms.toFixed(2), msMax: +NB.msMax.toFixed(2), near: AW.near, walls: AW.walls,   /* 859 */
+        marks: AW.list.slice(0, AW.n).map(function (e) { return { id: e.id, kind: e.kind, see: !!e.see, d: +e.d.toFixed(1), x: e.x, y: e.y, z: e.z }; }) },
       btn: b ? [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)] : null, help: Object.assign({}, X && X.S.people724 || {}) };
   }
   function inside729(id) {   /* 729: she went inside a landmark: its "go inside" quest is done (made and done at once if she came without it) */
@@ -417,7 +567,7 @@ window.WFR_QUESTS720 = (function () {
     Q.pin = a.id; st.events.push('pin ' + a.id); saveNow(); hudNow(); refreshBoard(); return true; }
   function lmPeek(id) { var L = LMB[id]; if (!L || !st.inited) return null; var h = lmHere(L); return { id: id, d: h ? +h.d.toFixed(1) : null, agl: h && h.agl != null ? +h.agl.toFixed(1) : null, ok: h ? h.ok : null, where: h ? h.where : null, done: !!Q.lm[id] }; }
 
-  return { C: C, WORDS: WORDS, LANDMARKS: LANDMARKS, place: place, inside: function (id) { return inside729(id); }, init: init, tick: tick, draw: draw, travelHud: travelHud, talk: talk, goal: goal, follows: follows, bust: bust, pill: pill, peek: peek, lmPeek: lmPeek, pinLm: pinLm,
+  return { C: C, WORDS: WORDS, LANDMARKS: LANDMARKS, wants859: wants859, active859: function () { return Q.active; }, place: place, inside: function (id) { return inside729(id); }, init: init, tick: tick, draw: draw, travelHud: travelHud, talk: talk, goal: goal, follows: follows, bust: bust, pill: pill, peek: peek, lmPeek: lmPeek, pinLm: pinLm,
     lmDone: function (id) { return !!(st.inited && Q && Q.lm[id]); },
     spots: function () { var out = []; if (!st.inited || !Q) return out; for (var i = 0; i < Q.active.length; i++) { var a = Q.active[i], g = a.legs[a.leg]; if (!g || g.k !== 'spot') continue; var p = spotOf(g, { x: 0, y: 0, z: 0 }); if (p) out.push({ x: p.x, y: p.y, z: p.z, e: a.e, id: a.id, n: a.item || null }); } return out; },   /* 833: the lost things where they lie now */ pinned: function () { var a = pinned(); return a ? a.id : null; },
     offers: function (pid) { return st.inited ? offers(pid) : false; }, open: function (on) { openBoard(on); } };
