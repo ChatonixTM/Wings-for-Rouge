@@ -815,7 +815,8 @@ window.WFR_SHOW795 = (function () {
         attract: { on: !!st.att, n: st.attN, idle: +st.idle.toFixed(2), taps: st.attTaps, end: st.attEnd || null, cards: st.att ? st.att.cards.slice() : (st.attLast || []), cam: st.att && st.att.cam ? st.att.cam.map(function (v) { return +v.toFixed(1); }) : null, dur: st.att ? +st.att.dur.toFixed(1) : null, go: st.att && st.att.go ? st.att.go.name : null } };   /* 811 */
     }
     var api = { tick: tick, pre: pre, post: post, fx: fx, lane: lane, peek: peek, dropIn: dropIn, openBoard: openBoard, openPlace: openPlace, photo: photo, closePhoto: closePhoto, setWords: setWords,
-      busy: function () { return !!(st.drop || st.m || st.photo); }, titleUp: function () { return !!st.title; }, closeShow: function () { closeM(); },
+      busy: function () { return !!(st.drop || st.m || st.photo); }, boardUp: function () { return !!st.m; },   /* 859: the Missions board covers the screen, so the world behind it rests */
+      titleUp: function () { return !!st.title; }, closeShow: function () { closeM(); },
       attract: function () { st.idle = 0; return attractStart(); }, attractOn: function () { return !!st.att; } };   /* 811 */
     return api;
   }

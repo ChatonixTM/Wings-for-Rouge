@@ -29,13 +29,13 @@
    speed. Every word, number and coordinate here is DRAFT for Marth's pen (doors and heights are public record, for Izumi to check on a chart). */
 window.WFR_INTERIORS729 = (function () {
   'use strict';
-  var C = { SHOW: 2.5, HIDE: 4, DOOR_Y: 1.6, APPROACH: 40, BLEND: 15, FLOOR_NEAR: 1.2, CAP_MIN: 1.0, CAP_K: 0.5, CAP_PAD: 1.5, EXIT_OUT: 3.2, EXIT_UP: 1.8, EXIT_V: 3,
+  var C = { SHOW: 2.5, HIDE: 4, DOOR_Y: 1.6, APPROACH: 40, BLEND: 15, FLOOR_NEAR: 1.2, CAP_MIN: 1.0, CAP_K: 0.5, CAP_PAD: 1.5, EXIT_OUT: 3.2, EXIT_UP: 1.8, EXIT_V: 3, FIT_PAD: 0.45, FIT_OFF: 0.8, FIT_RUN: 3.5, FIT_MAX: 90,
     FADE_IN: 0.42, FADE_OUT: 0.6, LINK_R: 1.6, VIEW_R: 1.8, CAM_M: 1.08, WALK_K: 0.7, TURN: 1.8, MARK_R: 260, POOL: 10, NEAR_DOORS: 320,
     GEN_R: 350, GEN_MAX: 9, GEN_PER: 3, GEN_KEEP: 4000, GEN_CLEAR: 30, ANCHOR_KM: 4, SEL_EVERY: 0.5, KEEP_BUILT: 2, LAYER: 7, UVK: 1 / 3, XP: 60, RUNES: 8 };
   var X = null, THREE = null, W = null;
   var st = { inited: false, fault: null, on: false, phase: null, phT: 0, pend: null, cur: null, owned: false, near: null, nearD: null, enters: 0, exits: 0, links: 0, talks: 0,
     lastEnter: null, lastExit: null, external: 0, built: new Map(), gen: [], genT: 0, cand: new Map(), feedTiles: 0, feedPois: 0, marks: [], markEl: null, veil: null,
-    ms: [], msMax: 0, buildMs: [], events: [], hidden: null, doorsNow: [], atView: null, viewsSeen: {}, osmTall: {}, crossT: 0 };
+    ms: [], msMax: 0, buildMs: [], events: [], hidden: null, doorsNow: [], atView: null, viewsSeen: {}, osmTall: {}, crossT: 0, fits: 0, fitMs: 0 };
 
   /* ---------- small tools ---------- */
   function hx(h) { return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]; }
@@ -172,7 +172,7 @@ window.WFR_INTERIORS729 = (function () {
     empire: { name: 'the Empire State Building', e: '🏙️', lat: 40.74844, lon: -73.98566, yaw: -29 * Math.PI / 180, door: [0, -31],
       quest: ['Go up to the 86th floor', 'The open-air deck, 320 m over New York.'],
       rooms: [
-        { name: 'the lobby', y: 0, at: [0, 0], yh: 8, walk: [[-13.6, -4.6, 13.6, 4.6]], block: [[6.8, -1.2, 10.2, 0.6], [-13.7, -3.2, -13.0, 3.2]],
+        { name: 'the lobby', y: 0, at: [0, 0], yh: 8, shut: true, walk: [[-13.6, -4.6, 13.6, 4.6]], block: [[6.8, -1.2, 10.2, 0.6], [-13.7, -3.2, -13.0, 3.2]],
           spawn: [0, -2.0, 0], cam: [-12.9, -3.9, 12.9, 3.9, 7.9], links: [{ at: [2, 3.6], to: 1, label: '🛗 Up to the 86th floor' }, { at: [0, -3.7], to: 'out', label: '🚪 Out to 34th Street' }],
           lines: ['The lobby ceiling is real gold and aluminium leaf.', 'It went up in 410 days. Some kitchens take longer.', 'The observatory lifts are on your left.'],
           people: [pp('local', 'at the security desk', 8.5, 1.4, Math.PI), pp('local', 'visiting', -6, 1.5, -Math.PI / 2, 'stand', 'interact'), pp('local', 'visiting', -9.5, -2.5, -Math.PI / 2), pp('local', 'visiting', 4.5, 3.0, 0, 'stand', 'wave')],
@@ -239,7 +239,7 @@ window.WFR_INTERIORS729 = (function () {
     bigben: { name: 'Big Ben', e: '🕰️', lat: 51.50073, lon: -0.12463, yaw: 0, door: [-7.5, 0],
       quest: ['Climb the Elizabeth Tower', 'Behind the four clock faces, then up to the Great Bell.'],
       rooms: [
-        { name: 'behind the clock faces, 52 m', y: 52, at: [0, 0], yh: 8, walk: [[-5.1, -5.1, 5.1, 5.1]], block: [[-1.8, -0.8, 1.8, 0.8], { c: [-4.4, 4.4], r: 1.0 }],
+        { name: 'behind the clock faces, 52 m', y: 52, at: [0, 0], yh: 8, shut: true, walk: [[-5.1, -5.1, 5.1, 5.1]], block: [[-1.8, -0.8, 1.8, 0.8], { c: [-4.4, 4.4], r: 1.0 }],
           spawn: [-2.6, -2.6, Math.PI / 4], cam: [-4.4, -4.4, 4.4, 4.4, 7.3], links: [{ at: [-3.0, 3.4], to: 1, label: '🪜 Up to the belfry' }, { at: [-4.2, -4.2], to: 'out', label: '🚪 Down the 334 steps' }],
           lines: ['Old pennies on the pendulum keep the clock right. Truly!', 'Each dial is seven metres across.'],
           people: [pp('local', 'a tower guide', 3.2, -3.4, -Math.PI / 4, 'stand', 'wave', 'Mind the drive rods! Each one turns a pair of hands.')],
@@ -275,7 +275,7 @@ window.WFR_INTERIORS729 = (function () {
     giza: { name: 'the Great Pyramid', e: '🔺', lat: 29.97917, lon: 31.13417, yaw: 0, door: [0, -117],
       quest: ['Enter the Great Pyramid', 'Up the Grand Gallery to the King\'s Chamber.'],
       rooms: [
-        { name: 'the Grand Gallery', y: 21, at: [0, 0], yh: 9, walk: [[-0.42, -22.6, 0.42, 22.7]], block: [], spawn: [0, -20.4, 0], cam: [-0.02, -22.2, 0.02, 22.4, 99], camLow: 1.3, camHigh: 7.3,
+        { name: 'the Grand Gallery', y: 21, at: [0, 0], yh: 9, shut: true, walk: [[-0.42, -22.6, 0.42, 22.7]], block: [], spawn: [0, -20.4, 0], cam: [-0.02, -22.2, 0.02, 22.4, 99], camLow: 1.3, camHigh: 7.3,
           floorAt: function (x, z) { var s = Math.tan(26.3 * Math.PI / 180); return (Math.min(z, 21.6) + 23) * s + (Math.abs(x) > 0.52 ? 0.6 : 0); },
           links: [{ at: [0, 22.4], to: 1, label: '⬛ Through to the King\'s Chamber' }, { at: [0, -22.4], to: 'out', label: '🚪 Back down and out' }],
           lines: ['Mind your head at the top: the passage is low.', 'The walls step in seven times. Nobody knows quite why.'],
@@ -301,7 +301,7 @@ window.WFR_INTERIORS729 = (function () {
             var yt = F(23), y0 = F(-23);
             G.poly([[-1.03, y0, -23], [1.03, y0, -23], [1.03, y0 + 8.64, -23], [-1.03, y0 + 8.64, -23]], LIME, [0, 0, 1]); G.poly([[-0.52, y0 + 0.01, -22.98], [0.52, y0 + 0.01, -22.98], [0.52, y0 + 1.15, -22.98], [-0.52, y0 + 1.15, -22.98]], DARK, [0, 0, 1]);
             G.flat(-1.03, 21.6, 1.03, 23, yt, FL); G.poly([[-1.03, yt, 23], [1.03, yt, 23], [1.03, yt + 8.64, 23], [-1.03, yt + 8.64, 23]], LIME, [0, 0, -1]); G.poly([[-0.52, yt + 0.01, 22.98], [0.52, yt + 0.01, 22.98], [0.52, yt + 1.1, 22.98], [-0.52, yt + 1.1, 22.98]], DARK, [0, 0, -1]); } },
-        { name: 'the King\'s Chamber', y: 43, at: [0, 22], yh: 5.8, quiet: true, walk: [[-4.9, -2.3, 4.9, 2.3]], block: [[-4.6, -1.3, -3.25, 1.3]], spawn: [2.8, -1.0, -Math.PI / 2], cam: [-4.14, -1.52, 4.14, 1.52, 4.74],
+        { name: 'the King\'s Chamber', y: 43, at: [0, 22], yh: 5.8, shut: true, quiet: true, walk: [[-4.9, -2.3, 4.9, 2.3]], block: [[-4.6, -1.3, -3.25, 1.3]], spawn: [2.8, -1.0, -Math.PI / 2], cam: [-4.14, -1.52, 4.14, 1.52, 4.74],
           links: [{ at: [4.45, -2.2], to: 0, label: '⬛ Back through the passage' }], view: { at: [-2.6, 0], r: 1.6, name: 'the granite coffer' }, hush: 'The King\'s Chamber. It is a tomb: quiet here.',
           build: function (G, r) {
             var GR = hx(0x7d3f33), GR2 = hx(0x6e3a30), k, j, x;
@@ -333,7 +333,7 @@ window.WFR_INTERIORS729 = (function () {
             G.box(-9, 0, -1.5, -5, 0.45, -0.9, hx(0x5a3a2a)); G.box(5, 0, -1.5, 9, 0.45, -0.9, hx(0x5a3a2a));
             G.box(-1.5, 0, 5.86, 1.5, 3.4, 6, hx(0x7a4a2c)); G.box(8.8, 0, 5.86, 11.2, 3.0, 6, hx(0x7a4a2c)); G.box(-0.6, 3.5, 5.9, 0.6, 3.75, 6, GLOWW, { glow: true });
             for (k = 0; k < 6; k++) G.box(-13.9, k * 0.28, 4 - k * 0.35, -10.5, k * 0.28 + 0.28, 6, hx(0xb9a094)); } },
-        { name: 'the Concert Hall', y: 12, at: [-18, -25], yh: 22, walk: [[-13.6, -23.6, 13.6, -12], [-2, -12, 2, -9], [-1.2, -9, 1.2, 25.6]], block: [], spawn: [0, 24.0, Math.PI], cam: [-17, -25, 17, 25, 22],
+        { name: 'the Concert Hall', y: 12, at: [-18, -25], yh: 22, shut: true, walk: [[-13.6, -23.6, 13.6, -12], [-2, -12, 2, -9], [-1.2, -9, 1.2, 25.6]], block: [], spawn: [0, 24.0, Math.PI], cam: [-17, -25, 17, 25, 22],
           floorAt: function (x, z) { if (z <= -12) return 1.2; if (z <= -10.4) return 1.2 * (1 - (z + 12) / 1.6); if (z <= -9) return 0; if (Math.abs(x) > 1.4) return (Math.floor(z + 9) + 1) * 0.3; return (z + 9) * 0.3; },
           links: [{ at: [0, 26.2], to: 0, label: '🚪 Back to the foyer' }], view: { at: [0, -17], r: 2, name: 'the stage, under the rings' },
           lines: ['Shh, the orchestra is tuning.', 'The Grand Organ has over ten thousand pipes!'],
@@ -439,7 +439,7 @@ window.WFR_INTERIORS729 = (function () {
     pearl: { name: 'the Oriental Pearl Tower', e: '🔮', lat: 31.23972, lon: 121.49972, yaw: 0, door: [26, 0], quest: ['Walk the Pearl\'s glass floor', 'The sightseeing floor in the upper pearl, 263 m up.'],
       rooms: [deckRoom({ name: 'the upper pearl, 263 m', y: 263, R: 17, core: 6, h: 4.2, glassRing: 3.2, mull: 0xd06aa0, coreCol: 0xe7cfe0, spawn: [9.8, 0, Math.PI / 2], lift: [7.4, 0], view: { at: [-15.4, 0], name: 'the Bund across the river' }, people: vp(5, 13), lines: ['Look down! The glass floor is right under you.', 'At night the whole tower lights up pink.'] })] },
     forbidden: { name: 'the Forbidden City', e: '🏯', lat: 39.91560, lon: 116.39040, yaw: 0, door: [0, 48], quest: ['Look into the Hall of Supreme Harmony', 'From its threshold: the Dragon Throne under a golden ceiling.'],
-      rooms: [{ name: 'the Hall of Supreme Harmony', y: 8, at: [0, 0], yh: 12, walk: [[-14, 7.2, 14, 9.6]], block: [], spawn: [-4, 8.6, Math.PI], cam: [-12, 7.6, 12, 9.4, 6], links: [{ at: [6, 9.4], to: 'out', label: '🚪 Back to the courtyard' }], view: { at: [0, 7.6], r: 1.4, name: 'the Dragon Throne' },
+      rooms: [{ name: 'the Hall of Supreme Harmony', y: 8, at: [0, 0], yh: 12, shut: true, walk: [[-14, 7.2, 14, 9.6]], block: [], spawn: [-4, 8.6, Math.PI], cam: [-12, 7.6, 12, 9.4, 6], links: [{ at: [6, 9.4], to: 'out', label: '🚪 Back to the courtyard' }], view: { at: [0, 7.6], r: 1.4, name: 'the Dragon Throne' },
         lines: ['Visitors look in from the doors: the throne room is kept as it was.', 'Seventy-two great columns hold up this roof.'], people: [pp('local', 'looking in', 3, 8.2, Math.PI, 'stand', 'interact'), pp('local', 'looking in', -9, 8.4, Math.PI)],
         build: function (G) {
           var k, j, COL = hx(0xb02a26), FLR = hx(0x5a5650), CEIL = hx(0x2d6a5a);
@@ -536,8 +536,22 @@ window.WFR_INTERIORS729 = (function () {
   var LMDOORS = [];
   function lmDoor(id) { for (var i = 0; i < LMDOORS.length; i++) if (LMDOORS[i].id === id) return LMDOORS[i]; return null; }
   function makeLmDoors() {
-    LMDOORS = DEF_IDS.map(function (id) { var D = DEFS[id], f = W.frame({ lat: D.lat, lon: D.lon }), c = Math.cos(D.yaw), s = Math.sin(D.yaw), dx = D.door[0] * c + D.door[1] * s, dz = -D.door[0] * s + D.door[1] * c, ll = W.toLatLon(f, dx, dz), n = norm([dx, 0, dz]);
-      return { id: id, kind: 'lm', def: D, lat: ll.lat, lon: ll.lon, e: D.e, name: D.name, nx: n[0], nz: n[2] }; });
+    LMDOORS = DEF_IDS.map(function (id) { var D = DEFS[id], f = W.frame({ lat: D.lat, lon: D.lon }), c = Math.cos(D.yaw), s = Math.sin(D.yaw), dx = D.door[0] * c + D.door[1] * s, dz = -D.door[0] * s + D.door[1] * c, ll = W.toLatLon(f, dx, dz), n = norm([dx, 0, dz]), tl = W.tileAt(ll.lat, ll.lon, 14);
+      return { id: id, kind: 'lm', def: D, lat: ll.lat, lon: ll.lon, lat0: ll.lat, lon0: ll.lon, tx: tl.x, ty: tl.y, ask: false, fit: 0, e: D.e, name: D.name, nx: n[0], nz: n[2] }; });
+  }
+  /* 856 (board 859) · A DOOR STANDS WHERE A BIRD CAN GET TO IT. These doors were placed by hand on Nov 4; on Nov 14 board 808 made every building on the map solid, and four of them
+     stood inside one (the Eiffel Tower, the Taj Mahal, Shibuya Sky, Tokyo's city hall): the quest said "go inside" and the wall held her off. So each time the map's piece under a door is
+     built (and built again on finer ground), the door asks what her wings are asked, the game's own wall test (solid808): can she be here, with room in front to be set down again? If not, it
+     steps out along its own way to the first place where she can, FIT_OFF off the wall, as the shops' doors stand. Always from the hand-placed spot: the same walls, the same door. */
+  var FQ = { x: 0, y: 0, z: 0 };
+  function clearAt(x, z, pad) { FQ.x = x; FQ.z = z; FQ.y = Math.max(0, X.travelH(x, z)) + C.DOOR_Y; return !window.WFR_FEATURES.solid808(FQ, pad, null); }
+  function wayOut(x, z, nx, nz, pad) { if (window.WFR_DOOR && window.WFR_DOOR.classic) return true; /* Classic is frozen: its doors stay where they were */ if (!clearAt(x, z, pad)) return false; for (var r = 0.5; r <= C.FIT_RUN; r += 0.5) if (!clearAt(x + nx * r, z + nz * r, C.FIT_PAD)) return false; return true; }
+  function canAsk() { return !!(window.WFR_FEATURES && WFR_FEATURES.solid808) && !k1(); }   // inside a room the walls answer nothing: asked again once she is out
+  function fitDoor(dr) {
+    if (!canAsk()) return; var t0 = now(), T = X.TR, p = W.toLocal(T.f, dr.lat0, dr.lon0), s = 0, ll; dr.ask = false;
+    while (s <= C.FIT_MAX && !wayOut(p.x + dr.nx * s, p.z + dr.nz * s, dr.nx, dr.nz, s ? C.FIT_OFF : C.FIT_PAD)) s += 0.5;
+    dr.fit = s <= C.FIT_MAX ? s : -1; ll = dr.fit > 0 ? W.toLatLon(T.f, p.x + dr.nx * s, p.z + dr.nz * s) : { lat: dr.lat0, lon: dr.lon0 }; dr.lat = ll.lat; dr.lon = ll.lon;
+    st.fits++; st.fitMs = Math.max(st.fitMs, now() - t0);
   }
   var DP = { x: 0, y: 0, z: 0 };
   function doorWorld(dr, out) { var T = X.TR, p = W.toLocal(T.f, dr.lat, dr.lon); out.x = p.x; out.z = p.z; out.y = Math.max(0, X.travelH(p.x, p.z)) + C.DOOR_Y; return out; }
@@ -547,6 +561,7 @@ window.WFR_INTERIORS729 = (function () {
   function onFeat(z, x, y, feed) {
     try {
       if (feed && feed.buildings) tallSeen(feed);
+      if (z === 14) { LMDOORS.forEach(function (d) { if (Math.abs(d.tx - x) < 2 && Math.abs(d.ty - y) < 2) d.ask = true; }); st.cand.forEach(function (c) { if (c.tx === x && c.ty === y) c.ask = true; }); }   /* 856: their walls are new: the doors on them (a wall may cross the border: the next pieces too) ask again */
       if (!feed || !feed.pois || !feed.pois.length || !feed.buildings) return; st.feedTiles++;
       var B = feed.buildings, boxes = B.map(function (b) { var r = b.rings && b.rings[0]; if (!r || r.length < 6) return null; var a = [1e9, 1e9, -1e9, -1e9]; for (var i = 0; i < r.length; i += 2) { a[0] = Math.min(a[0], r[i]); a[1] = Math.min(a[1], r[i + 1]); a[2] = Math.max(a[2], r[i]); a[3] = Math.max(a[3], r[i + 1]); } return a; });
       var Q0 = window.WFR_QUESTS720, LM = (Q0 && Q0.LANDMARKS) || [];
@@ -554,20 +569,24 @@ window.WFR_INTERIORS729 = (function () {
         for (var m = 0; m < LM.length && !near; m++) near = W.distance(q, LM[m]) < C.GEN_R + 250; if (!near) return;   // only near a quest's landmark (a city has thousands of shops)
         for (var i = 0; i < B.length && hit < 0; i++) { var a = boxes[i]; if (!a || q.lon < a[0] || q.lon > a[2] || q.lat < a[1] || q.lat > a[3]) continue; if (pip(B[i].rings[0], q.lon, q.lat)) hit = i; }
         if (hit < 0) return; st.feedPois++;
-        st.cand.set('g' + q.id, { id: 'g' + q.id, poi: q.id, gk: gk, name: q.name || null, lat: q.lat, lon: q.lon, ring: Array.prototype.slice.call(B[hit].rings[0]), h: B[hit].h || 8, bid: B[hit].id != null ? B[hit].id : null, door: null }); });
+        st.cand.set('g' + q.id, { id: 'g' + q.id, poi: q.id, gk: gk, name: q.name || null, lat: q.lat, lon: q.lon, ring: Array.prototype.slice.call(B[hit].rings[0]), h: B[hit].h || 8, bid: B[hit].id != null ? B[hit].id : null, tx: x, ty: y, ask: true, door: null }); });
       if (st.cand.size > C.GEN_KEEP) { var it = st.cand.keys(), n = st.cand.size - C.GEN_KEEP; while (n-- > 0) st.cand.delete(it.next().value); }
     } catch (e) { st.fault = 'feed: ' + (e && e.message || e); }
   }
-  function genDoor(c) {   // the shopfront nearest the POI: the door just outside it, the room inside behind it, its yaw along the facade (computed once)
-    if (c.door) return c.door; var f = W.frame({ lat: c.lat, lon: c.lon }), P = [], i, best = null;
+  function genDoor(c) {   // the shopfront nearest the POI: the door just outside it, the room inside behind it, its yaw along the facade (computed once; 856: again when its walls were built again)
+    if (!c.ask || !canAsk()) return c.door; c.ask = false; var f = W.frame({ lat: c.lat, lon: c.lon }), o = W.toLocal(X.TR.f, c.lat, c.lon), P = [], E = [], i, j, best = null;
     for (i = 0; i < c.ring.length; i += 2) { var p = W.toLocal(f, c.ring[i + 1], c.ring[i]); P.push([p.x, p.z]); }
     var cx = 0, cz = 0; P.forEach(function (q) { cx += q[0]; cz += q[1]; }); cx /= P.length; cz /= P.length;
     for (i = 0; i < P.length - 1; i++) { var a = P[i], b = P[i + 1], ex = b[0] - a[0], ez = b[1] - a[1], L2 = ex * ex + ez * ez; if (L2 < 4) continue; var t = clamp(-(a[0] * ex + a[1] * ez) / L2, 0.15, 0.85), qx = a[0] + ex * t, qz = a[1] + ez * t, d = Math.hypot(qx, qz);
-      if (!best || d < best.d) best = { d: d, qx: qx, qz: qz, ex: ex, ez: ez, L: Math.sqrt(L2) }; }
-    if (!best) return null; var L = best.L, nx = -best.ez / L, nz = best.ex / L; if (nx * (best.qx - cx) + nz * (best.qz - cz) < 0) { nx = -nx; nz = -nz; }
+      E.push({ d: d, qx: qx, qz: qz, ex: ex, ez: ez, L: Math.sqrt(L2) }); }
+    E.sort(function (a, b) { return a.d - b.d; });
+    for (i = 0; i < E.length && !best; i++) { var e = E[i], L = e.L, nx = -e.ez / L, nz = e.ex / L; if (nx * (e.qx - cx) + nz * (e.qz - cz) < 0) { nx = -nx; nz = -nz; }
+      for (j = 0; j < 2 && !best; j++) { if (wayOut(o.x + e.qx + nx * 0.8, o.z + e.qz + nz * 0.8, nx, nz, C.FIT_PAD)) best = e; else { nx = -nx; nz = -nz; } } }   /* 856: the nearest shopfront she can get to: a wall shared with the house next door is no shopfront (and in a bent house the middle's far side is not always the street) */
+    if (!best) return (c.door = null);   /* walled in on every side: no door, and no tag that promises one */
+    if (c.door && c.door.qx === best.qx && c.door.qz === best.qz && c.door.nx === nx) return c.door;   /* the same walls, the same door */
     var w = 0, dd = 0; P.forEach(function (q) { var u = (q[0] - best.qx) * best.ex / L + (q[1] - best.qz) * best.ez / L, v = -((q[0] - best.qx) * nx + (q[1] - best.qz) * nz); w = Math.max(w, Math.abs(u)); dd = Math.max(dd, v); });
     var gw = clamp(Math.min(L, w * 2) * 0.85, 8, 18), gd = clamp(dd * 0.85, 7, 14), dl = W.toLatLon(f, best.qx + nx * 0.8, best.qz + nz * 0.8), cl = W.toLatLon(f, best.qx - nx * gd / 2, best.qz - nz * gd / 2);
-    c.door = { id: c.id, kind: 'gen', gk: c.gk, name: c.name, e: KIT[c.gk].e, lat: dl.lat, lon: dl.lon, clat: cl.lat, clon: cl.lon, nx: nx, nz: nz, yaw: Math.atan2(-nx, -nz), w: gw, d: gd, h: c.h, poi: c.poi, bid: c.bid };
+    c.door = { id: c.id, kind: 'gen', gk: c.gk, name: c.name, e: KIT[c.gk].e, lat: dl.lat, lon: dl.lon, clat: cl.lat, clon: cl.lon, nx: nx, nz: nz, yaw: Math.atan2(-nx, -nz), w: gw, d: gd, h: c.h, poi: c.poi, bid: c.bid, qx: best.qx, qz: best.qz };
     return c.door;
   }
   function anchors() {   // the quests near her: every landmark (a quest), and anyone with a quest to give or take (world-quests.js + world-people.js)
@@ -612,7 +631,8 @@ window.WFR_INTERIORS729 = (function () {
     g.setAttribute('color', new THREE.Float32BufferAttribute(G.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(G.uv, 2)); g.setIndex(G.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(G.i, 1) : new THREE.Uint16BufferAttribute(G.i, 1));
     var m = new THREE.Mesh(g, material()); m.name = name; m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.layers.set(C.LAYER); m.userData.tris = G.i.length / 3; return m; }
   function build(door) {
-    var key = door.id; if (st.built.has(key)) { var o = st.built.get(key); st.built.delete(key); st.built.set(key, o); return o; }
+    var key = door.id, o = st.built.get(key); if (o && o.door === door) { st.built.delete(key); st.built.set(key, o); return o; }
+    if (o) { st.built.delete(key); o.meshes.forEach(function (m) { m.geometry.dispose(); }); if (o.group.parent) o.group.parent.remove(o.group); }   /* 856: its door moved to another wall: the kept room goes, a new one is made behind the new door */
     var t0 = now(), def = door.kind === 'lm' ? door.def : null, rooms = def ? def.rooms : [genRoom(door)], grp = new THREE.Group(); grp.name = 'interior729:' + key;
     var out = { id: key, door: door, def: def, rooms: rooms, group: grp, hosts: [], meshes: [], tris: 0, lat: def ? def.lat : door.clat, lon: def ? def.lon : door.clon, yaw: def ? def.yaw : door.yaw, gy: 0, sig: 0 };
     rooms.forEach(function (R, i) { var G = buildRoomGeo(R, hash(key + ':' + i)), h = new THREE.Object3D(); h.name = 'room729:' + key + ':' + i; h.position.set(R.at[0], R.y, R.at[1]); grp.add(h);
@@ -644,6 +664,7 @@ window.WFR_INTERIORS729 = (function () {
   function doEnter(door) {
     var S = X.S, T = X.TR, I = build(door); var g = W.toLocal(T.f, I.lat, I.lon); I.gy = Math.max(0, X.travelH(g.x, g.z));
     X.scene.add(I.group); placeGroup(I); st.on = true; st.cur = { I: I, ri: 0, R: null, lx: 0, lz: 0, yaw: 0, cut: true, moved: 0 };
+    if (X.offFoot) X.offFoot();   /* 856: she walked in: the landing ends at the door (no Jump, no Attack indoors), and inside is the same however she came */
     S.mode = 'walk'; S.speed = 0; S.pitch = 0; S.yawV = 0; S.hopY = 0; hideUi(true); st.enters++; st.lastEnter = { id: door.id, kind: door.kind, d: st.enterD != null ? +st.enterD.toFixed(2) : null, t: +(S.t || 0).toFixed(2) };
     toRoom(I, 0, 'enter');
     if (door.kind === 'lm') { var Q = window.WFR_QUESTS720; try { if (Q && Q.inside) st.lastQuest = Q.inside(door.id); } catch (e) { st.fault = 'quest: ' + (e && e.message || e); } }
@@ -699,6 +720,7 @@ window.WFR_INTERIORS729 = (function () {
 
   /* ---------- the tick (both zones): the fades, the doors near her, the button, the tags ---------- */
   var MV = null;
+  function out729() { var m = X.S.mode; return m === 'fly' || (m === 'walk' && !st.on && !!(X.foot && X.foot())); }   /* 856: out of doors, in the air or on foot: 751 (Nov 6) let her land and walk anywhere, and these doors (Nov 4) only answered in flight */
   function tick(dt) {
     if (!st.inited) return; var t0 = now(), S = X.S, T = X.TR;
     try {
@@ -712,14 +734,14 @@ window.WFR_INTERIORS729 = (function () {
       if ((st.genT -= dt) <= 0) { st.genT = C.SEL_EVERY; selectGen(); }
       var doors = st.doorsNow; doors.length = 0;
       var fly = S.mode === 'fly', hz = fly ? (S.speed || 0) * Math.cos(S.pitch || 0) * dt : 0, ex = S.pos.x + Math.sin(S.yaw) * hz, ez = S.pos.z + Math.cos(S.yaw) * hz, ey = S.pos.y + (fly ? (S.speed || 0) * Math.sin(S.pitch || 0) * dt : 0);   // where she will be when this frame is drawn (the flight moves her after this tick): the button answers THAT place, not the last one
-      if (!st.on) { var all = LMDOORS.concat(st.gen), ll = T.ll; for (var i = 0; i < all.length; i++) { var dr = all[i]; if (ll && W.distance(ll, dr) > C.NEAR_DOORS + 200) continue; var p = doorWorld(dr, { x: 0, y: 0, z: 0 }); p.dr = dr; p.dh = Math.hypot(p.x - ex, p.z - ez); p.d = Math.hypot(p.dh, p.y - ey); doors.push(p); } }
+      if (!st.on) { var all = LMDOORS.concat(st.gen), ll = T.ll; for (var i = 0; i < all.length; i++) { var dr = all[i]; if (ll && W.distance(ll, dr) > C.NEAR_DOORS + 200) continue; if (dr.kind === 'lm' && dr.ask) fitDoor(dr); var p = doorWorld(dr, { x: 0, y: 0, z: 0 }); p.dr = dr; p.dh = Math.hypot(p.x - ex, p.z - ez); p.d = Math.hypot(p.dh, p.y - ey); doors.push(p); } }
       if (st.on) { var c = st.cur, R = c.R, lab = null; st.link = null; st.person = null;
         if (!st.phase && !S.talking) { for (var j = 0; j < (R.links || []).length; j++) { var L = R.links[j]; if (Math.hypot(c.lx - L.at[0], c.lz - L.at[1]) < C.LINK_R) { st.link = L; lab = L.label; break; } }
           if (!lab && !R.quiet && X.P && X.P.near) { var tg = X.P.near(S); if (tg) { st.person = tg; lab = '💬 Talk'; } } }
         setBtn(lab); hideMarks(); }
       else {
         var best = null; for (i = 0; i < doors.length; i++) if (!best || doors[i].d < best.d) best = doors[i];
-        var can = S.mode === 'fly' && !S.talking && !st.phase && !(window.WFR_FAST725D && WFR_FAST725D.state && WFR_FAST725D.state().drop.phase);
+        var can = out729() && !S.talking && !st.phase && !(window.WFR_FAST725D && WFR_FAST725D.state && WFR_FAST725D.state().drop.phase);
         if (!can || !best) { st.near = null; st.nearD = best ? best.d : null; }
         else if (st.near && st.near === best.dr && best.d < C.HIDE) st.nearD = best.d;
         else if (best.d < C.SHOW) { st.near = best.dr; st.nearD = best.d; }
@@ -745,7 +767,7 @@ window.WFR_INTERIORS729 = (function () {
   function hideMarks() { for (var i = 0; i < st.marks.length; i++) if (!st.marks[i].hidden) st.marks[i].hidden = true; }
   function marks(doors) {
     marksEl(); if (!MV) MV = new THREE.Vector3(); var S = X.S, used = 0, w = innerWidth, h = innerHeight, list = doors.filter(function (p) { return p.dh < C.MARK_R; }).sort(function (a, b) { return a.dh - b.dh; });
-    if (S.mode === 'fly' && !st.phase) for (var i = 0; i < list.length && used < C.POOL; i++) { var p = list[i]; MV.set(p.x, p.y + 1.6, p.z).project(X.camera); if (MV.z > 1 || MV.x < -1.1 || MV.x > 1.1 || MV.y < -1.1 || MV.y > 1.1) continue;
+    if (out729() && !st.phase) for (var i = 0; i < list.length && used < C.POOL; i++) { var p = list[i]; MV.set(p.x, p.y + 1.6, p.z).project(X.camera); if (MV.z > 1 || MV.x < -1.1 || MV.x > 1.1 || MV.y < -1.1 || MV.y > 1.1) continue;
       var el = st.marks[used++], txt = p.dr.e + ' 🚪' + (p.dr.kind === 'lm' ? '' : p.dr.name ? ' ' + p.dr.name : ''); if (el.textContent !== txt) el.textContent = txt;
       el.style.transform = 'translate(' + ((MV.x + 1) / 2 * w).toFixed(0) + 'px,' + ((1 - MV.y) / 2 * h).toFixed(0) + 'px) translate(-50%,-100%)'; if (el.hidden) el.hidden = false; }
     for (var k = used; k < st.marks.length; k++) if (!st.marks[k].hidden) st.marks[k].hidden = true; st.marksShown = used;
@@ -859,10 +881,10 @@ window.WFR_INTERIORS729 = (function () {
       cur: c ? { id: c.I.id, ri: c.ri, room: c.R.name, quiet: !!c.R.quiet, local: [+c.lx.toFixed(3), +c.lz.toFixed(3), +c.yaw.toFixed(3)], link: st.link ? st.link.label : null, person: st.person ? st.person.id : null, sig: c.I.sig, tris: c.I.tris, people: (X.P && X.P.roster && st.placeId) ? X.P.roster(st.placeId) : null,
         links: (c.R.links || []).map(function (L) { return { at: L.at, to: L.to, label: L.label }; }), view: c.R.view ? { at: c.R.view.at, name: c.R.view.name } : null } : null,
       atView: st.atView, views: Object.keys(st.viewsSeen), gen: st.gen.map(function (d) { return { id: d.id, gk: d.gk, name: d.name, lat: +d.lat.toFixed(6), lon: +d.lon.toFixed(6), w: +d.w.toFixed(1), d: +d.d.toFixed(1), bid: d.bid }; }),
-      cand: st.cand.size, osmTall: Object.assign({}, st.osmTall), towers: Object.keys(TW).filter(function (k) { return TW[k].m.visible; }), signals: !!(SIG && SIG.g.visible), feedTiles: st.feedTiles, feedPois: st.feedPois, noPoi: !!st.noPoi, built: Array.from(st.built.keys()), buildMs: st.buildMs.slice(-6), marks: st.marksShown || 0, events: st.events.slice(-14) };
+      cand: st.cand.size, osmTall: Object.assign({}, st.osmTall), towers: Object.keys(TW).filter(function (k) { return TW[k].m.visible; }), signals: !!(SIG && SIG.g.visible), feedTiles: st.feedTiles, feedPois: st.feedPois, noPoi: !!st.noPoi, built: Array.from(st.built.keys()), buildMs: st.buildMs.slice(-6), marks: st.marksShown || 0, fits: st.fits, fitMs: +st.fitMs.toFixed(2), events: st.events.slice(-14) };
   }
   function doorPeek(id) { var d = lmDoor(id) || st.gen.filter(function (g) { return g.id === id; })[0]; if (!d || !X.TR || !X.TR.on) return null; var p = doorWorld(d, { x: 0, y: 0, z: 0 }), S = X.S;
-    return { id: d.id, kind: d.kind, lat: d.lat, lon: d.lon, p: [p.x, p.y, p.z], out: [p.x + d.nx * C.EXIT_OUT, p.z + d.nz * C.EXIT_OUT], n: [d.nx, d.nz], d: Math.hypot(p.x - S.pos.x, p.y - S.pos.y, p.z - S.pos.z), dh: Math.hypot(p.x - S.pos.x, p.z - S.pos.z) }; }
+    return { id: d.id, kind: d.kind, fit: d.fit, ask: d.ask, lat: d.lat, lon: d.lon, p: [p.x, p.y, p.z], out: [p.x + d.nx * C.EXIT_OUT, p.z + d.nz * C.EXIT_OUT], n: [d.nx, d.nz], d: Math.hypot(p.x - S.pos.x, p.y - S.pos.y, p.z - S.pos.z), dh: Math.hypot(p.x - S.pos.x, p.z - S.pos.z) }; }
   function msStats(reset) { var a = st.ms.slice().sort(function (x, y) { return x - y; }), q = function (p) { return a.length ? +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(3) : null; }, o = { n: a.length, med: q(0.5), p95: q(0.95), max: a.length ? +a[a.length - 1].toFixed(3) : null }; if (reset) { st.ms = []; st.msMax = 0; } return o; }
   function selfTest() {   // every room of every landmark, and one of each everyday kind: built (no scene), finite, its spawn, links and view on its floor
     var out = []; function chk(id, R, i) { var G = new Geo(); G.yh = R.yh || 6; G.glowN = [0.3, 0.9, 0.3]; R.build(G, rng(hash(id + ':' + i)), { clock: function () { return 600; } });
@@ -877,6 +899,6 @@ window.WFR_INTERIORS729 = (function () {
     return out;
   }
 
-  return { C: C, DEFS: DEFS, LANDMARKS: LANDMARKS, crossPos: crossPos, crossPeek: crossPeek, crossLight: crossLight, XC: XC, init: init, tick: tick, frame: frame, k1: k1, floor: floor, cap: cap, questFor: questFor, doorAt: doorAt, doorLL: doorLL, peek: peek, doorPeek: doorPeek, msStats: msStats, selfTest: selfTest,
+  return { C: C, DEFS: DEFS, LANDMARKS: LANDMARKS, crossPos: crossPos, crossPeek: crossPeek, crossLight: crossLight, XC: XC, init: init, tick: tick, frame: frame, k1: k1, floor: floor, cap: cap, questFor: questFor, doorAt: doorAt, doorLL: doorLL, atDoor: function () { return !!st.near; }, shut: function () { return !!(st.on && st.cur && st.cur.R && st.cur.R.shut); }, peek: peek, doorPeek: doorPeek, msStats: msStats, selfTest: selfTest,
     genSig: function (id) { var c = st.cand.get(id); if (!c) return null; var d = genDoor(c); return d ? genRoom(d).sig : null; } };
 })();

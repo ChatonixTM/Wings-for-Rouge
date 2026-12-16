@@ -2,7 +2,8 @@
    you to port the whole damn world into the game today"; "Follow the Gleason map layout and airway flights to map accurate mapping"; "don’t cut any
    corners and actually make the mechs and graphics and functions well"). Trunks, Oct 28. Wired by tools/wiring/wire-712e-worldmap.js; guard
    tests/worldmap712.js.
-   The radar's chart (705) gains a "World" tab. The island chart is untouched and stays the default every time the map opens.
+   The radar's chart (705) gains a "World" tab. The island chart is untouched and stays the default every time the map opens
+   at home; out in the world (859, Standard) it opens on the World tab, where she is.
    Two TRUE projections of the one measured globe (WFR_WORLD), a toggle:
      - "Globe-true": equirectangular (plate carree), every place at its real latitude and longitude, east-west wrapping round;
      - "North-pole (Gleason style)": azimuthal equidistant centred on the North Pole, out to the South Pole at the rim (the layout of Gleason's
@@ -751,6 +752,10 @@ window.WMAP712 = (function () {
     else { b.textContent = '🌍 World'; b.setAttribute('aria-label', 'Show the whole world'); if (h3) h3.textContent = 'The island'; m.setAttribute('aria-label', 'Map of the island');
       if (S.redraw) S.redraw(); }   // back to the island chart, drawn by 705's own map705Size and map705Draw (the hook hands them over: they are not globals)
   }
+  /* 859 (audit round 2, Dec 15 2026): over Kingston the map opened on the island's chart, 165 km away, her a ruby arrow on its rim. Now, out in the world, it
+     opens where she is: the World tab, her at its centre (homeView). At home: the island chart, as ever. A map already on the world keeps its aim (Threads of
+     Time shows a country, in the same breath as it opens). Classic is frozen. */
+  function here859() { if (CLASSIC || !S.el || S.el.hidden || S.view === 'world' || !YOU) return; var y = YOU(); if (y && y.away) show('world'); }
   function setProj(p) { if (p !== 'globe' && p !== 'pole') return; S.proj = p; S.toggles++; var wr = $('wmap712'); if (wr) wr.classList.toggle('wmGlobe', p === 'globe'); var pc = $('wmap725credit'); if (pc) pc.hidden = !(PP.on && p === 'pole'); document.querySelectorAll('#wmap712 .wmProj button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.proj === p)); }); note(); S.needHome = true; want(); }
   function attach(m, src, redraw) {
     if (S.el) return; S.el = m; S.src = src || 'world712-map.js'; S.redraw = typeof redraw === 'function' ? redraw : null;
@@ -771,12 +776,12 @@ window.WMAP712 = (function () {
     tapButton($('wmap712in'), function () { zoomAt(S.cw / 2, S.ch / 2, 1.6); }); tapButton($('wmap712out'), function () { zoomAt(S.cw / 2, S.ch / 2, 1 / 1.6); });
     tapButton($('wmap712home'), function () { if (!CLASSIC) { homeView(); want(); return; } var H = WFR_WORLD.HOME; S.k = Math.max(S.k, 24); P(H.lat, H.lon, tmp); S.cX = tmp.x; S.cY = tmp.y; clampView(); want(); });   // 735b: back to her
     wireGestures($('wmap712cv'));
-    new MutationObserver(function () { if (m.hidden) { if (S.view !== 'island') show('island'); } else { S.opens++; unpark(); if (!CLASSIC) load(function () { if (!S.failed && window.WFR_WORLDMAP712) ensure(S.proj); }); } }).observe(m, { attributes: true, attributeFilter: ['hidden'] });   // every opening starts on the island chart (813: and the world's lines start while she reads it; nothing runs with the map shut)
+    new MutationObserver(function () { if (m.hidden) { if (S.view !== 'island') show('island'); } else { S.opens++; unpark(); here859(); if (!CLASSIC) load(function () { if (!S.failed && window.WFR_WORLDMAP712) ensure(S.proj); }); } }).observe(m, { attributes: true, attributeFilter: ['hidden'] });   // every opening starts on the island chart, or (859) abroad on the world (813: and the world's lines start while she reads it; nothing runs with the map shut)
     if (!m.hidden && !CLASSIC) load(function () { if (!S.failed && window.WFR_WORLDMAP712) ensure(S.proj); });   // 813: the first opening (this file arrives after the chart is up, so the watcher above never saw it)
     addEventListener('resize', function () { if (S.view === 'world' && !m.hidden) { sizeCanvas(); want(); } });
     document.addEventListener('visibilitychange', function () { if (document.hidden) return; HEAL.need = true; if (S.view === 'world' && !m.hidden) want(); });   // 735: back from the lock screen
   }
-  return { attach: attach, show: show, setProj: setProj, credit: credit, paper: paperSwitch, PAPER725: PAPER725, you: function (fn, words) { YOU = fn; WORDS = words || null; if (S.view === 'world') want(); }, near: nearCity, fog: { load: fogLoad, save: fogSave, mark: fogMark, seen: fogSeen },
+  return { attach: attach, show: show, setProj: setProj, credit: credit, paper: paperSwitch, PAPER725: PAPER725, you: function (fn, words) { YOU = fn; WORDS = words || null; if (S.view === 'world') want(); here859(); },   /* 859: a map opened before this file arrived */ near: nearCity, fog: { load: fogLoad, save: fogSave, mark: fogMark, seen: fogSeen },
     choose: function (lat, lon, name, country) { select({ name: name || null, country: country || null, lat: lat, lon: lon, kind: 'point' }); want(); return S.sel; },   // 817: the ledger's tap names its place   // the bench's door for a place no thumb can hit exactly (home's antipode)
     look: function (lat, lon, k) { S.needHome = false; P(lat, lon, tmp); S.k = k; S.cX = tmp.x; S.cY = tmp.y; clampView(); draw(); return { k: S.k, cX: S.cX, cY: S.cY }; },   // the bench's and the home button's way to aim the view
     state: function () { var cv = $('wmap712cv'), r = cv ? cv.getBoundingClientRect() : null; return { view: S.view, proj: S.proj, k: S.k, kMin: S.cw ? kMin() : null, cX: S.cX, cY: S.cY, cw: S.cw, ch: S.ch, dpr: S.dpr, loaded: S.loaded, failed: S.failed,

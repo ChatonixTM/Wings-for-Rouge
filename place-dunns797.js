@@ -582,6 +582,7 @@ window.WFR_DUNNS797 = (function () {
   function trisOf() { var n = 0; st.meshes.forEach(function (m) { var g = m.geometry, c = g.index ? g.index.count / 3 : (g.attributes.position.count / (m.isPoints ? 1 : 3)); if (m.isPoints) return; n += c * (m.isInstancedMesh ? m.count : 1); }); return Math.round(n); }
   function watch() {   // until built: wait for the patch (it is made 60 km out); after: a slow watch that hushes the sound once the patch is gone
     try { if (!st.built && !st.building && !st.fault && X.D && X.D.group && X.D.built && X.dData && X.dData())   /* 828: the patch is built in slices: wait for its last */ { st.building = true; requestAnimationFrame(buildSlice); }
+      var held = st.built && X.restAt ? X.restAt() : 0; if (held && st.camL && held - st.last < 400) { sound(true, st.camL); return; }   /* 859: the world rests behind Pause or the map (no draw, so no tick) with the falls in its last picture: they go on sounding, and the mute is still heard */
       if (st.built && st.sndOn && performance.now() - st.last > 400) sound(false, [1e6, 1e6, 1e6]); } catch (e) { st.fault = 'watch: ' + String(e && e.message || e); }
   }
   function tick(cam) {

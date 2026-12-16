@@ -11,7 +11,8 @@
      1 THE COMPASS STRIP   a paper ribbon across the top: the letters turn with her view, a gold diamond on her goal, a red pin on the mark she placed
      2 THE JOB CARD        the level card as paper: the level a red stamp, the job in the card's words, the XP an inked bar along its foot
      3 THE ROUND MAP       the radar in a paper frame: the real island under the dots (the chart's own pixels, turned with her view), the place
-                           name on a tab over the frame (735b's words, moved, not copied), the distance on an ink tag
+                           name on a tab over the frame (735b's words, moved, not copied), the distance on an ink tag; out in the world
+                           the real streets, parks, water and railways under her (859, streets859 below)
      4 THE BUTTONS         793's layout; each a painted disc with an ink ring and a paper tag; Flutter and Attack show their rest as a wedge and seconds
      5 THE CARDS           toasts, the hint, the XP pop and the reason line (789's pace) as paper that slams in and settles
      6 THE PAUSE PAGE      where she is (place, part of day, weather), the job, numbered cards, the settings as drawn tiles, and every mark taught
@@ -234,6 +235,7 @@
     P + '#ui #lvCard em{font:700 11.5px/1.35 var(--h7-mono)!important;color:var(--h7-gold)!important;text-shadow:none!important;' + pill + 'border-color:rgba(255,212,92,.5)!important;padding:4px 12px!important}' +
     /* every card that holds her opens under the round map (his order: "tap the map from now on and forever more") */
     '@media (orientation:portrait){' + P + '#ui .missions{top:calc(var(--h7-top) + 166px)!important;bottom:auto!important;max-height:calc(100% - var(--h7-top) - 180px)!important;overflow-y:auto!important}' +
+      P + '#ui .missions:not(.quick){max-height:calc(100% - var(--h7-top) - 209px)!important}' +   /* 859: Quests and What to do wear 29 px of padding and border outside that height (content-box), so their foot hung 15 px under the screen's; now 14 above it, as the others (the Pouch has no padding) */
       P + '#new786{top:calc(var(--h7-top) + 166px)!important;max-height:calc(100% - var(--h7-top) - 180px)!important}}' +
     '.wcap795{position:absolute;left:8px;top:8px;max-width:calc(100% - 132px);box-sizing:border-box;z-index:3;pointer-events:none;padding:4px 10px;' + pill + 'font:700 10px/1.35 var(--h7-mono);letter-spacing:.1em;text-transform:uppercase;white-space:normal;transition:opacity .8s ease,visibility 0s linear .8s}' +   // 813 (Marth, Nov 14: "Bit of ui overlapping"): out of the bottom-left corner, where it sat on the Gleason | Globe switch and the scale
     '.wcap795.gone795{opacity:0;visibility:hidden}' +
@@ -355,6 +357,85 @@
     return s + '</svg>';
   }
 
+  /* ---------------- 859 THE STREETS ON THE ROUND MAP (Marth, Dec 15 2026, verbatim: "i want it to look and play like a bigger gta"; board 859, piece P1) ----------------
+     Out in the world her round map was blank paper with a faint rose. Now the paper carries the real streets, parks, water and railways under her, turned with her view as the
+     island's picture is, so her arrow, the dots and the marks lie over the right street. A page of HER paper map: its own paper and sea, the world map's road colours, soft ink.
+     Borrowed (nothing fetched, nothing new in the world): the tiles world-life790.js already holds (its door, map859), Tile.anchor() for their place, the island picture's turn.
+     One hidden canvas, north up, drawn again only when she has moved MOVE m, when a tile that touches it comes or goes, or at a recentre (every 10 km); in between it is only
+     turned and shifted. Where no tile is ready it is clear, and today's paper shows through. Where there is no street or rail to see (open sea, wild country) the faint rose lies over
+     it, as on an old sea chart.
+     A street in the wrong place is worse than none: for one frame after a recentre the tiles' anchors still speak of the old frame, so that frame keeps the picture it has (-1).
+     Back from the lock screen it is drawn anew (an iPhone can hand a hidden canvas back empty, with no error: 735).
+     Never drawn: a tunnel (world-features.js leaves it out of the feed), a subway, a footway, a passage through a building. Guard: tests/map859.js. Colours and widths DRAFT. */
+  var MAP859 = { N: 352, MOVE: 35, LATE: 10, PAPER: '#efe0c2', PARK: '#c8d5a0', SEA: '#9fcfd0', SHORE: '#7d9a92', INK: '#a58f76', RAIL: '#8f7a68', TRAM: '#b3947b',
+    ROAD: [[7, '#fcf6e6'], [9.5, '#fcf6e6'], [11.5, '#f6dca0'], [14, '#e8b25c']], EDGE: 1.5, LINE: 1.2, TIE: [1.2, 11], TIE_W: 4.6,   /* [metres wide, colour], small to great: a little wider than life, so a lane reads on a phone */
+    CLS: { minor: 0, busway: 0, tertiary: 1, secondary: 1, primary: 2, trunk: 3, motorway: 3 } };
+  function streets859(k) {   /* k: the round map's px a metre at its own 136 px; the picture is kept at twice that, sharp on a phone */
+    var C = MAP859, q = 2 * k, half = C.N / 2, R = half / q, cv = null, g = null, shown = [], next = [], books = [], W = [0, 0, 0, 0], NONE = [];
+    var on = false, again = false, px = 0, pz = 0, ep = -1, made = -1, size = -1, late = 0, lined = false, n = { draws: 0, kept: 0, ms: 0, max: 0, sum: 0, err: null };
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) again = true; });
+    function kind(P) { return P.kind === 'road' ? C.CLS[P.cls] : P.sub === 'subway' ? -1 : P.kind === 'train' ? 4 : P.kind === 'tram' ? 5 : P.kind === 'river' ? 6 : -1; }
+    function book(T) {   /* a tile's lines by how they are drawn, each with its box: made once (a tile's own metres never change), let go with the tile */
+      var i, j; for (i = 0; i < books.length; i++) if (books[i].T === T) return books[i];
+      var B = { T: T, L: [[], [], [], [], [], [], []], b: [[], [], [], [], [], [], []] };
+      for (i = 0; i < T.paths.length; i++) { var P = T.paths[i], w = kind(P), m = P.m, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; if (!(w >= 0)) continue;
+        for (j = 0; j < m.length; j += 2) { if (m[j] < x0) x0 = m[j]; if (m[j] > x1) x1 = m[j]; if (m[j + 1] < z0) z0 = m[j + 1]; if (m[j + 1] > z1) z1 = m[j + 1]; }
+        B.L[w].push(P); B.b[w].push(x0, x1, z0, z1); }
+      books.push(B); return B;
+    }
+    function box(T, A, x, z) {   /* the picture round (x, z), as a box in the tile's own metres */
+      var dx = x - A.ox, dz = z - A.oz, D = Math.abs(A.det), mx = (A.d * dx - A.b * dz) / A.det, mz = (A.a * dz - A.c * dx) / A.det, hx = (Math.abs(A.d) + Math.abs(A.b)) * R / D, hz = (Math.abs(A.c) + Math.abs(A.a)) * R / D;
+      W[0] = mx - hx; W[1] = mx + hx; W[2] = mz - hz; W[3] = mz + hz; return W[1] > T.x0 && W[0] < T.x1 && W[3] > T.z0 && W[2] < T.z1;
+    }
+    function trace(P) { var m = P.m, o = P.ov; g.moveTo(m[0], m[1]); for (var i = 1; i < o.length; i++) g.lineTo(m[2 * o[i]], m[2 * o[i] + 1]); }   /* the map's own corners (world-life790.js adds a point every 25 m) */
+    function close(P) {   /* does this line come within 170 m of the picture's middle (the round map's own rim)? */
+      var m = P.m, o = P.ov, cx = (W[0] + W[1]) / 2, cz = (W[2] + W[3]) / 2; for (var i = 1; i < o.length; i++) { var a = 2 * o[i - 1], b = 2 * o[i], ex = m[b] - m[a], ez = m[b + 1] - m[a + 1];
+        var t = Math.max(0, Math.min(1, ((cx - m[a]) * ex + (cz - m[a + 1]) * ez) / (ex * ex + ez * ez || 1))), dx = m[a] + ex * t - cx, dz = m[a + 1] + ez * t - cz; if (dx * dx + dz * dz < 28900) return true; } return false;
+    }
+    function lines(B, w) {   /* every line of one kind that crosses the picture, as one path: crossings stay open */
+      var L = B.L[w], b = B.b[w], c = 0; g.beginPath(); for (var i = 0, j = 0; i < L.length; i++, j += 4) if (b[j] < W[1] && b[j + 1] > W[0] && b[j + 2] < W[3] && b[j + 3] > W[2]) { trace(L[i]); c++; if (!lined) lined = close(L[i]); } return c;
+    }
+    function rings(p) { for (var r = 0; r < p.rings.length; r++) { var m = p.rings[r]; g.moveTo(m[0], m[1]); for (var i = 2; i < m.length; i += 2) g.lineTo(m[i], m[i + 1]); g.closePath(); } }
+    function out(p) { return p.x0 > W[1] || p.x1 < W[0] || p.z0 > W[3] || p.z1 < W[2]; }
+    function areas(L, col) { g.fillStyle = col; for (var i = 0; i < L.length; i++) if (!out(L[i])) { g.beginPath(); rings(L[i]); g.fill('evenodd'); } }   /* evenodd: an island in a lake stays land */
+    function rivers(B, more, col) { var L = B.L[6], b = B.b[6]; g.strokeStyle = col; for (var i = 0, j = 0; i < L.length; i++, j += 4) if (b[j] < W[1] && b[j + 1] > W[0] && b[j + 2] < W[3] && b[j + 3] > W[2]) { g.beginPath(); trace(L[i]); g.lineWidth = L[i].w + more; g.stroke(); } }
+    function tile(T) {
+      var A = T.anchor(), B = book(T), i; box(T, A, px, pz); W[0] -= 12; W[1] += 12; W[2] -= 12; W[3] += 12;   /* 12 m more: a wide road just outside still shows its edge */
+      g.save(); g.setTransform(A.a * q, A.c * q, A.b * q, A.d * q, (A.ox - px) * q + half, (A.oz - pz) * q + half);
+      g.beginPath(); g.rect(T.x0 - 1, T.z0 - 1, T.x1 - T.x0 + 2, T.z1 - T.z0 + 2); g.clip();   /* its own ground and no more: a tile's lines run 38 m on into its neighbour, its waters end there in a straight cut. 1 m over, so no seam shows */
+      g.fillStyle = C.PAPER; g.fill(); areas(T.park, C.PARK); areas(T.golf, C.PARK);
+      g.strokeStyle = C.SHORE; g.lineWidth = 2 * C.EDGE; g.beginPath(); for (i = 0; i < T.water.length; i++) if (!out(T.water[i])) rings(T.water[i]); g.stroke(); rivers(B, 2 * C.EDGE, C.SHORE);   /* the shore inked first; the water over it leaves the outer half, and no line across a river's mouth */
+      areas(T.water, C.SEA); rivers(B, 0, C.SEA);
+      g.strokeStyle = C.INK; for (i = 0; i < 4; i++) if (lines(B, i)) { g.lineWidth = C.ROAD[i][0] + 2 * C.EDGE; g.stroke(); }
+      for (i = 0; i < 4; i++) if (lines(B, i)) { g.strokeStyle = C.ROAD[i][1]; g.lineWidth = C.ROAD[i][0]; g.stroke(); }
+      if (lines(B, 5)) { g.strokeStyle = C.TRAM; g.lineWidth = C.LINE; g.stroke(); }
+      if (lines(B, 4)) { g.lineCap = 'butt'; g.strokeStyle = C.RAIL; g.lineWidth = C.LINE; g.stroke(); g.setLineDash(C.TIE); g.lineWidth = C.TIE_W; g.stroke(); g.setLineDash(NONE); }   /* a railway as paper maps draw it: a line and its ties */
+      g.restore();
+    }
+    function draw() {
+      var t0 = performance.now(), i; lined = false; for (i = books.length - 1; i >= 0; i--) if (shown.indexOf(books[i].T) < 0) books.splice(i, 1);
+      if (shown.length) {
+        if (!cv) { cv = document.createElement('canvas'); g = cv.getContext('2d'); } if (cv.width !== C.N) { cv.width = C.N; cv.height = C.N; }
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, C.N, C.N); g.lineJoin = 'round'; g.lineCap = 'round'; for (i = 0; i < shown.length; i++) tile(shown[i]); }
+      n.draws++; n.ms = performance.now() - t0; n.sum += n.ms; if (n.ms > n.max) n.max = n.ms;
+    }
+    function drop() { if (!on) return; on = false; late = 0; shown.length = 0; books.length = 0; if (cv) { cv.width = 0; cv.height = 0; } }   /* home again, or life off: its memory goes back */
+    function pic(S) {   /* 1: the picture is hers, show it; 0: nothing to show (paper); -1: the frame moved a moment ago and the anchors have not: keep what is up */
+      var L = window.WFR_LIFE790, d = S && S.pos && L && L.map859 ? L.map859() : null; if (!d) { drop(); return 0; }
+      if (d.late) { if (on && ++late <= C.LATE) { n.kept++; return -1; } return 0; } late = 0;
+      var x = S.pos.x, z = S.pos.z, dx = x - px, dz = z - pz, move = !on || again || d.ep !== ep || dx * dx + dz * dz > C.MOVE * C.MOVE, i;
+      if (move || d.made !== made || d.tiles.size !== size) {
+        made = d.made; size = d.tiles.size; if (!move) { x = px; z = pz; } next.length = 0; d.tiles.forEach(function (T) { if (T.ready && box(T, T.anchor(), x, z)) next.push(T); });
+        var same = !move && next.length === shown.length; for (i = 0; same && i < next.length; i++) same = next[i] === shown[i];
+        if (!same) { on = true; again = false; ep = d.ep; px = x; pz = z; var t = shown; shown = next; next = t; next.length = 0; try { draw(); } catch (e) { shown.length = 0; n.err = String(e && e.message || e); } }   /* a phone out of picture memory: today's paper, and asked again 35 m on */
+      }
+      return shown.length ? 1 : 0;
+    }
+    return { pic: pic, lined: function () { return lined; }, show: function (mg, S) { mg.drawImage(cv, (px - S.pos.x) * k - half / 2, (pz - S.pos.z) * k - half / 2, half, half); },
+      again: function () { again = true; }, canvas: function () { return cv; },   /* bench only */
+      peek: function () { return { on: on, tiles: shown.map(function (T) { return T.key; }), at: [px, pz], ep: ep, lined: lined, draws: n.draws, kept: n.kept, ms: +n.ms.toFixed(3), max: +n.max.toFixed(3), mean: n.draws ? +(n.sum / n.draws).toFixed(3) : 0, bytes: cv ? cv.width * cv.height * 4 : 0, err: n.err }; } };
+  }
+
   function create(api) {
     var H = { api: api, on: true, frames: 0, mm: 0, t0: 0, set: load(), cool: {}, legend: false, pz: false, errors: 0, last: {}, terrC: null, tapeX: 0, heading: 0 };
     var root = document.documentElement;
@@ -443,18 +524,22 @@
       var c = document.createElement('canvas'); c.width = T.N; c.height = T.N; var x = c.getContext('2d'), im = x.createImageData(T.N, T.N); im.data.set(T.px); x.putImageData(im, 0, 0);
       H.terrC = { c: c, N: T.N, HALF: T.HALF }; return H.terrC;
     }
+    var STR = streets859((66 - 9) / 140);   /* 859: the streets, at the same scale as below */
     function drawMap(S, view) {
       var W = 136, cx = 68, R = 66, k = (R - 9) / 140;   /* the radar's own scale: 140 m to its rim */
-      mg.setTransform(1, 0, 0, 1, 0, 0); mg.clearRect(0, 0, W, W);
-      var away = api.away ? api.away() : false, T = away ? null : terrCanvas();
+      var away = api.away ? api.away() : false, pic = STR.pic(away ? S : null), Q = pic > 0 ? 2 : 1; if (pic < 0) return;   /* 859: -1, a recentre's one frame: what is up stays up */
+      if (mm.width !== W * Q) { mm.width = W * Q; mm.height = W * Q; }   /* 859: twice as fine under streets (86 css px is 258 of her phone's own); the island and the bare paper keep their 136 */
+      mg.setTransform(Q, 0, 0, Q, 0, 0); mg.clearRect(0, 0, W, W);
+      var T = away ? null : terrCanvas();
       mg.fillStyle = away ? '#efe0c2' : '#9fcfd0'; mg.fillRect(0, 0, W, W);
       if (T && S && S.pos) {
         var st = 2 * T.HALF / T.N; mg.save(); mg.translate(cx, cx); mg.rotate(view - PI); mg.scale(st * k, st * k); mg.imageSmoothingEnabled = true;
         mg.drawImage(T.c, -(S.pos.x + T.HALF) / st, -(S.pos.z + T.HALF) / st); mg.restore();
       } else {   /* out in the world: paper and a faint rose, turned with her view */
-        mg.save(); mg.translate(cx, cx); mg.rotate(view - PI); mg.strokeStyle = 'rgba(43,27,23,.18)'; mg.lineWidth = 1.2;
+        var rose = pic && !STR.lined(); mg.save(); mg.translate(cx, cx); mg.rotate(view - PI); mg.strokeStyle = 'rgba(43,27,23,.18)'; mg.lineWidth = 1.2; if (rose) STR.show(mg, S);
         for (var r = 18; r < R; r += 16) { mg.beginPath(); mg.arc(0, 0, r, 0, 6.2832); mg.stroke(); }
-        for (var a = 0; a < 8; a++) { mg.beginPath(); mg.moveTo(0, 0); mg.lineTo(Math.sin(a * PI / 4) * R, -Math.cos(a * PI / 4) * R); mg.stroke(); } mg.restore();
+        for (var a = 0; a < 8; a++) { mg.beginPath(); mg.moveTo(0, 0); mg.lineTo(Math.sin(a * PI / 4) * R, -Math.cos(a * PI / 4) * R); mg.stroke(); }
+        if (pic && !rose) STR.show(mg, S); mg.restore();   /* 859: the streets under her, by the same turn, over the rose where a tile is ready; with no street to see, the rose over them */
       }
       /* the paper's wash over the land, so the dots read; her range ring */
       var gr = mg.createRadialGradient(cx, cx, R * 0.2, cx, cx, R); gr.addColorStop(0, 'rgba(248,239,220,0)'); gr.addColorStop(0.7, 'rgba(248,239,220,.06)'); gr.addColorStop(1, 'rgba(248,239,220,.3)'); mg.fillStyle = gr; mg.fillRect(0, 0, W, W);
@@ -847,8 +932,9 @@
       peek: function () {
         return { on: H.on, frames: H.frames, heading: +H.heading.toFixed(1), tapeX: +H.tapeX.toFixed(1), goalRel: H.last.goalRel == null ? null : +H.last.goalRel.toFixed(1), pinRel: H.last.pinRel == null ? null : +H.last.pinRel.toFixed(1),
           set: JSON.parse(JSON.stringify(H.set)), pz: H.pz, built: built, errors: H.errors, map: !!H.terrC, legend: !!(legend && legend.isConnected),
-          way: H.way ? H.way.name : null, wayRel: H.way && H.last.wayRel != null ? +H.last.wayRel.toFixed(1) : null, talk: TALK.slice(), tab: H.tab || null, now: nowWords(), beam826: H.beam826 || null, holds826: H.holds826 || 0 };
+          way: H.way ? H.way.name : null, wayRel: H.way && H.last.wayRel != null ? +H.last.wayRel.toFixed(1) : null, talk: TALK.slice(), tab: H.tab || null, now: nowWords(), beam826: H.beam826 || null, holds826: H.holds826 || 0, streets: STR.peek() };
       },
+      streets859: STR,   /* 859: the bench reads its canvas and asks for a redraw */
       set: function (o) { if (o && o.size && SIZE[o.size]) H.set.size = o.size; if (o && (o.hand === 'l' || o.hand === 'r')) H.set.hand = o.hand; store(H.set); applySet(); },
       places: function () { return api.places ? api.places() : []; }, chartTap: function (x, y) { chartTap({ clientX: x, clientY: y, stopPropagation: function () {} }); },
       LAY: LAY, K: K, SPAN: SPAN,
@@ -857,5 +943,5 @@
     return me;
   }
 
-  window.WFR_HUD795 = { create: create, LAY: LAY, version: '795.1' };
+  window.WFR_HUD795 = { create: create, LAY: LAY, MAP859: MAP859, streets859: streets859, version: '795.1' };
 })();

@@ -30,7 +30,7 @@
 window.WFR_QUESTS720 = (function () {
   'use strict';
   var C = { MARK_NEAR: 45, MARK_ISLAND: 60, MARK_TARGET: 160, POOL: 10, GIVER_MOD: 6, PER_PERSON: 3, MAX_ACTIVE: 6, TOUCH: 2.6, TOUCH_Y: 4, DONE_KEEP: 40,
-    FRIEND: [30, 160], FRIEND_WIDE: [12, 420], LOST: [20, 90], LOST_OFF: 1.8, OFFER_EVERY: 0.25, SAVE_V: 1, SHOW: 6 };   // 856: SHOW, the places on the board before More
+    FRIEND: [30, 160], FRIEND_WIDE: [12, 420], LOST: [20, 90], LOST_OFF: 1.8, OFFER_EVERY: 0.25, SAVE_V: 1, SHOW: 6, HOLD: 8 };   // 856: SHOW, the places on the board before More; 859: HOLD, how near (m) a person's mark never leaves the top of the glass
   var NO_GIVE = { Go: 1, Eli: 1 };   // Go and Eli wait behind 719's gate (PLAN 724 Q4, 724h): they neither ask nor are asked for, yet
   var GIVERS_ISLAND = { Ada: 1, Bo: 1, Cyril: 1, Faye: 1 };
 
@@ -237,6 +237,9 @@ window.WFR_QUESTS720 = (function () {
   function stepText(a) { var L = a.legs[a.leg]; if (!L) return a.title; var o = { e: a.e, to: a.toName, g: a.gname, i: a.item, lm: a.title };
     if (L.k === 'give' || L.k === 'get') o.to = (personInfo(L.who) || {}).name || a.toName; return fill(STEP[L.k] || '{e} {lm}', o); }
   function pill() { if (!st.inited) return null; var a = pinned(); return a ? stepText(a) : null; }
+  /* 859 (the Dec 14 gate): does the quest she follows lead somewhere from where she is? On the island: its next step has a spot here (goal()); out in the world: any pinned quest.
+     The page's own pointers ask this and wait: for up to 5 minutes the Chick Haven's one-time hint (782) held the level card AND the arrow over an errand she had just taken */
+  function follows() { return !!(st.inited && (X.TR && X.TR.on ? pinned() : goal())); }
   var AR = { a: null };
   function travelHud(T, viewYaw) {   // the travel zone: a pinned landmark gets the arrow and the distance (unless 725d's own route holds them)
     st.travelArrow = false; if (!st.inited) return; hideMarks();
@@ -265,8 +268,9 @@ window.WFR_QUESTS720 = (function () {
       for (k = 0; k < Q.active.length; k++) { var a = Q.active[k], g = a.legs[a.leg]; if (!g || g.k !== 'spot') continue; var p = spotOf(g, TMPP); if (!p) continue; d = Math.hypot(p.x - S.pos.x, p.z - S.pos.z); if (d < C.MARK_TARGET) candPush('spot:' + a.id, p.x, p.y + 0.5, p.z, d, 'lost', a.e); }
       var idx = []; for (k = 0; k < CN; k++) idx.push(k); idx.sort(function (x, y) { return (CAND[x].kind === 'give') - (CAND[y].kind === 'give') || CAND[x].d - CAND[y].d; });
       var w = innerWidth, h = innerHeight, used = 0; if (!PV) PV = new X.THREE.Vector3();
-      for (k = 0; k < idx.length && used < C.POOL; k++) { var c = CAND[idx[k]]; PV.set(c.x, c.y, c.z).project(X.camera); if (PV.z > 1 || PV.x < -1.1 || PV.x > 1.1 || PV.y < -1.1 || PV.y > 1.1) continue;
+      for (k = 0; k < idx.length && used < C.POOL; k++) { var c = CAND[idx[k]], hold = c.d < C.HOLD && c.kind !== 'lost' && std720(); PV.set(c.x, c.y, c.z).project(X.camera); if (PV.z > 1 || PV.x < -1.1 || PV.x > 1.1 || PV.y < -1.1 || (PV.y > 1.1 && !hold)) continue;
         var el = st.marks[used++], sx = (PV.x + 1) / 2 * w, sy = (1 - PV.y) / 2 * h, cls = 'q720m ' + c.kind;
+        if (hold && st.markTop) { var stop = sx < st.markR ? st.markTop : 72; if (sy < stop) { sy = Math.max(sy, 36); sy += (stop - sy) * Math.min(1, (C.HOLD - c.d) / 2); } }   /* 859 (Standard): a wall or a trunk behind her lifts the camera over her (782's crane), and the mark of the person beside her left the top of the glass just as 💬 came up: from 8 m in it eases down to a stop (there by 6 m), under the level card where the card is */
         if (el.className !== cls) el.className = cls; if (el.textContent !== c.txt) el.textContent = c.txt;
         el.style.transform = 'translate(' + sx.toFixed(0) + 'px,' + sy.toFixed(0) + 'px) translate(-50%,-100%)'; if (el.hidden) el.hidden = false;
         st.shown.push({ id: c.id, kind: c.kind, x: +sx.toFixed(0), y: +sy.toFixed(0), d: +c.d.toFixed(1) }); }
@@ -300,12 +304,14 @@ window.WFR_QUESTS720 = (function () {
     '.q720m.give{font-size:30px;color:#ffd23f}.q720m.to{font-size:24px;padding:3px 5px;border-radius:12px;background:rgba(255,248,225,.92);box-shadow:0 0 0 2px #e3b75a}',
     '.q720m.lost{font-size:24px;text-shadow:0 0 10px #fff6c2,0 0 18px #ffd23f}'
   ].join('\n');
-  var BUST = null;
+  var BUST = null, BXY = [0, 0];
+  function unbust() { if (BUST) removeEventListener('click', BUST, true); BUST = null; removeEventListener('pointerdown', again, true); }
+  function again(e) { if (Math.hypot(e.clientX - BXY[0], e.clientY - BXY[1]) < 40) unbust(); }   // her next touch on that very spot is meant, and so is its click (Obito, Dec 16: the ✕ pressed half a second after the map opened was swallowed)
   function bust(x, y) {   // the click a browser sends AFTER a thumb's lift lands on whatever is under it NOW: the ✕ closes the board over the 🎒, whose listener is 'click' (the guard's first run opened the Pouch). One click, there, within 600 ms, is eaten
-    if (BUST) removeEventListener('click', BUST, true); var t0 = performance.now();
-    BUST = function (e) { var me = BUST; if (performance.now() - t0 > 600) { removeEventListener('click', me, true); BUST = null; return; }
-      if (e.detail && Math.hypot(e.clientX - x, e.clientY - y) < 40) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); removeEventListener('click', me, true); BUST = null; st.busted = (st.busted || 0) + 1; } };
-    addEventListener('click', BUST, true); }
+    unbust(); BXY[0] = x; BXY[1] = y; var t0 = performance.now();
+    BUST = function (e) { if (performance.now() - t0 > 600) { unbust(); return; }
+      if (e.detail && Math.hypot(e.clientX - x, e.clientY - y) < 40) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); unbust(); st.busted = (st.busted || 0) + 1; } };
+    addEventListener('click', BUST, true); addEventListener('pointerdown', again, true); }
   function tap(b, fn) {   // 725d's rule: a thumb's tap is its own down and up (a second tap's click can be cancelled near any lift); a keyboard's Enter is the click
     var dn = null; b.addEventListener('pointerdown', function (e) { dn = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; e.stopPropagation(); });
     b.addEventListener('pointerup', function (e) { var d = dn; dn = null; if (!(d && d.id === e.pointerId && performance.now() - d.t < 800 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 18)) return; e.preventDefault(); e.stopPropagation(); fn(e); bust(e.clientX, e.clientY); });
@@ -323,10 +329,11 @@ window.WFR_QUESTS720 = (function () {
     var m = document.createElement('div'); m.id = 'q720marks'; ui.appendChild(m); st.el = m;
     for (var i = 0; i < C.POOL; i++) { var k = document.createElement('div'); k.className = 'q720m'; k.hidden = true; k.setAttribute('aria-hidden', 'true'); m.appendChild(k); st.marks.push(k); }
     place(); addEventListener('resize', place); if (window.visualViewport) visualViewport.addEventListener('resize', place); if ($('care') && typeof MutationObserver === 'function') new MutationObserver(place).observe($('care'), { attributes: true, attributeFilter: ['hidden', 'class'] });
+    if (std720() && $('lvPill') && typeof ResizeObserver === 'function') new ResizeObserver(function () { place(); }).observe($('lvPill'));   /* 859 (Standard): the card's words can grow it by a line at any moment, and the 📜 lay 9 px on it until the next once-a-second look (quests720 Q1) */
     return true;
   }
   function place() {   // under the level card, its left edge (both looks, any safe area); measured, never assumed
-    var p = $('lvPill'), b = st.btn; if (!p || !b) return; var r = p.getBoundingClientRect(); if (!r.width) return;
+    var p = $('lvPill'), b = st.btn; if (!p || !b) return; var r = p.getBoundingClientRect(); if (!r.width) return; st.markTop = Math.round(r.bottom) + 36; st.markR = innerWidth > innerHeight ? r.right + 10 : 1e9;   // 859: where a near mark's foot stops (the mark is 30 px tall), and how far across the card reaches (upright, the card and the round map fill the top): measured here, once a second, never in the frame
     var c = $('care'), q = c && !c.hidden && c.classList.contains('tucked') ? c.getBoundingClientRect() : null, bot = q && q.width && q.left < r.left + b.offsetWidth && q.right > r.left ? Math.max(r.bottom, q.bottom) : r.bottom;   // 735b: under a tucked chick bar that would sit on it (Marth's picture, Nov 6), in both looks
     var L = Math.round(r.left) + 'px', T = Math.round(bot + 8) + 'px'; if (b.style.left !== L) b.style.left = L; if (b.style.top !== T) b.style.top = T; }
   function openBoard(on) {
@@ -410,7 +417,7 @@ window.WFR_QUESTS720 = (function () {
     Q.pin = a.id; st.events.push('pin ' + a.id); saveNow(); hudNow(); refreshBoard(); return true; }
   function lmPeek(id) { var L = LMB[id]; if (!L || !st.inited) return null; var h = lmHere(L); return { id: id, d: h ? +h.d.toFixed(1) : null, agl: h && h.agl != null ? +h.agl.toFixed(1) : null, ok: h ? h.ok : null, where: h ? h.where : null, done: !!Q.lm[id] }; }
 
-  return { C: C, WORDS: WORDS, LANDMARKS: LANDMARKS, place: place, inside: function (id) { return inside729(id); }, init: init, tick: tick, draw: draw, travelHud: travelHud, talk: talk, goal: goal, pill: pill, peek: peek, lmPeek: lmPeek, pinLm: pinLm,
+  return { C: C, WORDS: WORDS, LANDMARKS: LANDMARKS, place: place, inside: function (id) { return inside729(id); }, init: init, tick: tick, draw: draw, travelHud: travelHud, talk: talk, goal: goal, follows: follows, bust: bust, pill: pill, peek: peek, lmPeek: lmPeek, pinLm: pinLm,
     lmDone: function (id) { return !!(st.inited && Q && Q.lm[id]); },
     spots: function () { var out = []; if (!st.inited || !Q) return out; for (var i = 0; i < Q.active.length; i++) { var a = Q.active[i], g = a.legs[a.leg]; if (!g || g.k !== 'spot') continue; var p = spotOf(g, { x: 0, y: 0, z: 0 }); if (p) out.push({ x: p.x, y: p.y, z: p.z, e: a.e, id: a.id, n: a.item || null }); } return out; },   /* 833: the lost things where they lie now */ pinned: function () { var a = pinned(); return a ? a.id : null; },
     offers: function (pid) { return st.inited ? offers(pid) : false; }, open: function (on) { openBoard(on); } };
