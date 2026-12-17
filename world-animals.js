@@ -921,7 +921,8 @@ window.WFR_WORLDANIMALS = (function () {
     var ms = performance.now() - t0; st.placeMs = (st.placeMs || 0) + ms;
   }
   function put(R, v, id, x, y, z, yaw, pitch, roll, s, wat, realm) {   // one instance: T . Ry(yaw) . Rx(pitch) . Rz(roll) . S (the island's 'YXZ' order)
-    if (v === 1 && R.n[1] >= C.CAP) v = 0; if (R.n[v] >= C.CAP) return; var P = R.v[v], i = R.n[v]++, A = P.im.instanceMatrix.array, o = i * 16;
+    if (v === 1 && R.n[1] >= C.CAP) v = 0; if (R.n[v] >= C.CAP) return; var W9 = window.WFR_WONDERS859; if (W9 && W9.hidden(x, y + 0.4, z)) return;   /* 859: none shines through a pyramid */
+    var P = R.v[v], i = R.n[v]++, A = P.im.instanceMatrix.array, o = i * 16;
     var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
     var m00 = cy * cr + sy * sp * sr, m01 = -cy * sr + sy * sp * cr, m02 = sy * cp, m10 = cp * sr, m11 = cp * cr, m12 = -sp, m20 = -sy * cr + cy * sp * sr, m21 = sy * sr + cy * sp * cr, m22 = cy * cp;
     A[o] = m00 * s; A[o + 1] = m10 * s; A[o + 2] = m20 * s; A[o + 3] = 0; A[o + 4] = m01 * s; A[o + 5] = m11 * s; A[o + 6] = m21 * s; A[o + 7] = 0; A[o + 8] = m02 * s; A[o + 9] = m12 * s; A[o + 10] = m22 * s; A[o + 11] = 0;

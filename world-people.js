@@ -550,7 +550,7 @@ window.WFR_PEOPLE724 = (function () {
     S854.ms += performance.now() - t0;
   }
   function draw(dt) {
-    var S = X.S, t = st.uTime.value, s, E, sp, r;
+    var S = X.S, t = st.uTime.value, s, E, sp, r, W9 = window.WFR_WONDERS859;
     for (s = 0; s < st.set.length; s++) { E = st.set[s]; sp = E.sp; r = st.rt.get(sp.id);   /* 854: first where each one walks on its own line, then who gives way, then each is placed */
       if (r && r.hold && r.release && t > r.release) { r.hold = false; r.release = 0; }
       if (r && r.hold && sp.kind === 'walk') { if (sp.chain && W854.ON) sp.chain.paused += dt; else r.paused += dt; }   // the chain waits with the one she talks to
@@ -563,7 +563,7 @@ window.WFR_PEOPLE724 = (function () {
       var yaw = TMP[2] + W4[3];
       if (r && r.hold && sp.clip !== 'seat') { var want = Math.atan2(S.pos.x - W4[0], S.pos.z - W4[2]); r.yaw = r.yaw == null ? yaw : r.yaw + Math.atan2(Math.sin(want - r.yaw), Math.cos(want - r.yaw)) * Math.min(1, dt * 6); yaw = r.yaw; } else if (r) r.yaw = null;
       animOf(E);
-      var b = st.born.get(sp.id), gr = b > 0 ? Math.min(1, (t - b) / C.GROW) : 1, sc = sp.scale * (gr * gr * (3 - 2 * gr)), cy = Math.cos(yaw) * sc, sy = Math.sin(yaw) * sc;
+      var b = st.born.get(sp.id), gr = b > 0 ? Math.min(1, (t - b) / C.GROW) : 1, sc = W9 && W9.hidden(W4[0], W4[1] + 1, W4[2]) ? 0 : sp.scale * (gr * gr * (3 - 2 * gr)) /* 859: nobody shines through a pyramid */, cy = Math.cos(yaw) * sc, sy = Math.sin(yaw) * sc;
       for (var h = 0; h < E.at.length; h++) { var A = st.meshes[E.at[h][0]].instanceMatrix.array, o = E.at[h][1] * 16;
       A[o] = cy; A[o + 1] = 0; A[o + 2] = -sy; A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = sc; A[o + 6] = 0; A[o + 7] = 0; A[o + 8] = sy; A[o + 9] = 0; A[o + 10] = cy; A[o + 11] = 0; A[o + 12] = W4[0]; A[o + 13] = W4[1]; A[o + 14] = W4[2]; A[o + 15] = 1; }
       E.wx = W4[0]; E.wy = W4[1]; E.wz = W4[2]; }

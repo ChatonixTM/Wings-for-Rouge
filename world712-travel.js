@@ -109,7 +109,7 @@ window.WFR_TRAVEL712 = (function () {
   function makeMaterial(THREE, u, tag) {
     if (!G821.tex) { var g821 = new THREE.DataTexture(new Uint8Array(GREY821[0] * GREY821[1]), GREY821[0], GREY821[1], THREE.LuminanceFormat, THREE.UnsignedByteType); g821.magFilter = g821.minFilter = THREE.LinearFilter; g821.generateMipmaps = false; g821.needsUpdate = true; G821.tex = { value: g821 }; G821.frame = { value: new THREE.Vector4(0, 0, 1, 0) }; }
     u.uGrey821 = G821.tex; u.uFrame821 = G821.frame;   /* 821 U2: undiscovered land is grey (0 colour, 255 grey; painted by arrive821.js, all colour until then); the frame (ox, oy or oz, k, disc) lets a ground point find its latitude and longitude */
-    var m = new THREE.MeshLambertMaterial({ vertexColors: true }); if (!tag) m.extensions = { derivatives: true };   /* 805g: the ground's surf lines are measured in metres by screen derivatives (every ground material alike: one program) */ if (!u.uHole) u.uHole = { value: new THREE.Vector4(1, 1, -1, -1) }; if (!u.uPhoto) u.uPhoto = { value: null };   /* 723d: one rectangle of world metres (x0, z0, x1, z1) cut out of the far ground: the Dunn's patch draws there */
+    var m = new THREE.MeshLambertMaterial({ vertexColors: true }); if (!tag) m.extensions = { derivatives: true };   /* 805g: the ground's surf lines are measured in metres by screen derivatives (every ground material alike: one program) */ if (!u.uHole) u.uHole = { value: new THREE.Vector4(1, 1, -1, -1) }; if (!u.uPhoto) u.uPhoto = { value: null }; if (!u.uBarC) { u.uBarTex = { value: null }; u.uBarC = { value: new THREE.Vector4(0, 0, 1 / 224, 0) }; u.uBarHer = { value: new THREE.Vector4(0, 0, 1, 0) }; u.uBarUK = { value: 0 }; u.uBarNo = { value: new THREE.Vector4(0, 0, 1, 0) }; }   /* 859: the shade map's own numbers (world-bar761.js keeps them), for the streets to read; uBarNo: never any shade */   /* 723d: one rectangle of world metres (x0, z0, x1, z1) cut out of the far ground: the Dunn's patch draws there */
     m.onBeforeCompile = function (sh) {
       sh.uniforms.uEye712t = u.uEye; sh.uniforms.uInvK712t = u.uInvK; sh.uniforms.uHole712t = u.uHole; var NL723 = String.fromCharCode(10);
       sh.uniforms.uGrey821 = u.uGrey821; sh.uniforms.uFrame821 = u.uFrame821; var W821 = window.WFR_WORLD || { R_EARTH: 6378137, R_MEAN: 6371008.8, ROT_LON: -77 };   /* 821 U2 */
@@ -133,7 +133,7 @@ window.WFR_TRAVEL712 = (function () {
         'wp712t.xyz = uEye712t + r712t * uInvK712t;',   // shrunk toward the eye: the same picture, inside the near and far planes
         'vec4 mvPosition = viewMatrix * wp712t;', 'gl_Position = projectionMatrix * mvPosition;'].join('\n'))
         .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  fogDepth /= uInvK712t;\n#endif');   // the haze at TRUE distance
-      if (window.WFR_CITY790 && WFR_CITY790.lit859) WFR_CITY790.lit859(sh, tag || '');   /* 859: the street lamps' light on the roads ('feat') and the sidewalks (the ground), last, on the anchors above; nothing in Classic */
+      if (window.WFR_CITY790 && WFR_CITY790.lit859) WFR_CITY790.lit859(sh, tag || ''); if (window.WFR_CITY790 && WFR_CITY790.shade859) WFR_CITY790.shade859(sh, tag || '', m, u);   /* 859: the shade on the streets. 859: the street lamps' light on the roads ('feat') and the sidewalks (the ground), last, on the anchors above; nothing in Classic */
     };
     var key = 'travel712far' + (tag || ''); m.customProgramCacheKey = function () { return key; };
     return m;
@@ -278,7 +278,7 @@ window.WFR_TRAVEL712 = (function () {
           var p = Promise.race([got, new Promise(function (res, rej) { tm = setTimeout(function () { var te = new Error('timeout ' + C.FETCH_MS + ' ms'); te.timeout = true; stats.timeouts = (stats.timeouts || 0) + 1; if (ac) try { ac.abort(); } catch (e) { /* gone */ } rej(te); }, C.FETCH_MS); })])
           .then(function (bl) { clearTimeout(tm); return bl; }, function (e) { clearTimeout(tm); throw e; })
           .then(function (bl) { stats.bytes += bl.size; if (!seen.has(q.k)) { seen.add(q.k); stats.uniq++; stats.uniqBytes += bl.size; } return decode(bl); })
-          .then(function (fl) { stats.loaded++; if (rem) { stats.remote = (stats.remote || 0) + 1; if (R.clean) R.clean(fl, q.t.z, q.t.x, q.t.y); if (R.ok) R.ok(); } waiting.add(q.k); buildQ.push({ key: q.k, z: q.t.z, x: q.t.x, y: q.t.y, real: true, field: fl, u0: 0, v0: 0, s: 1, srcZ: q.t.z, srcKey: q.k, d: q.d }); })
+          .then(function (fl) { stats.loaded++; if (rem) { stats.remote = (stats.remote || 0) + 1; if (R.clean) R.clean(fl, q.t.z, q.t.x, q.t.y); if (R.ok) R.ok(); } else if (R.level) R.level(fl, q.t.z, q.t.x, q.t.y);   /* 859: a tile of our own too is level under a great building */ waiting.add(q.k); buildQ.push({ key: q.k, z: q.t.z, x: q.t.x, y: q.t.y, real: true, field: fl, u0: 0, v0: 0, s: 1, srcZ: q.t.z, srcKey: q.k, d: q.d }); })
           .catch(function (e) { stats.errors++; stats.lastError = q.k + ': ' + (e && e.message || e);   // a missing tile: its parent stands in (it becomes virtual)
             if (rem && !(e && e.http)) { if (R.fail) R.fail(); return; } if (e && e.timeout) return;   // W-TERRAIN: the network, not the tile (offline, a tunnel): never marked missing; the remote backs off and the coarse world stands in
             stats.missing++; missing.add(q.k); })
@@ -329,7 +329,7 @@ window.WFR_TRAVEL712 = (function () {
       var budget = o.unbounded ? 1e9 : C.KEPT, g2 = tiles.size;
       while (tiles.size > budget && g2-- > 0) { var victim = null; for (var kk of tiles.keys()) if (!protect.has(kk)) { victim = kk; break; } if (!victim) { stats.overBudget++; break; } drop(tiles.get(victim)); }
       stats.drawn = drawn.length; stats.kept = tiles.size; if (stats.drawn > stats.drawnMax) stats.drawnMax = stats.drawn; if (stats.kept > stats.keptMax) stats.keptMax = stats.kept; stats.updates++;
-      var K = opt.k1 ? 1 : Math.max(1, Math.min(F / 1400, Math.max(1, (cam.y - groundUnder(cam.x, cam.z)) * 0.5)));   // shrunk inside 1.4 km, the ground below never nearer the eye than half a metre per metre of K
+      var K = opt.k1 ? 1 : Math.max(1, Math.min(F / 1400, Math.max(1, (cam.y - groundUnder(cam.x, cam.z)) * 0.5), opt.kMax || 1e9));   /* kMax (859): beside a tower's top, less */   // shrunk inside 1.4 km, the ground below never nearer the eye than half a metre per metre of K
       u.uInvK.value = 1 / K; u.uEye.value.set(cam.x, cam.y, cam.z); stats.K = K; stats.F = F;
       return drawn;
     }

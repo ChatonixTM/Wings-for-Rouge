@@ -134,7 +134,7 @@ window.WFR_INTERIORS729 = (function () {
      view, cam clamp [x0, z0, x1, z1, yTop], floorAt (a slope), quiet (a tomb: no people, no talk). Doors: [x, z] in the same frame. ---------- */
   var IRON = hx(0x7a5a45), IRON2 = hx(0x5e4434), DARK = hx(0x1a120c), GLOWW = hx(0xffe9b8);
   var DEFS = {
-    eiffel: { name: 'the Eiffel Tower', e: '🗼', lat: 48.85837, lon: 2.29448, yaw: Math.PI / 4, door: [31, -31],
+    eiffel: { name: 'the Eiffel Tower', e: '🗼', lat: 48.85826, lon: 2.29450, yaw: Math.PI / 4, door: [24, -24],   /* 859: the tower's true middle (the map's and wonders859.js's); the door on the open ground under it, short of the north foot */
       quest: ['Go inside the Eiffel Tower', 'Ride the lift to the summit: all of Paris below you.'],
       rooms: [
         { name: '1st floor, 57 m', y: 57, at: [0, 0], yh: 4, walk: [[-28.6, -28.6, 28.6, 28.6]], block: [[-12.8, -12.8, 12.8, 12.8], [23.6, 23.6, 29.5, 29.5], [-29.5, 23.6, -23.6, 29.5], [23.6, -29.5, 29.5, -23.6], [-29.5, -29.5, -23.6, -23.6], [18.6, -22.9, 22.9, -18.6], [-12.4, 19.6, 12.4, 27.4], [19.6, -12.4, 27.4, 12.4]],
@@ -204,7 +204,7 @@ window.WFR_INTERIORS729 = (function () {
               G.beam([x, 1.3, z], [x, 3.1, z], 0.04, hx(0x3a3a3a)); G.beam([x, 3.1, z], [x + w[0] * 0.55, 3.6, z + w[2] * 0.55], 0.04, hx(0x3a3a3a)); } });
             [[11.8, 7.8], [-11.8, 7.8], [11.8, -7.8], [-11.8, -7.8]].forEach(function (q) { G.box(q[0] - 0.08, 0, q[1] - 0.08, q[0] + 0.08, 1.2, q[1] + 0.08, hx(0x2f4a3a)); G.box(q[0] - 0.22, 1.2, q[1] - 0.18, q[0] + 0.22, 1.5, q[1] + 0.18, hx(0x2f4a3a)); }); } }
       ] },
-    liberty: { name: 'the Statue of Liberty', e: '🗽', lat: 40.68925, lon: -74.0445, yaw: 50 * Math.PI / 180, door: [0, -17],
+    liberty: { name: 'the Statue of Liberty', e: '🗽', lat: 40.68925, lon: -74.04453, yaw: 32.6 * Math.PI / 180, door: [-1.6, -43],   /* 859: she faces 147 degrees, as on the map and in wonders859.js; the door at the sally port in the back of her star fort */
       quest: ['Climb to Liberty\'s crown', 'Through the pedestal, up the spiral stairs, to the crown\'s windows.'],
       rooms: [
         { name: 'the pedestal', y: 38, at: [0, 0], yh: 4.5, walk: [[-8.8, -8.8, 8.8, 8.8]], block: [{ c: [0, 0], r: 1.25 }, [-6.2, -6.2, -1.0, -5.8], [1.0, -6.2, 6.2, -5.8], [-6.2, 5.8, -1.0, 6.2], [1.0, 5.8, 6.2, 6.2], [-6.2, -6.2, -5.8, -1.0], [-6.2, 1.0, -5.8, 6.2], [5.8, -6.2, 6.2, -1.0], [5.8, 1.0, 6.2, 6.2], [-2.15, -2.15, -1.65, -1.65], [1.65, -2.15, 2.15, -1.65], [-2.15, 1.65, -1.65, 2.15], [1.65, 1.65, 2.15, 2.15]],
@@ -236,7 +236,7 @@ window.WFR_INTERIORS729 = (function () {
             G.beam([-3.95, 1.0, -2.15], [3.95, 1.0, -2.15], 0.06, hx(0x2e2e30)); G.beam([-3.95, 2.2, 2.15], [3.95, 2.2, 2.15], 0.06, hx(0x2e2e30)); G.beam([-3.95, 1.1, 2.15], [3.95, 1.1, 2.15], 0.06, hx(0x2e2e30));
             G.flat(-3.7, -2.1, -2.5, -1.0, 0.01, DARK); G.bars(-3.7, -0.95, -2.5, -0.95, 0, 0.9, 0.3, 0.04, hx(0x2e2e30)); } }
       ] },
-    bigben: { name: 'Big Ben', e: '🕰️', lat: 51.50073, lon: -0.12463, yaw: 0, door: [-7.5, 0],
+    bigben: { name: 'Big Ben', e: '🕰️', lat: 51.5007012, lon: -0.1245722, yaw: -7.1 * Math.PI / 180, door: [-8, 0],   /* 859: the tower's true middle and turn (the map's and wonders859.js's); the door on New Palace Yard's side, as before */
       quest: ['Climb the Elizabeth Tower', 'Behind the four clock faces, then up to the Great Bell.'],
       rooms: [
         { name: 'behind the clock faces, 52 m', y: 52, at: [0, 0], yh: 8, shut: true, walk: [[-5.1, -5.1, 5.1, 5.1]], block: [[-1.8, -0.8, 1.8, 0.8], { c: [-4.4, 4.4], r: 1.0 }],
@@ -272,7 +272,7 @@ window.WFR_INTERIORS729 = (function () {
               G.box(q[0] - 0.9, 4.0, q[1] - 0.12, q[0] + 0.9, 4.25, q[1] + 0.12, OAK); G.box(q[0] - 0.9, 0, q[1] - 0.12, q[0] - 0.75, 4.0, q[1] + 0.12, OAK); G.box(q[0] + 0.75, 0, q[1] - 0.12, q[0] + 0.9, 4.0, q[1] + 0.12, OAK); G.beam([q[0], 4.0, q[1]], [q[0], 3.89, q[1]], 0.12, hx(0x3a3024)); });
             G.flat(-5.3, 1.0, -3.9, 2.2, 0.01, DARK); } }
       ] },
-    giza: { name: 'the Great Pyramid', e: '🔺', lat: 29.97917, lon: 31.13417, yaw: 0, door: [0, -117],
+    giza: { name: 'the Great Pyramid', e: '🔺', lat: 29.97917, lon: 31.13421, yaw: 0, door: [0, -117],
       quest: ['Enter the Great Pyramid', 'Up the Grand Gallery to the King\'s Chamber.'],
       rooms: [
         { name: 'the Grand Gallery', y: 21, at: [0, 0], yh: 9, shut: true, walk: [[-0.42, -22.6, 0.42, 22.7]], block: [], spawn: [0, -20.4, 0], cam: [-0.02, -22.2, 0.02, 22.4, 99], camLow: 1.3, camHigh: 7.3,
@@ -316,7 +316,7 @@ window.WFR_INTERIORS729 = (function () {
             G.flat(-4.27, -0.99, -3.59, 0.99, 0.22, hx(0x1c100c)); G.poly([[-4.27, 0.22, -0.99], [-4.27, 0.22, 0.99], [-4.27, 1.05, 0.99], [-4.27, 1.05, -0.99]], hx(0x2a1610), [1, 0, 0]); G.poly([[-3.59, 0.22, -0.99], [-3.59, 0.22, 0.99], [-3.59, 1.05, 0.99], [-3.59, 1.05, -0.99]], hx(0x2a1610), [-1, 0, 0]);
             G.box(5.16, 3.6, -0.3, 5.24, 3.8, 0.3, GLOWW, { glow: true }); G.box(-0.3, 3.6, 2.54, 0.3, 3.8, 2.62, GLOWW, { glow: true }); } }
       ] },
-    opera: { name: 'the Sydney Opera House', e: '🎭', lat: -33.85678, lon: 151.2153, yaw: 0, door: [0, 85],
+    opera: { name: 'the Sydney Opera House', e: '🎭', lat: -33.85678, lon: 151.2153, yaw: 0, door: [0, 124.5],
       quest: ['Go inside the Opera House', 'The north foyer over the harbour, then the Concert Hall.'],
       rooms: [
         { name: 'the north foyer', y: 18, at: [-18, -62], yh: 12, walk: [[-13.6, -5.6, 13.6, 5.6]], block: [[-9, -1.5, -5, -0.9], [5, -1.5, 9, -0.9]], spawn: [5, 3.6, Math.PI], cam: [-12.9, -4.9, 12.9, 4.9, 9],
@@ -355,7 +355,7 @@ window.WFR_INTERIORS729 = (function () {
             G.poly([[-1.4, 0, -9], [1.4, 0, -9], [1.4, 10.35, 25.5], [-1.4, 10.35, 25.5]], hx(0x5a2a3a), UP); G.flat(-1.4, 25.5, 1.4, 26, 10.35, hx(0x5a2a3a));
             G.box(-1.0, 10.35, 25.9, 1.0, 12.8, 26, hx(0x7a4a2c)); G.box(-0.4, 12.9, 25.94, 0.4, 13.1, 26, GLOWW, { glow: true }); } }
       ] },
-    taj: { name: 'the Taj Mahal', e: '🕌', lat: 27.17502, lon: 78.04216, yaw: 0, door: [0, 48], quiet: true,
+    taj: { name: 'the Taj Mahal', e: '🕌', lat: 27.175011, lon: 78.042092, yaw: 0.021, door: [0, 49.4], quiet: true,
       quest: ['Visit the Taj Mahal\'s hall', 'A resting place. Walk softly, and look.'],
       rooms: [
         { name: 'the hall of the cenotaphs', y: 7, at: [0, 0], yh: 12, quiet: true, walk: [{ oct: 8.3 }], block: [{ oct: 4.0 }], spawn: [0, 6.6, Math.PI], cam: [-7.6, -7.6, 7.6, 7.6, 10.9],
@@ -908,6 +908,6 @@ window.WFR_INTERIORS729 = (function () {
     return out;
   }
 
-  return { C: C, DEFS: DEFS, LANDMARKS: LANDMARKS, crossPos: crossPos, crossPeek: crossPeek, crossLight: crossLight, crossT: function () { return st.crossT || 0; }, XC: XC, init: init, tick: tick, frame: frame, k1: k1, floor: floor, cap: cap, questFor: questFor, doorAt: doorAt, doorLL: doorLL, atDoor: function () { return !!st.near; }, shut: function () { return !!(st.on && st.cur && st.cur.R && st.cur.R.shut); }, peek: peek, doorPeek: doorPeek, msStats: msStats, selfTest: selfTest,
+  return { C: C, DEFS: DEFS, LANDMARKS: LANDMARKS, crossPos: crossPos, crossPeek: crossPeek, crossLight: crossLight, crossT: function () { return st.crossT || 0; }, XC: XC, init: init, tick: tick, frame: frame, k1: k1, floor: floor, cap: cap, questFor: questFor, doorAt: doorAt, doorLL: doorLL, atDoor: function () { return !!st.near; }, shut: function () { return !!(st.on && st.cur && st.cur.R && st.cur.R.shut); }, curId: function () { return k1() && st.cur ? st.cur.I.id : null; } /* 859: whose rooms she is in (wonders859.js hides its outside then) */, peek: peek, doorPeek: doorPeek, msStats: msStats, selfTest: selfTest,
     genSig: function (id) { var c = st.cand.get(id); if (!c) return null; var d = genDoor(c); return d ? genRoom(d).sig : null; } };
 })();

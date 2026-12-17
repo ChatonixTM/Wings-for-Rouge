@@ -28,7 +28,7 @@ window.WFR_SAFE853 = (function () {
     'feat.KEPT': [56, 36, 36, 36], 'feat.GEO_MAX': [24 * 1048576, 12 * 1048576, 12 * 1048576, 12 * 1048576], 'feat.TRI_MAX': [1500000, 1500000, 900000, 900000],
     'feat.z14r': [2600, 2600, 1900, 1300], 'feat.z14show': [3200, 3200, 2300, 1600],
     'terr.KEPT': [96, 72, 72, 72],   // the ground's DRAWN is not stepped: the page's streamer is world-terrain's remote one, so DRAWN_DEEP (44) is its budget at every step, and all its sheets at Kingston are ~6 MB (Semiu, Dec 3)
-    'veg.BAND': [480, 480, 360, 360], 'veg.MID': [2600, 2600, 2600, 1800]
+    'veg.BAND': [480, 480, 360, 360], 'veg.MID': [2600, 2600, 2600, 1800], 'city.TREE_R': [800, 800, 600, 600]
   };
   var WORDS = {
     line: 'Your phone closed the game here last time, so the world is drawn a little lighter now. Pause › Settings › Detail changes it.',

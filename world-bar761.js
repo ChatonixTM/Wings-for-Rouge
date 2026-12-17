@@ -130,8 +130,9 @@ window.WFR_BAR = (function () {
     var blob = document.createElement('canvas'); blob.width = blob.height = 64; { var bg = blob.getContext('2d'), gr = bg.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,0,0,1)'); gr.addColorStop(0.55, 'rgba(255,0,0,0.62)'); gr.addColorStop(1, 'rgba(255,0,0,0)'); bg.fillStyle = gr; bg.fillRect(0, 0, 64, 64); }
     var FN = C.FOG_N, fluid = null, flowA = null, flow = null, noise = null;   // the fog's own things: made only when the fog is on
     if (FOG) { fluid = makeFluid(FN, C.FOG_CELL); flowA = new Uint8Array(FN * FN * 4); flow = new T.DataTexture(flowA, FN, FN, T.RGBAFormat, T.UnsignedByteType); flow.magFilter = flow.minFilter = T.LinearFilter; flow.generateMipmaps = false; fluid.pack(flowA); flow.needsUpdate = true; noise = noiseTex(T); }
-    var uC ={ value: new T.Vector4(0, 0, 1 / (2 * C.R), 0) }, uHer = { value: new T.Vector4(0, 0, 1, 0) }, uFC = { value: new T.Vector4(0, 0, 1 / (FN * C.FOG_CELL), 0) }, uCol = { value: new T.Color(0xffffff) }, uDrift = { value: new T.Vector3() }, uLift = { value: C.LIFT };
+    var UT = TR.u, uC = UT.uBarC || (UT.uBarC = { value: new T.Vector4(0, 0, 1 / (2 * C.R), 0) }), uHer = UT.uBarHer || (UT.uBarHer = { value: new T.Vector4(0, 0, 1, 0) }), uTexS = UT.uBarTex || (UT.uBarTex = { value: null }), uUKT = UT.uBarUK || (UT.uBarUK = { value: 0 }),   /* 859: the travel zone's own objects: the streets read the same numbers (world-features.js shade859) */ uFC = { value: new T.Vector4(0, 0, 1 / (FN * C.FOG_CELL), 0) }, uCol = { value: new T.Color(0xffffff) }, uDrift = { value: new T.Vector3() }, uLift = { value: C.LIFT };
 
+    uC.value.z = 1 / (2 * C.R); uTexS.value = tex; var READS = !!(window.WFR_CITY790 && WFR_CITY790.reads859 && WFR_CITY790.reads859());
     var pos = new T.BufferAttribute(new Float32Array(G * G * 3), 3); pos.setUsage(T.DynamicDrawUsage); var idx = new Uint16Array((G - 1) * (G - 1) * 6), ii = 0;
     for (var j = 0; j < G - 1; j++) for (var i = 0; i < G - 1; i++) { var a = j * G + i, b = a + 1, c = a + G, d = c + 1; idx[ii++] = a; idx[ii++] = c; idx[ii++] = b; idx[ii++] = b; idx[ii++] = c; idx[ii++] = d; }
     var sheetGeo = new T.BufferGeometry(); sheetGeo.setAttribute('position', pos); sheetGeo.setIndex(new T.BufferAttribute(idx, 1)); sheetGeo.boundingSphere = new T.Sphere(new T.Vector3(), 1e9);
@@ -144,7 +145,7 @@ window.WFR_BAR = (function () {
       sh.renderOrder = ORD[0]; if (fg) fg.renderOrder = ORD[1]; return { name: name, sheet: sh, fog: fg, own: own };
     }
     var ORDER = (WFR_VEG.C && WFR_VEG.C.ORDER) || -9.35;   // the ground -9.4, the trees -9.35, [sheet, grass, fog], the depth wipe -9.3
-    var PT = place('travel', (WFR_VEG.C && WFR_VEG.C.LAYER) || 7, { uEye: TR.u.uEye, uInvK: TR.u.uInvK, uUK: { value: 0 } }, true, [ORDER + 0.01, ORDER + 0.04]);
+    var PT = place('travel', (WFR_VEG.C && WFR_VEG.C.LAYER) || 7, { uEye: TR.u.uEye, uInvK: TR.u.uInvK, uUK: uUKT }, true, [READS ? -9.395 : ORDER + 0.01, ORDER + 0.04]);   /* 859: straight after the ground (-9.4), before what the features lay on it (-9.39, the roads -9.388), which reads the map itself */
     var PI = place('island', 0, { uEye: { value: new T.Vector3() }, uInvK: { value: 1 }, uUK: { value: 0 } }, false, [0.5, 5]);
     var st = { cur: null, gc: null, job: null, stage: new Float32Array(G * G * 3), shadeC: null, sj: null, slow: {}, sunD: new T.Vector3(0, 1, 0), drawn: 0, drawMs: 0, drawMax: 0, grids: 0, gridMax: 0, ground: null, tDraw: -9, clock: 0, lastF: null, acc: 0, fluidMs: 0, fluidMax: 0, uploads: 0, hx: null, hz: 0, vx: 0, vz: 0, tick: [], fog: 0, shade: 0, agl: null, fault: null, stone: 0, veg: '' };
     var BU = V.grass.BU; BU.uBarTex.value = tex;
@@ -155,8 +156,20 @@ window.WFR_BAR = (function () {
     function listen() { var F = window.WFR_FEATURES; if (!F || F === st.sub || typeof F.onTile !== 'function') return; st.sub = F;
       F.onTile(function (z, x, y, d) { if (z < 14 || !d || !d.buildings) return; var out = [], tb = [1e9, -1e9, 1e9, -1e9]; for (var i = 0; i < d.buildings.length; i++) { var b = d.buildings[i], r = b.rings && b.rings[0]; if (!r || r.length < 6) continue; var a0 = 1e9, a1 = -1e9, c0 = 1e9, c1 = -1e9; for (var k = 0; k < r.length; k += 2) { if (r[k] < a0) a0 = r[k]; if (r[k] > a1) a1 = r[k]; if (r[k + 1] < c0) c0 = r[k + 1]; if (r[k + 1] > c1) c1 = r[k + 1]; } out.push({ h: b.h || 8, r: r, a0: a0, a1: a1, c0: c0, c1: c1 }); if (a0 < tb[0]) tb[0] = a0; if (a1 > tb[1]) tb[1] = a1; if (c0 < tb[2]) tb[2] = c0; if (c1 > tb[3]) tb[3] = c1; }
         var key = z + '/' + x + '/' + y; BT.delete(key); BT.set(key, { L: out, tb: tb }); while (BT.size > 24) BT.delete(BT.keys().next().value); }); }
-    function buildingsNear(cx, cz, r) { var f = TR.st && TR.st.frame(); if (!f || !BT.size) return null; var ll = W.toLatLon(f, cx, cz), dl = r / 111320, dn = dl / Math.max(0.05, Math.cos(ll.lat * Math.PI / 180)), out = [];
-      BT.forEach(function (Tl) { var tb = Tl.tb, L = Tl.L; if (tb[1] < ll.lon - dn || tb[0] > ll.lon + dn || tb[3] < ll.lat - dl || tb[2] > ll.lat + dl) return; for (var i = 0; i < L.length && out.length < 80; i++) { var b = L[i]; if (b.a1 < ll.lon - dn || b.a0 > ll.lon + dn || b.c1 < ll.lat - dl || b.c0 > ll.lat + dl) continue; var p = []; for (var k = 0; k < b.r.length; k += 2) { var q = W.toLocal(f, b.r[k + 1], b.r[k]); p.push(q.x, q.z); } out.push({ h: b.h, p: p }); } }); return out; }
+    /* 859 (Dec 17 2026; tests/shade859.js S8): of the buildings within r, the ones that can mark the map at all: they stand on it, or their shade, as long as shadeStep0 lays it, comes onto it. If they are more than
+       MOST, the nearest are kept: by the distance from the middle to the building's own box, less the length of its shade, so a tall tower a little farther off is not dropped for a shed. It used to take the first 80
+       in the order the tiles came: in downtown Toronto 22 of the 66 that mattered cast no shade, the closest one's wall 14 m from her. 200 is enough at every one of 942 spots there (194 at most; 80 was not at 301 of
+       them). Only the ones kept have their corners turned into local metres. */
+    function buildingsNear(cx, cz, r) { var f = TR.st && TR.st.frame(); if (!f || !BT.size) return null; var ll = W.toLatLon(f, cx, cz), dl = r / 111320, dn = dl / Math.max(0.05, Math.cos(ll.lat * Math.PI / 180)), MOST = 200, near = [];
+      var sd = o.sunDir, sl = Math.hypot(sd.x, sd.z) || 1e-6, cot = sl / Math.max(0.12, sd.y), ux = -sd.x / sl, uz = -sd.z / sl, e = 1e-3, p0 = W.toLocal(f, ll.lat, ll.lon), pe = W.toLocal(f, ll.lat, ll.lon + e), pn = W.toLocal(f, ll.lat + e, ll.lon);
+      var xe = (pe.x - p0.x) / e, ze = (pe.z - p0.z) / e, xn = (pn.x - p0.x) / e, zn = (pn.z - p0.z) / e;   // the metres in a degree east and in a degree north, along the frame's own two axes
+      BT.forEach(function (Tl) { var tb = Tl.tb, L = Tl.L; if (tb[1] < ll.lon - dn || tb[0] > ll.lon + dn || tb[3] < ll.lat - dl || tb[2] > ll.lat + dl) return;
+        for (var i = 0; i < L.length; i++) { var b = L[i]; if (b.a1 < ll.lon - dn || b.a0 > ll.lon + dn || b.c1 < ll.lat - dl || b.c0 > ll.lat + dl) continue;
+          var de = (b.a0 + b.a1) / 2 - ll.lon, dk = (b.c0 + b.c1) / 2 - ll.lat, we = (b.a1 - b.a0) / 2, wn = (b.c1 - b.c0) / 2, x = xe * de + xn * dk, z = ze * de + zn * dk, hx = Math.abs(xe) * we + Math.abs(xn) * wn, hz = Math.abs(ze) * we + Math.abs(zn) * wn;   // the box's middle from hers, and half its sides
+          var len = Math.min(b.h * cot, C.BUILD_H), sx = x + ux * len, sz = z + uz * len; if (Math.max(x, sx) + hx < -C.R || Math.min(x, sx) - hx > C.R || Math.max(z, sz) + hz < -C.R || Math.min(z, sz) - hz > C.R) continue;   // neither it nor its shade comes onto the map
+          near.push({ b: b, d: Math.hypot(Math.max(0, Math.abs(x) - hx), Math.max(0, Math.abs(z) - hz)) - len }); } });
+      if (near.length > MOST) { near.sort(function (m, n) { return m.d - n.d; }); near.length = MOST; }
+      return near.map(function (q) { var R = q.b.r, p = []; for (var k = 0; k < R.length; k += 2) { var de = R[k] - ll.lon, dk = R[k + 1] - ll.lat; p.push(cx + xe * de + xn * dk, cz + ze * de + zn * dk); } return { h: q.b.h, p: p }; }); }   // (straight lines for the Earth's curve: some 2 mm out at 170 m)
     o.buildings = o.buildings || buildingsNear; listen();
 
     function gridJob(cx, cz, H, floor) { return { cx: Math.round(cx / STEP) * STEP, cz: Math.round(cz / STEP) * STEP, H: H, floor: floor, j: 0 }; }
@@ -215,7 +228,7 @@ window.WFR_BAR = (function () {
       var show = 1 - sstep(C.AGL0, C.AGL1, agl), her = o.her ? o.her() : cam; if (P === PI) P.own.uEye.value.copy(cam);
       if (st.hx != null && dt > 0) { var a = Math.min(1, dt * 8); st.vx += ((her.x - st.hx) / dt - st.vx) * a; st.vz += ((her.z - st.hz) / dt - st.vz) * a; } st.hx = her.x; st.hz = her.z;
       var hg = H(her.x, her.z), hAgl = (her.y || 0) - Math.max(hg, floor), held = V.grass.H.hold; if (!held) BU.uHerG.value.set(her.x, her.z, hAgl < 6 ? 1 - Math.max(0, hAgl) / 6 : 0);
-      if (show <= 0) { hide(P); BU.uBarC.value.w = 0; st.shade = 0; st.fog = 0; st.gc = null; st.job = null; st.sj = null; st.shadeC = null; return; }
+      if (show <= 0) { hide(P); BU.uBarC.value.w = 0; uC.value.w = 0; uHer.value.w = 0; st.shade = 0; st.fog = 0; st.gc = null; st.job = null; st.sj = null; st.shadeC = null; return; }
       if (groundKey !== st.ground) { st.ground = groundKey; st.stale = true; }
       if (!st.job && (!st.gc || st.stale || Math.hypot(cam.x - st.gc.x, cam.z - st.gc.z) > C.MOVE)) { st.stale = false; st.job = gridJob(cam.x, cam.z, H, floor); }
       var gridRan = false; if (st.job) { var g1 = performance.now(); gridRan = true; if (gridStep(st.job, C.SLICE_MS)) st.job = null; st.gridMax = Math.max(st.gridMax, performance.now() - g1); note('ground rows', performance.now() - g1); }
@@ -224,7 +237,7 @@ window.WFR_BAR = (function () {
       if (st.sj && !held && !gridRan) { if (shadeStep(st.sj, C.DRAW_MS)) st.sj = null; ran = true; }
       if (ran) { var dms = performance.now() - d0; st.drawMs = dms; if (dms > st.drawMax) st.drawMax = dms; }
       var sunK = o.sunK ? Math.max(0, Math.min(1, +o.sunK() || 0)) : 1, sk = sunK * C.SHADE * show; uC.value.w = sk; if (!held) BU.uBarC.value.w = st.shadeC ? sk : 0; st.shade = +sk.toFixed(3); P.own.uUK.value = (isl ? C.UNDER_ISLE : C.UNDER_K) * (1 - sstep(C.UNDER_AGL[0], C.UNDER_AGL[1], agl));   // the green floor is for standing on it: from the air the ground is the ground
-      uHer.value.set(her.x, her.z, 1.1 + Math.max(0, hAgl) * 0.12, isl ? 0 : sunK * 0.62 * (1 - sstep(1.5, 12, hAgl))); var ready = !!st.gc && !!st.shadeC; P.sheet.visible = ready;   // nothing is shown until its ground and its map are both whole (a few frames)
+      uHer.value.set(her.x, her.z, 1.1 + Math.max(0, hAgl) * 0.12, isl ? 0 : sunK * 0.62 * (1 - sstep(1.5, 12, hAgl))); var ready = !!st.gc && !!st.shadeC; P.sheet.visible = ready; if (!ready) uC.value.w = 0;   // nothing is shown until its ground and its map are both whole (a few frames)
       if (!FOG) { st.fog = 0; return; }   // the fog is held back: nothing below runs (no mist drawn, no air stepped, nothing uploaded)
       var fn = 0; try { fn = o.fogNow ? Math.max(0, Math.min(1, +o.fogNow() || 0)) : 0; } catch (e) { fn = 0; } fn *= 1 - sstep(C.FOG_AGL0, C.FOG_AGL1, agl); st.fog = +fn.toFixed(3);
       if (fn <= 0.002) { P.fog.visible = false; return; } P.fog.visible = ready;

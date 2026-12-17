@@ -43,7 +43,7 @@ window.WFR_TERRAIN = (function () {
   /* cut-tiles.js's rule, at runtime and only from z10 (the coarse zooms' real slopes pass it): a pixel more than 400 m off the median of its 8
      neighbours takes the median (a source spike: one sat at -4,079 m on Tahoe's shore). One pass; most pixels leave at the min/max test. */
   var NB = new Float32Array(8);
-  function clean(h, z, x, y) { var n = despike(h, z); lift(h, z, x, y); return n; }
+  function clean(h, z, x, y) { var n = despike(h, z); lift(h, z, x, y); level(h, z, x, y); return n; }
   function despike(h, z) {
     if (z < C.DESPIKE_Z) return 0; var P = 256, n = 0;
     for (var y = 1; y < P - 1; y++) for (var x = 1; x < P - 1; x++) {
@@ -57,7 +57,7 @@ window.WFR_TERRAIN = (function () {
   /* THE SUMMITS (Nov 4): the radar heights cut famous summits short (Everest's highest z13 pixel 8,751 m against the 8,849 m survey; the Matterhorn 4,355
      against 4,478). [name, lat, lon of the DATA's own summit pixel (tools/terrain/bake-peaks.js), survey m, the data's z13 height there]. From z10 the
      tile is lifted by the shortfall under a smooth cap of LIFT_M round that pixel: the peak stands at its true height, its shape the data's. Never lowered.
-     A documented modification of the source data (GMTED's "describe the types of modifications"): this lift and the despike, nothing else. */
+     A documented modification of the source data (GMTED's "describe the types of modifications"): this lift, the despike, and the level ground below (859), nothing else. */
   var PEAKS = [['Everest', 27.98932, 86.92546, 8849, 8751], ['K2', 35.88091, 76.51282, 8611, 8576], ['Lhotse', 27.96173, 86.93233, 8516, 8430], ['Aconcagua', -32.65289, -70.01166, 6961, 6947],
     ['Denali', 63.06915, -151.00648, 6190, 6166.2], ['Kilimanjaro', -3.07564, 37.35223, 5895, 5887], ['Mont Blanc', 45.83257, 6.86448, 4806, 4789.5], ['Matterhorn', 45.97663, 7.65704, 4478, 4354.5],
     ['Mount Whitney', 36.57866, -118.29211, 4421, 4414.6], ['Mount Fuji', 35.36085, 138.7272, 3776, 3759], ['Grossglockner', 47.07451, 12.69393, 3798, 3792.3]];
@@ -71,8 +71,28 @@ window.WFR_TERRAIN = (function () {
       lifted++; }
     H.lifted = (H.lifted || 0) + lifted; return lifted;
   }
+  /* THE LEVEL GROUND UNDER A GREAT BUILDING (859, Su 45's wave): seen from space a great building is a hill, so the surveys put a mound where it stands (8 m beside the Taj Mahal's
+     platform, 13 m where the Opera House's podium is) and it came up through the real shape (wonders859.js). Inside each rectangle here (metres in the place's own frame: x and z along
+     its sides, yaw as three turns it) the ground is the height given, easing back to the survey's over 'b' metres outside it. From z10. Never in Classic (frozen). Heights DRAFT, read from the surveys' own ground round each place.
+     [name, lat, lon, yaw, x0, z0, x1, z1, b, height, 1: only brought down to it (what is lower stays)] */
+  var LEVELS = [['the Taj Mahal', 27.175011, 78.042092, 0.021, -165, -52, 165, 395, 45, 166.5], ['the Great Pyramid', 29.97917, 31.13421, 0, -128, -128, 226, 172, 34, 60], ['the Pyramid of Khafre', 29.97603, 31.13082, 0, -120, -120, 120, 120, 34, 70],
+    ['the Pyramid of Menkaure', 29.97253, 31.12828, 0, -62, -62, 74, 116, 30, 72], ['the Great Sphinx', 29.97526, 31.13758, Math.PI / 2, -24, -44, 24, 58, 22, 22],
+    ['the Sydney Opera House', -33.85678, 151.2153, 0, -97, -75, 74, 168, 12, 4], ['the Capitolio of Havana', 23.135272, -82.359539, 9.3 * Math.PI / 180, -58, -106, 50, 106, 14, 20.5],
+    ['Liberty Island', 40.68925, -74.04453, 32.6 * Math.PI / 180, -125, -290, 108, 95, 20, 3, 1], ['Liberty Island, round the fort', 40.68925, -74.04453, 32.6 * Math.PI / 180, -48, -105, 52, 28, 16, 3], ['Liberty Island, its north-west half', 40.68925, -74.04453, 32.6 * Math.PI / 180, -95, -235, -12, -100, 16, 3]];
+  function plain() { try { return localStorage.getItem('wfr.look') === 'classic' || localStorage.getItem('wfr.wonders859') === '0'; } catch (e) { return false; } }
+  function level(h, z, x, y) {
+    if (z < C.LIFT_Z || x == null) return 0; var n = Math.pow(2, z), k = 0;
+    for (var p = 0; p < LEVELS.length; p++) { var L = LEVELS[p], lr = L[1] * Math.PI / 180, gx = ((L[2] + 180) / 360 * n - x) * 256, gy = ((1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * n - y) * 256, m = 2 * Math.PI * 6378137 * Math.cos(lr) / (n * 256),
+        R = (Math.max(Math.hypot(L[4], L[5]), Math.hypot(L[6], L[5]), Math.hypot(L[4], L[7]), Math.hypot(L[6], L[7])) + L[8]) / m; if (gx < -R || gy < -R || gx > 256 + R || gy > 256 + R || plain()) continue;
+      var c = Math.cos(L[3]), s = Math.sin(L[3]), hit = 0;
+      for (var j = Math.max(0, Math.floor(gy - R)); j < Math.min(256, Math.ceil(gy + R)); j++) for (var i = Math.max(0, Math.floor(gx - R)); i < Math.min(256, Math.ceil(gx + R)); i++) {
+        var e = (i + 0.5 - gx) * m, o = (j + 0.5 - gy) * m, u = e * c - o * s, v = e * s + o * c, d = Math.hypot(Math.max(L[4] - u, 0, u - L[6]), Math.max(L[5] - v, 0, v - L[7])) / L[8]; if (d >= 1) continue;
+        var w = 1 - d * d * (3 - 2 * d), q = j * 256 + i; if (L[10] && h[q] <= L[9]) continue; h[q] += (L[9] - h[q]) * w; hit = 1; }
+      k += hit; }
+    H.levelled = (H.levelled || 0) + k; return k;
+  }
   function url(z, x, y) { return C.BASE + z + '/' + x + '/' + y + '.png'; }
-  var remote = { id: 'aws-terrarium', url: url, minZ: C.MINZ, maxZ: C.MAXZ, up: up, ok: ok, fail: fail, saw: saw, clean: clean, health: H };
+  var remote = { id: 'aws-terrarium', url: url, minZ: C.MINZ, maxZ: C.MAXZ, up: up, ok: ok, fail: fail, saw: saw, clean: clean, level: level, health: H };
 
   /* the defaults handed to every streamer the page makes (its own options win: remote: null turns the remote off for one streamer) */
   function install() {
@@ -87,5 +107,5 @@ window.WFR_TERRAIN = (function () {
   }
   install();
   if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', credit); else credit(); }
-  return { C: C, CREDIT: CREDIT, PEAKS: PEAKS, lift: lift, remote: remote, capZ: capZ, iceOf: iceOf, setIce: setIce, ice: ICE, clean: clean, install: install, health: H, version: 1 };
+  return { C: C, CREDIT: CREDIT, PEAKS: PEAKS, LEVELS: LEVELS, level: level, lift: lift, remote: remote, capZ: capZ, iceOf: iceOf, setIce: setIce, ice: ICE, clean: clean, install: install, health: H, version: 1 };
 })();

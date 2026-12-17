@@ -199,6 +199,18 @@ window.WFR_VEG = (function () {
   }
 
   /* ═════════ THE LOOK (THREE r128): the species merged trunk + crown (absolute vertex colours; the instance colour a near-white variation), one material ═════════ */
+  /* 859: which of a shape's points are leaf, 1 or 0, put on the shape (aLeaf859), and where its leaves start. By colour (greener than red), but a mossy foot on a pale trunk is as green: when the
+     green points leave a gap of a quarter of the tree's height and those under it hug the trunk, those are moss. Before this a palm's crown was said to start at its foot (798): its trunk was not solid, and she was
+     "in its crown" walking past it */
+  function leaves859(THREE, g) {
+    var p = g.attributes.position, c = g.attributes.color, top = g.boundingBox.max.y, a = new Float32Array(p.count), ys = [], i, lo = 0, r0 = 0, r1 = 0; if (!c) return 0.35;
+    for (i = 0; i < p.count; i++) if (c.getY(i) > c.getX(i) * 1.08) ys.push([p.getY(i) / top, Math.hypot(p.getX(i), p.getZ(i))]); ys.sort(function (x, y) { return x[0] - y[0]; });
+    for (i = 1; i < ys.length; i++) if (ys[i][0] - ys[i - 1][0] > 0.25 && ys[i - 1][0] < 0.4) lo = ys[i][0];
+    ys.forEach(function (q) { if (q[0] < lo) r0 = Math.max(r0, q[1]); else r1 = Math.max(r1, q[1]); }); if (r0 > r1 * 0.4) lo = 0;   // a light fir is a ring of green at its foot and a tip: that ring is its boughs
+    var n = 0, g2 = []; for (i = 0; i < p.count; i++) if (c.getY(i) > c.getX(i) * 1.08 && p.getY(i) / top >= lo - 1e-6) { a[i] = 1; n++; g2.push(c.getY(i)); }
+    g.setAttribute('aLeaf859', new THREE.BufferAttribute(a, 1)); g2.sort(function (x, y) { return x - y; }); g.lit859 = n ? g2[Math.floor(n * 0.85)] : 0;   // the lit leaf's green: what a season's colour is laid over
+    return n ? Math.max(0.05, Math.min(0.9, lo || ys[0][0])) : 0.35;
+  }
   function srgb(THREE, hex, lin) { var c = new THREE.Color(hex); if (lin) c.convertSRGBToLinear(); return c; }
   function merge(THREE, parts) {   // parts: [[BufferGeometry (non-indexed, colour = a shade), THREE.Color]] -> one geometry: position, normal, colour (shade x colour)
     var P = [], N = [], Cc = [];
@@ -240,10 +252,13 @@ window.WFR_VEG = (function () {
     m.onBeforeCompile = function (sh) {
       sh.uniforms.uEyeVeg = u.uEye; sh.uniforms.uInvKVeg = u.uInvK; sh.uniforms.uHoleVeg = u.uHole;
       sh.uniforms.uHer798 = U798.her; sh.uniforms.uNear798 = U798.near;
-      sh.vertexShader = 'uniform vec3 uEyeVeg; uniform float uInvKVeg; varying vec2 vWVeg; varying vec3 vWP798;' + NL + sh.vertexShader.replace('#include <project_vertex>', [
+      sh.vertexShader = 'uniform vec3 uEyeVeg; uniform float uInvKVeg; varying vec2 vWVeg; varying vec3 vWP798; attribute float aLeaf859;' + NL + sh.vertexShader.replace('#include <project_vertex>', [
         'vec4 wpVeg = vec4( transformed, 1.0 );', '#ifdef USE_INSTANCING', '  wpVeg = instanceMatrix * wpVeg;', '#endif', 'wpVeg = modelMatrix * wpVeg;', 'vWVeg = wpVeg.xz; vWP798 = wpVeg.xyz;',
         'vec3 rVeg = wpVeg.xyz - uEyeVeg; float dVeg = length( rVeg.xz );', 'rVeg.y -= dVeg * dVeg / ( 2.0 * ' + REFR.toFixed(1) + ' );', 'wpVeg.xyz = uEyeVeg + rVeg * uInvKVeg;',
         'vec4 mvPosition = viewMatrix * wpVeg;', 'gl_Position = projectionMatrix * mvPosition;'].join(NL))
+        /* 859: a street tree: an instance's red past 4 says so. 8 added: its colour is the season's, laid on the LEAVES by their painted shade; 16 added: the leaves' own green times it.
+           Its bark keeps its own colour, without the forest's moss on the foot (on a palm's pale trunk the moss is lime green). aLeaf859 says which is leaf */
+        .replace('#include <color_vertex>', '#include <color_vertex>' + NL + '#ifdef USE_INSTANCING_COLOR' + NL + '  if ( instanceColor.x > 4.0 ) vColor.xyz = aLeaf859 < 0.5 ? vec3( color.x, min( color.y, color.x * 0.92 ), color.z ) : instanceColor.x > 12.0 ? color.xyz * vec3( instanceColor.x - 16.0, instanceColor.yz ) : color.y * vec3( instanceColor.x - 8.0, instanceColor.yz );' + NL + '#endif')
         .replace('#include <fog_vertex>', '#include <fog_vertex>' + NL + '#ifdef USE_FOG' + NL + '  fogDepth /= uInvKVeg;' + NL + '#endif');
       if (BAR761) sh.vertexShader = sh.vertexShader.replace('#include <lights_lambert_vertex>', '#include <lights_lambert_vertex>' + NL + '  vLightFront += lightProbe[ 0 ] * vec3( 0.82, 1.13, 0.75 );'); sh.fragmentShader = 'uniform vec4 uHoleVeg; varying vec2 vWVeg; uniform vec3 uEyeVeg; uniform vec4 uHer798; uniform vec2 uNear798; varying vec3 vWP798;' + NL + sh.fragmentShader.replace('void main() {', ['void main() {', '  if ( vWVeg.x > uHoleVeg.x && vWVeg.x < uHoleVeg.z && vWVeg.y > uHoleVeg.y && vWVeg.y < uHoleVeg.w ) discard;',
         /* 798: the lens never in leaves or bark (everything within ~3 m of it dissolves); low down, the leaves on the line from the lens to HER and round her thin out, so she is always seen */
@@ -319,7 +334,8 @@ window.WFR_VEG = (function () {
     var lin = !!(renderer && renderer.outputEncoding === THREE.sRGBEncoding), W = window.WFR_WORLD, core = makeCore(W), u = TR.u;
     if (!u.uHole) u.uHole = { value: new THREE.Vector4(1, 1, -1, -1) };   // world712-travel's makeMaterial makes the same (the Dunn's hole); whichever runs first, one object
     U798.her.value = new THREE.Vector4(0, 0, 0, 0); U798.near.value = new THREE.Vector2(0.6, 2.8);   /* 798 */
-    var sp = speciesGeos(THREE, renderer, lin), md = midGeos(THREE, lin), mat = makeMaterial(THREE, u), group = new THREE.Group(); group.name = 'veg712';
+    var sp = speciesGeos(THREE, renderer, lin), md = midGeos(THREE, lin); sp.base859 = sp.geos.map(function (g) { return leaves859(THREE, g); }); md.geos.forEach(function (g) { leaves859(THREE, g); });
+    var mat = makeMaterial(THREE, u), group = new THREE.Group(); group.name = 'veg712';
     function mk(geo, cap, name) { var im = new THREE.InstancedMesh(geo, mat, cap); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
       im.count0802 = cap; im.count = 0; im.frustumCulled = false; im.renderOrder = C.ORDER; im.layers.set(C.LAYER); im.name = name; im.castShadow = false; im.receiveShadow = false; group.add(im); return im; }
     /* 859 (the room for a bigger city): a near shape's slots, 7,000 -> 1,600, and the SAME for every shape (the newer ones had 0.72 of it). Inside C.NEAR the 9 m lattice has ~1,551
@@ -346,9 +362,31 @@ window.WFR_VEG = (function () {
     function flush(list, counts) { for (var i = 0; i < list.length; i++) { var m = list[i], n = counts[i]; m.count = n; m.instanceMatrix.updateRange.offset = 0; m.instanceMatrix.updateRange.count = n * 16; m.instanceMatrix.needsUpdate = true; m.instanceColor.updateRange.offset = 0; m.instanceColor.updateRange.count = n * 3; m.instanceColor.needsUpdate = true; } }
     function commit(level) { var list = level === 0 ? near : level === 1 ? mid : band, cnt = level === 0 ? st.n : level === 1 ? st.nm : st.nb; for (var i = 0; i < list.length; i++) { var n = st.sn[level][i]; cnt[i] = n; list[i].instanceMatrix.array.set(stage[level][i].m.subarray(0, n * 16)); list[i].instanceColor.array.set(stage[level][i].c.subarray(0, n * 3)); } flush(list, cnt); if (level === 0) commit(2); }
     function start(level, cam, f, H, R0) { for (var i = 0; i < st.sn[level].length; i++) st.sn[level][i] = 0; if (level === 0) st.sn[2].fill(0);   /* 802 */ st.jobs[level] = { J: core.begin({ level: level, cam: { x: cam.x, z: cam.z }, frame: f, H: H, R0: R0, put: put(level), bm: bmForest }), ms: 0, frames: 0 }; }
-    function work(level, ms) { var jb = st.jobs[level]; if (!jb) return 0; var t0 = performance.now(); core.step(jb.J, ms); var dt = performance.now() - t0; jb.ms += dt; jb.frames++;
-      if (jb.J.done) { commit(level); st.at[level] = { x: jb.J.o.cam.x, z: jb.J.o.cam.z }; st.cand[level] = jb.J.cand; st.bm[level] = jb.J.bm; st.selMs[level] = jb.ms; if (jb.ms > st.selMax[level]) st.selMax[level] = jb.ms; st.sels[level]++; st.frames[level] = jb.frames; st.jobs[level] = null; } return dt; }
-    function clear(level) { st.jobs[level] = null; if (level === 0) { for (var i = 0; i < st.n.length; i++) st.n[i] = 0; flush(near, st.n); st.nb.fill(0); flush(band, st.nb); } else { st.nm.fill(0); flush(mid, st.nm); }   /* 802 */ }
+    /* 859 THE STREET TREES (Su 45, Dec 16 2026; Marth: "i want it to look and play like a bigger gta"). The town's streets know where their trees stand (world-features.js, its street859);
+       the trees are these, the countryside's own: the real place's kinds (species802.js street), whole within C.NEAR and light out to C.BAND, in the same lists, the same draws and the one
+       program, given to the near list's job after its own trees. So a street tree's trunk is solid, its leaves part before the lens and it shades the ground, as a wood's do. Before this
+       they were one hand-made green lump from Kingston to Paris, black in the trunk (the leaf's colour lay on the bark too). Each list's own trees come first, then the streets': own859 says
+       how many are the land's. Every number a DRAFT. */
+    var K859 = { WIDE: 3.4, FOOT: 0.43, ODD: 0.14, GOLD: 0xf2c230 };   // how far a crown may reach from its trunk over a sidewalk (m, by the shape's own points); the foot over the ground (the sidewalk stands 0.53 over it); the share of a street's trees that are another kind; the poui in bloom
+    var LG859 = [sp.geos, null, md.geos].map(function (L) { return L && L.map(function (g) { return g.lit859; }); });
+    var col859 = new THREE.Color(), put859 = put(0); st.own859 = [near.map(function () { return 0; }), band.map(function () { return 0; })]; st.in859 = null; st.v859 = 0; st.t859 = -9; st.due859 = false; st.ms859 = 0;
+    function street859(jb, ms) {   // true when every street tree within the band is in the lists
+      var CT = window.WFR_CITY790, J = jb.J, o = J.o, q = jb.s859 || (jb.s859 = { own: [st.sn[0].slice(), st.sn[2].slice()], kinds: new Map(), n: 0, tiles: null }); if (!CT || !CT.street859 || !SP802 || !SP802.street || !CT.on()) return true;
+      return CT.street859(q, o.cam.x, o.cam.z, J.R, ms, function (x, y, z, su, r, size, d2) {
+        var ll = W.toLatLon(o.frame, x, z), key = Math.floor(ll.lat / 0.002) * 400000 + Math.floor(ll.lon / 0.002), T = q.kinds.get(key);
+        if (!T) { T = []; var sea = SP802.needsSea(ll.lat, ll.lon, y) ? SP802.seaDist(ll.lat, ll.lon, J.hll802 || (J.hll802 = function (la, lo) { var p = W.toLocal(o.frame, la, lo); return o.H(p.x, p.z); })) : Infinity; for (var i = 0; i < 24; i++) T.push(SP802.street(ll.lat, ll.lon, y, sea, (i + 0.5) / 24)); T.pal = CT.season859(ll.lat, ll.lon); q.kinds.set(key, T); }
+        var odd = (r * 977.13) % 1 < K859.ODD, spc = T[Math.min(23, Math.floor((odd ? (r * 311.7) % 1 : su) * 24))]; if (!(spc >= 0)) return;
+        var bnd = d2 >= J.Rs2, lv = bnd ? 2 : 0, mi = bnd ? SP802.MID[spc] : SP802.GEO[spc], h0 = Math.floor(r * 4294967295) >>> 0, ht = SP802.tall[spc] * (0.88 + (size - 0.8) * 0.48), wide = (bnd ? MR859[mi] * C.MID_FAT : NR859[mi]) * ht * SP802.W[spc] * (0.9 + ((h0 >>> 8) & 255) / 255 * 0.25), n0 = st.sn[lv][mi];
+        put859(spc, x, y + K859.FOOT, z, r * 6.2832, ht, h0, Math.imul(h0, 2654435761 | 0) >>> 0, ll.lat, RES, Math.min(1, K859.WIDE / wide), bnd); if (st.sn[lv][mi] === n0) return;
+        var bloom = spc === SP802.BLOOM && CT.spring859 && CT.spring859(), g = LG859[lv][mi], a = stage[lv][mi].c, k = n0 * 3; if (!(g > 0) || !(bloom || (T.pal && SP802.sheds[spc]))) { a[k] += 16; return; }
+        col859.setHex(bloom ? K859.GOLD : T.pal[Math.floor(r * T.pal.length) % T.pal.length]); if (lin) col859.convertSRGBToLinear(); var b = (0.9 + ((h0 >>> 4) & 255) / 255 * 0.2) / g; a[k] = 8 + Math.min(3.9, col859.r * b); a[k + 1] = col859.g * b; a[k + 2] = col859.b * b;
+      });
+    }
+    function reach859(g) { var p = g.attributes.position, r = 0, top = g.boundingBox.max.y; for (var i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); return r / top; }   // how far a shape's points lie from its trunk, over its height
+    var NR859 = sp.geos.map(reach859), MR859 = md.geos.map(reach859);
+    function work(level, ms) { var jb = st.jobs[level]; if (!jb) return 0; var t0 = performance.now(), all; if (!jb.J.done) core.step(jb.J, ms); if (jb.J.done && level === 0) { var t9 = performance.now(); all = street859(jb, Math.max(0.4, ms - (t9 - t0))); jb.ms859 = (jb.ms859 || 0) + performance.now() - t9; } var dt = performance.now() - t0; jb.ms += dt; jb.frames++;
+      if (jb.J.done && all !== false) { commit(level); if (level === 0) { st.own859 = jb.s859.own; st.in859 = jb.s859.tiles; st.ms859 = jb.ms859; if (window.WFR_CITY790 && WFR_CITY790.regather859) WFR_CITY790.regather859(); } st.at[level] = { x: jb.J.o.cam.x, z: jb.J.o.cam.z }; st.cand[level] = jb.J.cand; st.bm[level] = jb.J.bm; st.selMs[level] = jb.ms; if (jb.ms > st.selMax[level]) st.selMax[level] = jb.ms; st.sels[level]++; st.frames[level] = jb.frames; st.jobs[level] = null; } return dt; }
+    function clear(level) { st.jobs[level] = null; if (level === 0) { for (var i = 0; i < st.n.length; i++) st.n[i] = 0; flush(near, st.n); st.nb.fill(0); flush(band, st.nb); st.own859[0].fill(0); st.own859[1].fill(0); if (st.in859) { st.in859 = null; if (window.WFR_CITY790 && WFR_CITY790.regather859) WFR_CITY790.regather859(); } } else { st.nm.fill(0); flush(mid, st.nm); }   /* 802 */ }
     function shift(list, cnt, dx, dz) { for (var i = 0; i < list.length; i++) { var a = list[i].instanceMatrix.array; for (var k = 0; k < cnt[i]; k++) { a[k * 16 + 12] += dx; a[k * 16 + 14] += dz; } } flush(list, cnt); }
 
     /* the real colour under a point (world-imagery.js's drape on the streamed sheet): null where it is not painted yet or is the sea */
@@ -419,11 +457,11 @@ window.WFR_VEG = (function () {
     }
     function buildChunk(F, ch, geo) {   // every candidate on a jittered 0.8 m grid in the chunk, kept by its class's (or the island's) grass, sorted by its rank
       var t0 = performance.now(), n = Math.round(GC.CH / GC.SP), out = [], f = geo ? geo.f : null, H = geo ? geo.H : ISL.H, salt = geo ? 77 : 78;
-      var cv761 = new Uint8Array(16), cut761b = BAR761 ? fr761(Math.max(0, (ch.dist || 0) - GC.CH - 24)) : 2, cbm = geo ? bmGrass(ch.cx, ch.cz) : 0; if (!geo) floorNear = floorsIn(ch);   // the real colour at the chunk's middle (the photo is ~600 m a pixel: one read a chunk)
+      var cv761 = new Uint8Array(16), cut761b = BAR761 ? fr761(Math.max(0, (ch.dist || 0) - GC.CH - 24)) : 2, cbm = geo ? bmGrass(ch.cx, ch.cz) : 0; if (!geo) floorNear = floorsIn(ch); var bare859 = geo && window.WFR_WONDERS859 && WFR_WONDERS859.bare ? WFR_WONDERS859.bare(f, ch.cx, ch.cz, GC.CH) : null;   /* 859: no blade through a wonder's own paving and pools */   // the real colour at the chunk's middle (the photo is ~600 m a pixel: one read a chunk)
       for (var j = 0; j < n; j++) for (var i = 0; i < n; i++) {
         var h0 = hash3(ch.i * 64 + i, ch.j * 64 + j, salt), rank = ((h0 >>> 20) & 4095) / 4096, ju = ((h0 & 1023) / 1023 - 0.5) * 0.9, jv = (((h0 >>> 10) & 1023) / 1023 - 0.5) * 0.9;
         if (rank >= cut761b) continue; var a = (i + 0.5 + ju) / n, b = (j + 0.5 + jv) / n, x = ch.x0 + ch.ax * a + ch.bx * b, z = ch.z0 + ch.az * a + ch.bz * b, dens, cls = -1;
-        if (geo) { var X = ch.X0 + ch.aX * a + ch.bX * b, Y = ch.Y0 + ch.aY * a + ch.bY * b; cls = core.classAtXY(X, Y); if (cls === BLK || core.hitPath()) continue;
+        if (geo) { var X = ch.X0 + ch.aX * a + ch.bX * b, Y = ch.Y0 + ch.aY * a + ch.bY * b; cls = core.classAtXY(X, Y); if (cls === BLK || core.hitPath() || (bare859 && bare859(x, z))) continue;
           if (cls === NONE) { var G772 = window.WFR_LANDCLASS, g772 = G772 ? G772.grass(X, Y, ch.i * 64 + i, ch.j * 64 + j) : 0; if (g772) { if (rank >= GD[g772] * G772.gk) continue; cls = g772; } }   // 772a: the grass asks the same map where the masks are silent
           if (cls === NONE) { if (core.hitZ() >= 14) continue; dens = cbm; } else dens = GD[cls]; }
         else dens = islandDens(x, z);
@@ -499,8 +537,9 @@ window.WFR_VEG = (function () {
         if (key !== st.lastKey) { st.lastKey = key; var ch = groundMoved(cam, H, fc); if (ch & 1) GT.stale = true; if (ch & 2) st.dirty = true; }   // the streamed ground was refined or dropped UNDER THEM (probed): the feet follow it (trees at most every DIRTY_S)
         var due = st.dirty && st.clock - st.tDirty >= C.DIRTY_S;
         if (due) { st.dirty = false; st.tDirty = st.clock; }
+        var CT9 = window.WFR_CITY790, v9 = CT9 && CT9.ver859 ? CT9.ver859() : 0; if (v9 !== st.v859 && st.clock - st.t859 >= C.DIRTY_S) { st.v859 = v9; st.t859 = st.clock; st.due859 = true; }   /* 859: a town's street came in (or went, or was laid again on finer ground) */
         if (!nearOn) { if (st.nc) { clear(0); st.nc = null; } }
-        else if (!st.jobs[0] && (fc || due || !st.nc || Math.hypot(cam.x - st.nc.x, cam.z - st.nc.z) > C.MOVE)) { start(0, cam, f, H, 0); st.nc = { x: cam.x, z: cam.z }; }
+        else if (!st.jobs[0] && (fc || due || (st.due859 && !(st.due859 = false)) || !st.nc || Math.hypot(cam.x - st.nc.x, cam.z - st.nc.z) > C.MOVE)) { start(0, cam, f, H, 0); st.nc = { x: cam.x, z: cam.z }; }
         if (!midOn) { if (st.mc) { clear(1); st.mc = null; } }
         else if (!st.jobs[1] && (fc || due || !st.mc || st.mc.near !== nearOn || Math.hypot(cam.x - st.mc.x, cam.z - st.mc.z) > C.MOVE_MID)) { start(1, cam, f, H, nearOn ? C.BAND - C.MOVE_MID - C.MOVE - 10 : 0); st.mc = { x: cam.x, z: cam.z, near: nearOn }; }   // the hole inside the band however far she has come since either list
         var left = C.SLICE_MS, tv = 0; tv = work(0, left); left -= tv; if (left > 0.2) tv += work(1, left);
@@ -542,7 +581,7 @@ window.WFR_VEG = (function () {
     function quant(a) { var c = (a || []).slice().sort(function (x, y) { return x - y; }), qq = function (p) { return c.length ? c[Math.min(c.length - 1, Math.floor(c.length * p))] : null; }; return { n: c.length, med: qq(0.5), p90: qq(0.9), p99: qq(0.99), max: c.length ? c[c.length - 1] : null }; }
     function peek(o) {
       var sum = function (a) { return a.reduce(function (x, y) { return x + y; }, 0); }, gf = function (F) { return { n: F.n, chunks: F.chunks.size, want: F.want.length, built: F.built, rebuilt: F.rebuilt, buildMax: +F.buildMax.toFixed(2), asm: F.asm }; };
-      var out = Object.assign({ near: sum(st.n), mid: sum(st.nm), band: sum(st.nb), bandShapes: st.nb.slice(), midTris: md.geos.map(function (g) { return g.attributes.position.count / 3; }), drawn802: near.concat(mid, band).filter(function (m) { return m.count > 0; }).length, sp802: !!SP802, perKind: KN802.reduce(function (acc, k, i) { acc[k] = st.n[i]; return acc; }, {}), perMid802: MN802.reduce(function (acc, k, i) { acc[k] = st.nm[i] + st.nb[i]; return acc; }, {}), midShapes: st.nm.slice(),
+      var n859 = [sum(st.n) - sum(st.own859[0]), sum(st.nb) - sum(st.own859[1])], out = Object.assign({ near: sum(st.n) - n859[0], mid: sum(st.nm), band: sum(st.nb) - n859[1], street859: { near: n859[0], band: n859[1], own: st.own859[0].slice(), ms: +(st.ms859 || 0).toFixed(2) } /* 859: the streets' trees, beside the land's */, bandShapes: st.nb.slice(), midTris: md.geos.map(function (g) { return g.attributes.position.count / 3; }), drawn802: near.concat(mid, band).filter(function (m) { return m.count > 0; }).length, sp802: !!SP802, perKind: KN802.reduce(function (acc, k, i) { acc[k] = st.n[i]; return acc; }, {}), perMid802: MN802.reduce(function (acc, k, i) { acc[k] = st.nm[i] + st.nb[i]; return acc; }, {}), midShapes: st.nm.slice(),
         masks: core.masks.size, zooms: core.zooms(), core: Object.assign({}, core.stats), subs: st.subs, sels: st.sels.slice(), selMs: st.selMs.map(function (x) { return +x.toFixed(2); }), selMax: st.selMax.map(function (x) { return +x.toFixed(2); }), selFrames: st.frames.slice(),
         cand: st.cand.slice(), bm: st.bm.slice(), fault: st.fault, tinted: st.tinted, tintMs: +st.tintMs.toFixed(2), tintQ: st.tintQ.size, onTiles: st.onTiles, agl: st.agl == null ? null : +st.agl.toFixed(1), drawCalls: near.length + mid.length + band.length, tris: sp.tris, material: mat.uuid, inScene: group.parent === scene, shifts: st.shifts,
         grass: { far39: GFI ? { n: GFI.n, built: GFI.built, of: GFI.chunks.length, buildMs: +GFI.buildMs.toFixed(1), asm: GFI.asm, asmMs: +GFI.asmMs.toFixed(2) } : null, travel: gf(GT), island: gf(GI), t: +GU.uGrassT.value.toFixed(3), w: +GU.uGrassW.value.toFixed(3), wind: st.wind, tris: gGeo.attributes.position.count / 3 } }, progs());   // the bench's read: the page keeps its renderer to itself
@@ -557,15 +596,14 @@ window.WFR_VEG = (function () {
     }
     subscribe();   // at load when the features unit is already there: it reads landcover / landuse only for a listener, so the first tiles carry them too
     function cover761(cb) { var F = TR.on ? GT : GI, full = Math.max(1, Math.pow(GC.CH / GC.SP / 4, 2) * 0.55); for (var i = 0; i < F.want.length; i++) { var c = F.want[i]; if (c.cv) cb(c, 16, Math.max(1, full * (c.cut == null ? 1 : c.cut))); } }   // 761b: where the grass stands (a chunk built part-deep is counted against that depth)
-    function nearTrees761(cb) { var RK = [0.24, 0.24, 0.3, 0.46, 0.3, 0.1].concat(SP802 ? SP802.RK : []);   /* 802 */ for (var i = 0; i < near.length; i++) { var a = near[i].instanceMatrix.array, top = sp.tops[i]; for (var k = 0; k < st.n[i]; k++) { var ht = a[k * 16 + 5] * top; cb(a[k * 16 + 12], a[k * 16 + 14], ht, ht * RK[i]); } } }   // 761b: every full tree: x, z, height, crown radius
+    function nearTrees761(cb) { var RK = [0.24, 0.24, 0.3, 0.46, 0.3, 0.1].concat(SP802 ? SP802.RK : []);   /* 802 */ for (var i = 0; i < near.length; i++) { var a = near[i].instanceMatrix.array, top = sp.tops[i]; for (var k = 0; k < st.n[i]; k++) { var ht = a[k * 16 + 5] * top; cb(a[k * 16 + 12], a[k * 16 + 14], ht, (k < st.own859[0][i] ? ht : Math.hypot(a[k * 16], a[k * 16 + 2]) * top) * RK[i]); } } }   /* 859: a street tree's is as wide as it was made (it is kept off the walls) */   // 761b: every full tree: x, z, height, crown radius
     /* 798 DOWN THROUGH THE TREES (Marth, Nov 13 2026, verbatim: "you can't descend past the tree line"). The near trees as she meets them: each species'
        crown from its own built shape (the lowest green vertex over its height; the radius 761b's), a crown an upright cylinder from there to the top.
        canopy798: round a point, the highest top of the trees whose crowns reach within r, whether the point is inside a crown, the nearest trunk.
        fly798 (the travel flight asks it each frame): under the canopy the camera's arm comes in (arm, up: factors on it), in a crown she slows (slow:
        a factor on her cruise) and the leaves rustle as she goes in (sounds.js rustle); her place goes to the trees' shader, which thins the leaves
        between the lens and her. Every number a DRAFT for his thumb. */
-    var RK798 = [0.24, 0.24, 0.3, 0.46, 0.3, 0.1].concat(SP802 ? SP802.RK : []), CB798 = sp.geos.map(function (g) { var P = g.attributes.position, Cc = g.attributes.color, lo = 1e9, top = g.boundingBox ? g.boundingBox.max.y : 1;
-      if (!Cc) return 0.35; for (var i = 0; i < P.count; i++) if (Cc.getY(i) > Cc.getX(i) * 1.08) lo = Math.min(lo, P.getY(i)); return lo < 1e9 && top > 0 ? Math.max(0.05, Math.min(0.9, lo / top)) : 0.35; });
+    var RK798 = [0.24, 0.24, 0.3, 0.46, 0.3, 0.1].concat(SP802 ? SP802.RK : []), CB798 = sp.base859;   /* 859: from the shape's own leaves (leaves859); it was the lowest green point, and a palm's mossy foot is green */
     var RT798 = sp.geos.map(function (g) { var P = g.attributes.position, Cc = g.attributes.color, top = g.boundingBox ? g.boundingBox.max.y : 1, r = 0;   // each species' trunk: its widest bark at its foot (the lowest 8%), a radius
       for (var i = 0; i < P.count; i++) if (P.getY(i) <= top * 0.08 && !(Cc && Cc.getY(i) > Cc.getX(i) * 1.08)) r = Math.max(r, Math.hypot(P.getX(i), P.getZ(i))); return r || top * 0.02; });
     function trunkAt798(x, y, z, pad) {   // the trunk (below its crown) the point stands in, grown by pad: [x, z of its axis, its radius there] or null
@@ -593,7 +631,7 @@ window.WFR_VEG = (function () {
     function lensOut798(cam, her) {   /* the lens never in bark: a spring arm from her eyes out to the lens. The first trunk on that line (0.3 m round it) sets
          how far out the lens may be; the arm comes in to it at up to 1.2 m a frame (never a jump) and goes back out at 0.3 m a frame, and only a lens that
          would be INSIDE bark is set straight to the clear point. landall751 L7 (the lens never jumps) and ground798 T2 (never in bark) both hold */
-      if (!her) return false; var hx = her.x, hy = her.y + 0.5, hz = her.z, dx = cam.x - hx, dy = cam.y - hy, dz = cam.z - hz, L = Math.sqrt(dx * dx + dy * dy + dz * dz), A = ARM798; if (L < 0.7) { A.arm = -1; return false; }
+      if (!her) return false; var hx = her.x, hy = her.y + 0.5, hz = her.z, dx = cam.x - hx, dy = cam.y - hy, dz = cam.z - hz, L = Math.sqrt(dx * dx + dy * dy + dz * dz), A = ARM798; if (L < 0.7 || L > 1000) { A.arm = -1; return false; }   /* 859: a lens still in another country (she was just set down here): 0.2 m at a time over that line froze the page for minutes */
       if (A.arm < 0 || Math.abs(hx - A.hx) + Math.abs(hz - A.hz) > 6) A.arm = L; A.hx = hx; A.hz = hz;
       var want = L; for (var s2 = 0.3; s2 <= L + 1e-6; s2 += 0.2) { var f = Math.min(1, s2 / L); if (trunkAt798(hx + dx * f, hy + dy * f, hz + dz * f, 0.3)) { want = Math.max(0.6, s2 - 0.25); break; } }
       var arm = want < A.arm ? Math.max(want, A.arm - 1.2) : Math.min(want, A.arm + 0.3); arm = Math.min(arm, L);
@@ -602,24 +640,25 @@ window.WFR_VEG = (function () {
     }
     var F798 = { outs: 0, trunks: 0, f: 0, cd: 0, inC: false, rustles: 0, entries: 0, under: 0, q: null, K: { ARM: 0.45, UP: 0.5, SLOW: 0.62, AGL: 50, CD: 0.45, LOW: 25 } };
     function canopy798(x, y, z, r) {
-      var top = -1e9, inC = false, trunk = 1e9, n = 0;
-      for (var i = 0; i < near.length; i++) { var a = near[i].instanceMatrix.array, tp = sp.tops[i], rk = RK798[i], cb = CB798[i];
+      var top = -1e9, inC = false, trunk = 1e9, n = 0, leaf = false;
+      for (var i = 0; i < near.length; i++) { var a = near[i].instanceMatrix.array, tp = sp.tops[i], rk = RK798[i], cb = CB798[i], own = st.own859[0][i];
         for (var k = 0; k < st.n[i]; k++) { var o = k * 16, dx = a[o + 12] - x, dz = a[o + 14] - z; if (dx > r + 14 || dx < -r - 14 || dz > r + 14 || dz < -r - 14) continue;
-          var ht = a[o + 5] * tp, cr = ht * rk, d = Math.sqrt(dx * dx + dz * dz), y0 = a[o + 13]; if (d < trunk) trunk = d; if (d > cr + r) continue;
+          var ht = a[o + 5] * tp, cr = ht * rk, d = Math.sqrt(dx * dx + dz * dz), y0 = a[o + 13]; if (k >= own) { if (y > y0 + ht * cb && y < y0 + ht && d < Math.hypot(a[o], a[o + 2]) * tp * rk) leaf = true; continue; }   /* 859: a street tree: her camera and her pace are the street's; its leaves rustle */
+          if (d < trunk) trunk = d; if (d > cr + r) continue;
           n++; if (y0 + ht > top) top = y0 + ht; if (d < cr && y > y0 + ht * cb && y < y0 + ht) inC = true; } }
-      return { top: top, inCrown: inC, trunk: trunk, n: n };
+      return { top: top, inCrown: inC, trunk: trunk, n: n, leaf: leaf };
     }
     function her798(p) { var g = TR.st ? Math.max(0, TR.st.H(p.x, p.z)) : 0; U798.her.value.set(p.x, p.y + 0.3, p.z, p.y - g < F798.K.AGL ? 1 : 0); }
     function fly798(p, dt, o) {
       var K = F798.K, g = TR.st ? Math.max(0, TR.st.H(p.x, p.z)) : 0, agl = p.y - g, q = agl < K.AGL ? canopy798(p.x, p.y, p.z, 6) : null, under = !!(q && q.n && p.y < q.top - 0.5), inC = !!(q && q.inCrown);
       F798.f += ((under || inC ? 1 : 0) - F798.f) * Math.min(1, (dt || 0.016) * 2.5); F798.cd = Math.max(0, F798.cd - (dt || 0.016)); if (under) F798.under++;
       if (inC && !F798.inC) F798.entries++;
-      if (inC && F798.cd <= 0 && (!o || !(o.speed < 1))) { F798.cd = K.CD; if (window.WFR_SOUND && WFR_SOUND.rustle && WFR_SOUND.rustle({ weight: o && o.weight || 0, vol: 0.55 })) F798.rustles++; }
+      if ((inC || (q && q.leaf)) && F798.cd <= 0 && (!o || !(o.speed < 1))) { F798.cd = K.CD; if (window.WFR_SOUND && WFR_SOUND.rustle && WFR_SOUND.rustle({ weight: o && o.weight || 0, vol: 0.55 })) F798.rustles++; }
       F798.inC = inC; F798.q = q;
       var f = F798.f; return { arm: 1 - (1 - K.ARM) * f, up: 1 - (1 - K.UP) * f, slow: inC ? K.SLOW : 1, f: f, under: under, inCrown: inC, agl: agl };
     }
     function key761() { var F = TR.on ? GT : GI; return st.sels[0] + '/' + (F.built >> 4); }   // 761b: changes when the near list or the chunks do
-    S = { core: core, st: st, api: { tick: tick, island: island, peek: peek, core: core, group: group, material: mat, nearTrees: nearTrees761, vegKey: key761, canopy798: canopy798, fly798: fly798, trunkAt798: trunkAt798, pad798: PAD798, f798: F798, u798: U798, grass: { travel: GT.mesh, island: GI.mesh, U: GU, BU: GU, cover: cover761, LAYER_ONLY: GC.LAYER_ONLY, H: GH } } };
+    S = { core: core, st: st, api: { hole859: function () { return st.in859 && st.at[0] ? { x: st.at[0].x, z: st.at[0].z, R2: C.BAND * C.BAND, tiles: st.in859 } : null; } /* 859: the street trees these lists hold: the town's own far ones leave them out */, tick: tick, island: island, peek: peek, core: core, group: group, material: mat, nearTrees: nearTrees761, vegKey: key761, canopy798: canopy798, fly798: fly798, trunkAt798: trunkAt798, pad798: PAD798, f798: F798, u798: U798, grass: { travel: GT.mesh, island: GI.mesh, U: GU, BU: GU, cover: cover761, LAYER_ONLY: GC.LAYER_ONLY, H: GH } } };
     return S.api;
   }
 

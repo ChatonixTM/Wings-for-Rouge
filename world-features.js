@@ -112,7 +112,7 @@ window.WFR_FEATURES = (function () {
   }
   function makeMats(u) {
     var TR = window.WFR_TRAVEL712, ground = TR.makeMaterial(THREE, u);   // 'travel712far': the very program the ground already compiled
-    ground.polygonOffset = true; ground.polygonOffsetFactor = -2; ground.polygonOffsetUnits = -4;
+    ground.polygonOffset = true; ground.polygonOffsetFactor = -2; ground.polygonOffsetUnits = -4; ground.userData.shade859 = true;   /* 859: it reads the shade map itself (shade859) */
     var wall = TR.makeMaterial(THREE, u, 'feat'); wall.map = photo('painted_plaster_wall_diff_1k.jpg', '#e6e1d6', 256);
     if (window.WFR_SURF732) WFR_SURF732.wall(wall);   // 732 step 2 (world-surfaces732.js): the walls wear the CC0 facade (windows, its occlusion baked in)
     var roof = TR.makeMaterial(THREE, u, 'feat'); roof.map = photo('clay_roof_tiles_02_diff_1k.jpg', '#b8654a', 256);
@@ -128,6 +128,7 @@ window.WFR_FEATURES = (function () {
     if (mats.city) { var w790 = new THREE.Mesh(g, mats.city); w790.name = 'features:warm790'; w790.frustumCulled = false; w790.layers.set(C.LAYER); scene.add(w790); }   /* 790 A: the city walls' program, compiled at the gate too */   // a point-sized triangle: the walls' program compiles with the ground's at the gate, never later
     group = new THREE.Group(); group.name = 'features'; group.matrixAutoUpdate = false;
     if (window.WFR_SACRED831) WFR_SACRED831.attach(THREE, T, group);   /* 831: the rooms she can fly into, made here at load inside this group (Standard only) */
+    if (window.WFR_WONDERS859) WFR_WONDERS859.attach(THREE, T, group);   /* 859: the world's wonders from outside (wonders859.js): one empty group until she comes near one */
     T.layers.push({ id: 'features', onTile: onTerrainTile, onDrop: null });
     return api;
   }
@@ -205,7 +206,7 @@ window.WFR_FEATURES = (function () {
     if (name === 'transportation') { var cl = P['class']; if (cl === 'transit' && t.z === 14 && J.feed && ft.type === 2 && P.brunnel !== 'tunnel') { var fl790 = feedLine(t, ft.rings, E, 'transit', 3); fl790.sub = P.subclass || null; J.feed.roads.push(fl790); return; }   /* 790 B: the streetcar lines to the listeners (world-life790.js), not drawn */ if (!ROADS[t.z][cl] || ft.type !== 2 || P.brunnel === 'tunnel') return; var ly = J.city && J.feed ? [] : null; for (i = 0; i < ft.rings.length; i++) { var lr = locRing(t, J, ft.rings[i], E), la = ly ? { w: 0, len: 0, no: [] } : null; if (ly) ly.push(la); if (!(J.city && WFR_CITY790.road(J, cl, lr, la, [ROAD_W[cl] * C.WIDEN[t.z], ROAD_C[cl], C.LIFT[t.z], C.SUB[t.z]]))) ribbon(J, lr, ROAD_W[cl] * C.WIDEN[t.z], ROAD_C[cl], C.LIFT[t.z], C.SUB[t.z]); } J.nR++; if (J.feed) { var fr = feedLine(t, ft.rings, E, cl, ROAD_W[cl] * C.WIDEN[t.z]); fr.lay = ly; J.feed.roads.push(fr); } return; }   /* 859: lay, a record a line: the city writes in it where it laid that street's sidewalks (oneRoad), and world-life790.js stands its people on them */   /* veg (Nov 4): the listeners hear the roads too (no grass or tree on a road) */
     if (name === 'waterway') { var wc = P['class'], ww = WAY_W[wc]; if (!ww || ft.type !== 2 || (wc === 'stream' && t.z < 14) || P.brunnel === 'tunnel') return; for (i = 0; i < ft.rings.length; i++) ribbon(J, locRing(t, J, ft.rings[i], E), ww * C.WIDEN[t.z], WATER_C, C.LIFT[t.z] * 1.2, C.SUB[t.z], true); if (J.feed) J.feed.roads.push(feedLine(t, ft.rings, E, 'water', ww * C.WIDEN[t.z])); return; }
     if (name === 'water') { if (ft.type !== 3) return; ps = polygons(ft.rings); if (J.s830) WFR_SACRED830.water(J, ps);   /* 830: the golf's stripes stop at the water */
-      for (i = 0; i < ps.length; i++) { if (J.feed) J.feed.water.push(feedPoly(t, J, ps[i], E, P['class'])); if (!WATER_SKIP[P['class']]) { lake(t, J, ps[i], E, ft.id); J.nW++; } } return; }
+      for (i = 0; i < ps.length; i++) { if (J.dry859 && WFR_WONDERS859.dry(J, locRing(t, J, ps[i].outer, E))) continue;   /* 859: a wonder that has its own pools */ if (J.feed) J.feed.water.push(feedPoly(t, J, ps[i], E, P['class'])); if (!WATER_SKIP[P['class']]) { lake(t, J, ps[i], E, ft.id); J.nW++; } } return; }
     if (name === 'place') { var pc = P['class'], nm = P['name:en'] || P.name_en || P.name; if (!PLACE_R[pc] || !nm || ft.type !== 1 || !ft.rings[0]) return; if (t.z === 9 && !(pc === 'city' || pc === 'town' || pc === 'island')) return;
       var g = llOf(t.z, t.x, t.y, ft.rings[0][0], ft.rings[0][1], E); if (ft.rings[0][0] < 0 || ft.rings[0][0] >= E || ft.rings[0][1] < 0 || ft.rings[0][1] >= E) return; J.places.push({ name: String(nm), cls: pc, rank: P.rank || 9, lat: g.lat, lon: g.lon }); return; }
     if (name === 'aeroway') { if (J.feed && J.feed.aeroway) { if (ft.type === 3) { ps = polygons(ft.rings); for (i = 0; i < ps.length; i++) J.feed.aeroway.push(feedPoly(t, J, ps[i], E, P['class'])); } else if (ft.type === 2) J.feed.aeroway.push(feedLine(t, ft.rings, E, P['class'], P['class'] === 'runway' ? 60 : 25)); } return; }   // 772a: pavement for the listeners (areas as polygons; a centre line with a DRAFT width: runway 60 m, taxiway 25 m)
@@ -230,7 +231,7 @@ window.WFR_FEATURES = (function () {
     if (t.z === 14 && J.fp) { var fx0 = 1e9, fx1 = -1e9, fz0 = 1e9, fz1 = -1e9; for (i = 0; i < n; i++) { fx0 = Math.min(fx0, outer[2 * i]); fx1 = Math.max(fx1, outer[2 * i]); fz0 = Math.min(fz0, outer[2 * i + 1]); fz1 = Math.max(fz1, outer[2 * i + 1]); } var po = poly.outer, pn = po.length / 2, clip = new Uint8Array(pn); for (i = 0; i < pn; i++) { var j8 = (i + pn - 1) % pn, xa = po[2 * j8], ya = po[2 * j8 + 1], xb = po[2 * i], yb = po[2 * i + 1]; clip[i] = (xa <= 0 && xb <= 0) || (xa >= E && xb >= E) || (ya <= 0 && yb <= 0) || (ya >= E && yb >= E) ? 1 : 0; }   /* an edge the tile's own cut made (both ends on or past its border): not a wall; the next tile's piece carries the house on */
       J.fp.push({ r: outer, clip: clip, x0: fx0, x1: fx1, z0: fz0, z1: fz1, bot: bot, top: top, gC: gC, cx: (fx0 + fx1) / 2, cz: (fz0 + fz1) / 2 }); }   /* 808: its footprint, for her feet and the lens */
     var sc830 = J.s830 ? WFR_SACRED830.atB(J, outer) : null;   /* 830: a house of prayer's own walls in its stone, no windows; a landmark rebuilt by hand drops the map's boxes (its footprint stays for her feet) */
-    if (sc830 === 'skip') { J.nB++; if (J.feed) J.feed.buildings.push({ h: h, minH: mh, id: id, rings: [poly.outer].concat(poly.holes).map(function (q) { var ll = new Float64Array(q.length); locRing(t, J, q, E, ll); return ll; }) }); return; }
+    if (sc830 === 'skip' || sc830 === 'gone') { J.nB++; if (J.feed && sc830 === 'skip') /* 859: a house cleared away leaves no shadow either */ J.feed.buildings.push({ h: h, minH: mh, id: id, rings: [poly.outer].concat(poly.holes).map(function (q) { var ll = new Float64Array(q.length); locRing(t, J, q, E, ll); return ll; }) }); return; }
     var rnd = hash((id | 0) ^ (Math.floor(gC * 7) | 0)), tall = h >= 60, col = tall ? GLASS[Math.floor(rnd * GLASS.length)] : WALLS[Math.floor(rnd * WALLS.length)], house = h <= 14 && Math.abs(area / 2) <= 600 && !mh;
     if (J.city) { WFR_CITY790.building(J, { rings: rings, area: area / 2, h: h, mh: mh, top: top, bot: bot, gC: gC, P: P, house: house, sacredCol: sc830 || null, id: pi ? (id | 0) ^ Math.imul(pi, 0x9E3779B1) : id, faces: triangulate(rings), tri: tri }, Out);   /* 790 A */
       J.nB++; if (J.feed) J.feed.buildings.push({ h: h, minH: mh, id: id, rings: [poly.outer].concat(poly.holes).map(function (q) { var ll = new Float64Array(q.length); locRing(t, J, q, E, ll); return ll; }) }); return; }
@@ -462,7 +463,7 @@ window.WFR_FEATURES = (function () {
         dj.i = q; if (q < n) break; if (dj.mv) { pa.needsUpdate = true; m.geometry.boundingSphere = null; m.geometry.boundingBox = null; D.uploads = (D.uploads || 0) + 1; }   /* its bounds made again when asked (a ray onto a re-laid street) */ dj.mv = 0; dj.mi++; dj.i = 0; }   // sent to the card once a mesh is laid, and only when a point moved
       if (dj.mi < t.meshes.length) break;
       if (t.city && t.meshes[0]) { var A = t.city, m0 = t.meshes[0], fx = m0.position.x, fz = m0.position.z, fk = m0.scale.x, a = dj.fi || 0;   // the street's lamps, trees and benches stand on it too
-        for (; a < A.length; a += 7) { var fy = Math.max(0, H0(fx + A[a + 1] * fk, fz + A[a + 3] * fk)); if (Math.abs(fy - A[a + 2]) > 0.05) { A[a + 2] = fy; dj.fm = 1; } D.furn++; if ((a & 1023) === 1022 && now() > deadline) { a += 7; break; } }
+        for (; a < A.length; a += 7) { var fy = Math.max(0, H0(fx + A[a + 1] * fk, fz + A[a + 3] * fk)) + (A[a] === 2 ? WFR_CITY790.C.LIFT_S : 0); if (Math.abs(fy - A[a + 2]) > 0.05) { A[a + 2] = fy; dj.fm = 1; } D.furn++; if ((a & 1023) === 1022 && now() > deadline) { a += 7; break; } }
         dj.fi = a; if (a < A.length) break; if (dj.fm && window.WFR_CITY790) WFR_CITY790.changed(); }   // gathered again only when one moved
       t.gsig = dj.sig; t.drape = null; D.jobs++; }
     D.msMax = Math.max(D.msMax, now() - t0);
@@ -513,13 +514,14 @@ window.WFR_FEATURES = (function () {
   }
   function lensOut808(cam, her) {   // a spring arm from her eyes out to the lens: the first wall on that line brings the lens in to just short of it
     if (window.WFR_SACRED831 && her && WFR_SACRED831.lensIn(cam, her)) { if (T && T.u && T.u.uEye) T.u.uEye.value.copy(cam); return true; }   /* 831: inside a room the lens stays inside its walls */
-    if (inside808() || !her) return false; var hx = her.x, hy = her.y + 0.5, hz = her.z, dx = cam.x - hx, dy = cam.y - hy, dz = cam.z - hz, L = Math.sqrt(dx * dx + dy * dy + dz * dz); if (L < 0.7) return false;
+    if (inside808() || !her) return false; var hx = her.x, hy = her.y + 0.5, hz = her.z, dx = cam.x - hx, dy = cam.y - hy, dz = cam.z - hz, L = Math.sqrt(dx * dx + dy * dy + dz * dz); if (L < 0.7 || L > 1000) return false;   /* 859: a lens left behind in another country while she is set down here is no arm of hers: walked in steps of 20 cm it froze the page for minutes */
     for (var s2 = 0.3; s2 <= L + 1e-6; s2 += 0.2) { var f2 = Math.min(1, s2 / L), x = hx + dx * f2, y = hy + dy * f2, z = hz + dz * f2;
       if (fpAt(x, y, z, 0.25, function (t, f, lx, lz) { var e5 = nearEdge(f.r, lx, lz, f.clip); return inPoly(f.r, lx, lz) || (e5 && e5.d < 0.25); })) { var k = Math.max(0.6, s2 - 0.25) / L; x = hx + dx * k; y = hy + dy * k; z = hz + dz * k; cam.set(x, y, z); if (T && T.u && T.u.uEye) T.u.uEye.value.set(x, y, z); stats.lens808 = (stats.lens808 || 0) + 1; return true; } }
     return false;
   }
   function update(cam, travel) {   // every travel frame, before the render; off the travel zone it hides what it shows (labels, credit)
     if (window.WFR_SACRED831 && T && T.on && cam) WFR_SACRED831.update(T, cam);   /* 831: the rooms placed at their spots, shown near her (cam: the camera's position) */
+    if (window.WFR_WONDERS859) WFR_WONDERS859.update(travel || T, cam);   /* 859: built, placed, shown and let go by how far off she is */
     if (!mats) return; hudTick820(); var t0 = now(); frameNo++;
     try {
       T = travel || T; if (!T || !T.on || !T.st || !T.f) { hideAll(); return; }
@@ -661,7 +663,8 @@ window.WFR_FEATURES = (function () {
      LAMPLIGHT   (859) at night every town street has a warm pool under each lamp, an even glow at the crossings and on the highways through a town, a
                  little spilling into the lanes off it and up the foot of the houses, and the lamps' heads shine. Every light stands where a lamp does.
      FURNITURE   street trees along the town streets in the season's colours (autumn: gold, amber, orange, rust; the tropics stay green; the south
-                 has its own season), lamps every ~32 m, a few benches and street-name posts. Instanced, near her only (trees 700 m, lamps 420 m).
+                 has its own season), lamps every ~32 m, a few benches and street-name posts. Instanced, near her only (trees 800 m, lamps 420 m). 859: within 480 m the trees are the countryside's own, the real
+                 place's kinds (street859 below; world-vegetation.js draws them); past that a tree is this file's own lump.
    HOW (the frames held): ONE new shader program (the city walls: the travel ground's own program plus the procedural facade; windows are
    arithmetic on the wall's metres, not geometry); the roads and roofs reuse the 'travel712feat' program (a map, vertex colours); the furniture
    reuses the vegetation's instanced program ('wfrveg1'), so 4 draws for all of it; the roads one draw per z14 tile. Classic is frozen: nothing
@@ -673,8 +676,8 @@ window.WFR_CITY790 = (function () {
     W: { minor: 7, service: 4.2, tertiary: 9, secondary: 12, primary: 14, trunk: 16, motorway: 18, busway: 8, raceway: 10 }, SIDE: { minor: 1.9, tertiary: 2.4, secondary: 2.8, primary: 3.2, busway: 2 },
     LIFT_S: 0.53, LIFT_A: 0.38,   /* 798: the sidewalk a 15 cm curb OVER the street (was 0.32: under it) */ SUB: 22,
     /* 859 the corners (DRAFT, his eye decides). ROUND the kerb's arc at a corner, metres, by street (two streets: the mean); ROUND_D the most kerb an arc may take from a corner; SAG how far an arc's straight pieces may cut inside it; SLIM a strip between two roadways narrower than this is road; STUMP a street that runs past another and stops this near its far kerb ends on it */
-    ROUND: { minor: 4, busway: 4, tertiary: 5, secondary: 6, primary: 6, trunk: 6, motorway: 6, raceway: 5 }, ROUND_D: 9, SAG: 0.075, SLIM: 0.5, STUMP: 3.5, PERIOD: 8, TREE_STEP: 11, TREE_S: 0.6, LAMP_STEP: 32, TREE_R: 600, LAMP_R: 420, BENCH_R: 300, MOVE: 40, AGL_MAX: 650,
-    CAP: { tree: 2400, lamp: 900, bench: 160, sign: 220 }, NIGHT_K: 0.8,
+    ROUND: { minor: 4, busway: 4, tertiary: 5, secondary: 6, primary: 6, trunk: 6, motorway: 6, raceway: 5 }, ROUND_D: 9, SAG: 0.075, SLIM: 0.5, STUMP: 3.5, PERIOD: 8, TREE_STEP: 11, TREE_S: 0.6, LAMP_STEP: 32, TREE_R: (window.WFR_SAFE853 ? window.WFR_SAFE853.v('city.TREE_R', 800) : 800),   /* 859: 600 -> 800 m; inside the vegetation's band (480 m) they are its own trees now */ LAMP_R: 420, BENCH_R: 300, MOVE: 40, AGL_MAX: 650,
+    CAP: { tree: 3000, lamp: 900, bench: 160, sign: 220 }, NIGHT_K: 0.8,
     /* 859 the lamplight (DRAFT, his eye decides). K how bright; POOL the pool's size (m2) and LONG how far it stretches along the street; IN the lens hangs that far in from the
        kerb; EVEN the crossings' and highways' glow, FAR the street's own average, where the pools blend from FAR0 to FAR1 m away; EASE the metres from a crossing's even light to
        the first full pool; SPILL how far it reaches into a lane with no lamps; WALL, WALL_H the wash at the foot of a wall, HOUSE a house's share of it (set back from the kerb); HEAD the lamps' own heads; LOW a lane lies that much
@@ -685,8 +688,8 @@ window.WFR_CITY790 = (function () {
   var INK = !HAS('noink'); C.INK = 0.7;   /* 790 A2: the ink on the walls' corners and tops ('noink' is the guard's control, sky790.js) */
   function on() { return !HAS('off') && (HAS('force') || !(window.WFR_DOOR && window.WFR_DOOR.classic)); }
   /* the guard's controls (localStorage 'wfr.city790'): 'off' the game before this unit; 'noroof' no pitched roofs; 'nofacade' plain walls (no windows, no
-     night glow); 'nostreet' the old road ribbons (no paint, sidewalks, crossings or furniture); 'nofurn' no trees, lamps or benches; 'nolamp' the streets unlit at night; 'old859' the corners and the map squares' borders as they were before 859; 'fat859' every point at its old sixty bytes; 'force' even in Classic */
-  var LAMPS = !HAS('nolamp') && !HAS('nostreet'), CORN = !HAS('old859') && !HAS('nostreet'), LEAN = !HAS('fat859');
+     night glow); 'nostreet' the old road ribbons (no paint, sidewalks, crossings or furniture); 'nofurn' no trees, lamps or benches; 'nolamp' the streets unlit at night; 'old859' the corners and the map squares' borders as they were before 859; 'fat859' every point at its old sixty bytes; 'lump859' every street tree this file's own green lump, near her too; 'noshade859' no shade on the streets; 'force' even in Classic */
+  var LAMPS = !HAS('nolamp') && !HAS('nostreet'), CORN = !HAS('old859') && !HAS('nostreet'), LEAN = !HAS('fat859'), SHADE9 = !HAS('noshade859');
   var st = { mode: MODE, built: 0, houses: 0, gables: 0, hips: 0, chimneys: 0, parapets: 0, boxes: 0, shops: 0, flat: 0, tagged: 0, seeded: 0, styles: [0, 0, 0, 0, 0, 0, 0],
     roads: 0, sidewalks: 0, xings: 0, cuts: 0, trees: 0, lamps: 0, benches: 0, signs: 0, gathers: 0, gatherMs: 0, gatherMax: 0, shown: { tree: 0, lamp: 0, bench: 0, sign: 0 }, night: 0, faults: [], season: null, lin: null,
     r838: { n: 0, pitched: 0, multi: 0, mansard: 0, hipblock: 0, detailed: 0, parapet: 0, bare: 0, items: 0 } };   /* 838: the near buildings' roofs, by kind */
@@ -792,6 +795,24 @@ window.WFR_CITY790 = (function () {
       sh.fragmentShader = 'varying vec4 vLp859;' + NL + fn + NL + sh.fragmentShader.replace(A, A + NL + far + NL + 'if ( uLamp859 > 0.0 && vLp859.w > -0.05 ) ' + add('vLp859', 1)); }
     else sh.fragmentShader = fn + NL + sh.fragmentShader.replace(A, A + NL + far + NL + 'if ( uLamp859 > 0.0 && vPh712t.z < -1.5 ) { float q859 = floor( vPh712t.y / 1024.0 ); ' + add('vec4( vPh712t.x * 0.25, ( vPh712t.y - q859 * 1024.0 - 512.0 ) / 32.0, q859 * 0.5, ( - 2.0 - vPh712t.z ) * 0.125 )', L.WALK) + ' }');
   }
+  /* 859 THE SHADE ON THE STREETS (row 773; Marth: "At least in lighting, shading"). world-bar761.js paints a map of the shade round her (each crown and each building swept along the sun, 224 m
+     across) and laid it on the ground with a sheet 0.2 m over it. A road lies 0.38 m over the ground and a sidewalk 0.53, so no street near her ever had any shade, and stripes of it where the
+     sheet rose through them. Now the sheet is drawn before the streets, and what the features lay on the ground (sidewalks, parks, paths, roads) reads the map itself, by the sheet's own sum and
+     at the sheet's own place: on the finished picture, after the tone curve and the haze. (Dec 17, tests/shade859.js S5: done before the curve, which lifts the darks, one shadow lay 1.25 times deeper on the grass than on the
+     sidewalk beside it in the morning, 1.33 at noon: a step along every edge.) Only the materials that say so (userData.shade859): a roof wears the same program and takes none. The lamps' light is not dimmed by a shadow: only
+     the share of a point's light that is not theirs is darkened. The control word 'noshade859' is the old way. */
+  function reads859() { return SHADE9 && on(); }
+  function shade859(sh, tag, m, u) {
+    if (!reads859() || (tag !== '' && tag !== 'feat')) return; var A = '#include <fog_fragment>', K = (window.WFR_BAR && WFR_BAR.C && WFR_BAR.C.UNDER) || [0.3, 0.6, 0.44], live = !!(m && m.userData && m.userData.shade859), f = function (x) { return (+x).toFixed(3); };
+    if (sh.fragmentShader.indexOf(A) < 0) { fault('shade859', 'the anchor is missing: ' + (tag || 'ground')); return; }
+    sh.uniforms.uBarTex859 = u.uBarTex; sh.uniforms.uBarC859 = live ? u.uBarC : u.uBarNo; sh.uniforms.uBarH859 = u.uBarHer; sh.uniforms.uBarU859 = u.uBarUK; if (live) st.shade859 = (st.shade859 || 0) + 1;
+    sh.fragmentShader = 'uniform sampler2D uBarTex859; uniform vec4 uBarC859; uniform vec4 uBarH859; uniform float uBarU859;' + NL + sh.fragmentShader.replace(A, [A,
+      'if ( uBarC859.w > 0.0 ) { vec2 u859 = ( vW712t - uBarC859.xy ) * uBarC859.z + 0.5; float e859 = 1.0 - smoothstep( 0.40, 0.5, max( abs( u859.x - 0.5 ), abs( u859.y - 0.5 ) ) );',
+      '  if ( e859 > 0.0 ) { vec4 t859 = texture2D( uBarTex859, u859 ); float o859 = 1.0 - t859.b * e859, s859 = t859.r * uBarC859.w * e859 * o859; vec2 h859 = ( vW712t - uBarH859.xy ) / uBarH859.z;',
+      '    s859 = 1.0 - ( 1.0 - s859 ) * ( 1.0 - uBarH859.w * exp( -dot( h859, h859 ) * 2.2 ) ); vec3 m859 = mix( vec3( 1.0 ), vec3( 0.36, 0.44, 0.52 ), s859 );',
+      tag === '' ? '    if ( vPh712t.z > -1.5 ) m859 *= mix( vec3( 1.0 ), vec3( ' + K.map(f).join(', ') + ' ), t859.g * e859 * o859 * uBarU859 * ( 1.0 - smoothstep( 0.28, 0.42, length( u859 - 0.5 ) ) ) );' : '',   /* the green floor between the blades: a park's, never a sidewalk's */
+      '    gl_FragColor.rgb *= mix( m859, vec3( 1.0 ), clamp( totalEmissiveRadiance / max( outgoingLight, vec3( 0.0001 ) ), 0.0, 1.0 ) ); } }'].join(NL));
+  }
   function lmp(o, k, t, a, hw, j) {   // the four numbers of point k: t metres along, a across, hw the half width (under 0: a lane, only what spills), j metres clear of any other street
     if (!LAMPS) return; var L = o.lp || (o.lp = []), x = Math.min(32000, Math.round(t * 4)), w = 2 + Math.round(Math.min(40, j) * 8), q = 4 * k; while (L.length < q) L.push(0);
     if (o.uv) { L[q] = x; L[q + 1] = Math.round(a * 32); L[q + 2] = Math.round(hw * 32); L[q + 3] = w; } else { L[q] = x; L[q + 1] = Math.round(hw * 2) * 1024 + 512 + Math.round(a * 32); L[q + 2] = -w; L[q + 3] = 0; } }
@@ -839,7 +860,7 @@ window.WFR_CITY790 = (function () {
     if (mats) return mats; THREE = three;
     try {
       var R = window.WFR_REALISM && WFR_REALISM.peek ? WFR_REALISM.peek() : null; lin = !!(R && R.enc === THREE.sRGBEncoding); st.lin = lin;
-      var walls = wallMaterial(THREE, TR, u), road = TR.makeMaterial(THREE, u, 'feat'); road.map = roadTex(); road.name = 'city790:roads'; road.polygonOffset = true; road.polygonOffsetFactor = -3; road.polygonOffsetUnits = -6;
+      var walls = wallMaterial(THREE, TR, u), road = TR.makeMaterial(THREE, u, 'feat'); road.map = roadTex(); road.name = 'city790:roads'; road.userData.shade859 = true;   /* 859 */ road.polygonOffset = true; road.polygonOffsetFactor = -3; road.polygonOffsetUnits = -6;
       ex.roof.map = roofTex(); ex.roof.needsUpdate = true;
       mats = { walls: walls, road: road }; return mats;
     } catch (e) { fault('materials', e); return null; }
@@ -1413,13 +1434,14 @@ window.WFR_CITY790 = (function () {
       [-1, 1].forEach(function (sg) { var tz = jv[0] + sg * (jv[2] + 1.6); if (tz < 1 || tz > len - 1) return; var cz9 = at(p, s, tz); if (edge859(E9, cz9[0], cz9[1]) < 0) return; zebra(J, Ro, cz9, hw, H, tz); st.xings++; }); }
     /* the furniture (town only): trees both sides, lamps alternating, a bench now and then on the avenues, a post at the corners */
     if (cls === 'service' || (!town && !(LAMPS && CORN && lit === 1))) return; var free = function (x, z) { return S.free(x, z) && (!CORN || (edge859(E9, x, z) >= 0 && !S.onRoad(x, z, li, true) && !tip9(S, x, z))); }, Fu = S.furn, hs = (C.SIDE[cls] || 1.8), stepT = cls === 'primary' ? C.TREE_STEP * 1.6 : C.TREE_STEP, seed = ((J.ax * 13 + J.az * 7) | 0) ^ (S.ri * 2654435761 | 0);
+    var su9 = hash(seed ^ 0x2f6e2b1);   /* 859: the street's own number: its trees are mostly one kind */
     if (town) for (t = stepT * 0.5; t < len; t += stepT) { if (++y9 % 16 === 0) yield; if (nearCut(cuts, t, 5, cmax)) continue; var a = at(p, s, t), dx = a[2][0], dz = a[2][1];
       for (var sg = -1; sg <= 1; sg += 2) { var r = hash(seed + ((t * 10) | 0) * 3 + sg); if (r < 0.18) continue; var off = hw + hs * C.TREE_S, x = a[0] - dz * off * sg, z = a[1] + dx * off * sg; if (!free(x, z)) continue;
-        Fu.push(0, x, Math.max(0, H(x, z)), z, r * 6.283, 0.8 + hash(seed ^ ((t * 7) | 0)) * 0.5, r); st.trees++; } }
+        Fu.push(0, x, Math.max(0, H(x, z)), z, su9, 0.8 + hash(seed ^ ((t * 7) | 0)) * 0.5, r); st.trees++; } }
     var k2 = 0, k9 = -1; for (t = C.LAMP_STEP * 0.4; t < len; t += C.LAMP_STEP) { k9++; if (++y9 % 16 === 0) yield; if (!(LAMPS && CORN) && nearCut(cuts, t, 3, cmax)) continue; var b = at(p, s, t); if (LAMPS && CORN && open9(b) < C.LAMP.EASE / 2) continue;   /* 859: a post stands wherever a pool of light does, clear of the crossings */
       var sg2 = ((CORN ? (k2++, k9) : k2++) & 1) ? 1 : -1,   /* 859: its side goes by its place along the street (it went by how many stood before it), so its light is under it */ o2 = hw + 0.45, lx2 = b[0] - b[2][1] * o2 * sg2, lz2 = b[1] + b[2][0] * o2 * sg2;
       if (!free(lx2, lz2)) continue; Fu.push(1, lx2, Math.max(0, H(lx2, lz2)), lz2, Math.atan2(b[2][0] * sg2, b[2][1] * sg2), 1, 0); st.lamps++;
-      if (town && (cls === 'primary' || cls === 'secondary' || cls === 'tertiary') && hash(seed + k2 * 101) < 0.22) { var bo = hw + hs * 0.7, bx = b[0] - b[2][1] * bo * -sg2, bz = b[1] + b[2][0] * bo * -sg2; if (free(bx, bz)) { Fu.push(2, bx, Math.max(0, H(bx, bz)), bz, Math.atan2(-b[2][1] * sg2, b[2][0] * sg2), 1, 0); st.benches++; } } }
+      if (town && (cls === 'primary' || cls === 'secondary' || cls === 'tertiary') && hash(seed + k2 * 101) < 0.22) { var bo = hw + hs * 0.7, bx = b[0] - b[2][1] * bo * -sg2, bz = b[1] + b[2][0] * bo * -sg2; if (free(bx, bz)) { Fu.push(2, bx, Math.max(0, H(bx, bz)) + C.LIFT_S /* 859: ON the sidewalk (it stood on the ground 0.53 m under it: only its back rail showed) */, bz, Math.atan2(-b[2][1] * sg2, b[2][0] * sg2), 1, 0); st.benches++; } } }
     if (town) for (i = 0; i < jvs.length; i++) { if (jvs[i][3] < 3 || jvs[i][1].post) continue; jvs[i][1].post = 1; var c0 = at(p, s, Math.max(0.5, Math.min(len - 0.5, jvs[i][0] + (jvs[i][0] < len / 2 ? 1 : -1) * (jvs[i][2] + 0.5)))), po = hw + 0.6, px2 = c0[0] - c0[2][1] * po, pz2 = c0[1] + c0[2][0] * po, n9 = V9 && near9(K, V9[0], jvs[i][0], jvs[i][0] < len / 2 ? 1 : -1); if (n9) { px2 = n9[0]; pz2 = n9[1]; }   /* 859: on the corner itself, a step behind its kerb */
       if (free(px2, pz2)) { Fu.push(3, px2, Math.max(0, H(px2, pz2)), pz2, Math.atan2(c0[2][0], -c0[2][1]), 1, 0); st.signs++; } }
   }
@@ -1474,15 +1496,17 @@ window.WFR_CITY790 = (function () {
       var R = window.WFR_REALISM; U.night.value = st.night = R && R.nightNow ? +R.nightNow() || 0 : 0; if (LAMPS) { U.lamp.value = st.night * C.LAMP.K; if (st.night !== headN && (Math.abs(st.night - headN) > 0.03 || st.night === 0 || st.night === 1)) heads859(st.night); }   /* 859 */
       if (!pool) { pool = makePool(group); if (!pool) return; }
       if (pool.meshes[0].parent !== group) pool.meshes.forEach(function (m) { group.add(m); });
+      now859.tiles = tiles; now859.n = frameNo; if (now859.low !== (agl < C.AGL_MAX)) { now859.low = agl < C.AGL_MAX; ver++; ver859++; }
       var moved = !lastAt || Math.hypot(cam.x - lastAt[0], cam.z - lastAt[1]) > C.MOVE || T.f !== lastAt[2];
       if (!moved && lastVer === ver) return;
       lastAt = [cam.x, cam.z, T.f]; lastVer = ver;
-      var cnt = [0, 0, 0, 0], RR = [C.TREE_R, C.LAMP_R, C.BENCH_R, C.BENCH_R], low = agl < C.AGL_MAX, W = window.WFR_WORLD, ll = W.toLatLon(T.f, cam.x, cam.z), pal = SEASON_PAL[seasonAt(ll.lat)] || SEASON_PAL.summer;
+      var cnt = [0, 0, 0, 0], RR = [C.TREE_R, C.LAMP_R, C.BENCH_R, C.BENCH_R], low = agl < C.AGL_MAX, W = window.WFR_WORLD, ll = W.toLatLon(T.f, cam.x, cam.z), pal = season859(ll.lat, ll.lon) || SEASON_PAL.summer, V9 = window.WFR_VEG && WFR_VEG.api && WFR_VEG.api(), h9 = V9 && V9.hole859 ? V9.hole859() : null;
       st.season = seasonAt(ll.lat);
       if (low && !HAS('nofurn')) tiles.forEach(function (t) { if (!t.city || t.state !== 'built' || !t.meshes.length || t.used !== frameNo) return; var m0 = t.meshes[0], px = m0.position.x, pz = m0.position.z, k = m0.scale.x, A = t.city;
         if (t.d > C.TREE_R + 200) return;
         for (var i = 0; i < A.length; i += 7) { var kind = A[i], x = px + A[i + 1] * k, z = pz + A[i + 3] * k, dx = x - cam.x, dz = z - cam.z; if (dx * dx + dz * dz > RR[kind] * RR[kind] || cnt[kind] >= pool.caps[kind]) continue;
-          pool.v.set(x, A[i + 2], z); pool.q.setFromAxisAngle(pool.up, A[i + 4]); var sc = A[i + 5]; pool.s.set(sc, sc * (kind === 0 ? 0.9 + A[i + 6] * 0.25 : 1), sc); pool.m4.compose(pool.v, pool.q, pool.s);
+          if (kind === 0 && h9 && h9.tiles.has(t) && (x - h9.x) * (x - h9.x) + (z - h9.z) * (z - h9.z) < h9.R2) continue;   /* 859: the vegetation draws this one */
+          pool.v.set(x, A[i + 2], z); pool.q.setFromAxisAngle(pool.up, kind === 0 ? A[i + 6] * 6.283 : A[i + 4]); var sc = A[i + 5]; pool.s.set(sc, sc * (kind === 0 ? 0.9 + A[i + 6] * 0.25 : 1), sc); pool.m4.compose(pool.v, pool.q, pool.s);
           var M = pool.meshes[kind]; M.setMatrixAt(cnt[kind], pool.m4);
           if (kind === 0) { pool.c.setHex(pal[Math.floor(A[i + 6] * pal.length) % pal.length]); if (lin) pool.c.convertSRGBToLinear(); } else if (kind === 1) pool.c.setRGB(head859[0], head859[1], head859[2]); else pool.c.setRGB(1, 1, 1);
           M.setColorAt(cnt[kind], pool.c); cnt[kind]++; } });
@@ -1491,10 +1515,24 @@ window.WFR_CITY790 = (function () {
     } catch (e) { fault('tick', e); }
     var ms = performance.now() - t0; st.gatherMs = +ms.toFixed(2); st.gatherMax = Math.max(st.gatherMax, ms);
   }
-  function changed() { ver++; }
+  function changed() { ver++; ver859++; }
+  /* 859 THE STREET TREES ARE THE COUNTRYSIDE'S (world-vegetation.js's street859 draws them, species802.js's street names them): here is where they stand, a few at a time. J is the asker's
+     own record (J.tiles: the tiles it was given from); put(x, the ground's height, z, the street's own number, the tree's, its size, how far off squared). True when all are given */
+  var now859 = { tiles: null, n: 0, low: false }, ver859 = 0;
+  function street859(J, x, z, R, ms, put) {
+    if (!J.L) { J.L = []; J.i = 0; J.n = 0; J.tiles = new Set(); if (now859.tiles && now859.low && mats && on() && !HAS('nofurn') && !HAS('lump859')) now859.tiles.forEach(function (t) { if (t.city && t.state === 'built' && t.meshes.length && t.used >= now859.n && t.d < R + 200) { J.L.push(t); J.tiles.add(t); } }); }
+    var t0 = performance.now(), R2 = R * R;
+    while (J.L.length) { var t = J.L[0], A = t.city, m0 = t.meshes[0], px, pz, k; if (!A || !m0) { J.tiles.delete(t); J.L.shift(); J.i = 0; continue; } px = m0.position.x; pz = m0.position.z; k = m0.scale.x;
+      for (var i = J.i; i < A.length; i += 7) { if (A[i] !== 0) continue; var X = px + A[i + 1] * k, Z = pz + A[i + 3] * k, d2 = (X - x) * (X - x) + (Z - z) * (Z - z); if (d2 >= R2) continue; put(X, A[i + 2], Z, A[i + 4], A[i + 6], A[i + 5], d2); if ((++J.n & 15) === 0 && performance.now() - t0 > ms) { J.i = i + 7; return false; } }
+      J.L.shift(); J.i = 0; }
+    return true;
+  }
+  /* the season's colours for a place's street trees, or null where they stay green: the warm lands (the tropics, the deserts, the Mediterranean, and nearer the line than 30 degrees), and every summer */
+  function season859(lat, lon) { var s = seasonAt(lat), S = window.WFR_SP802, k = S && S.climate ? S.climate(lat, lon) : ''; if (s === 'summer' || Math.abs(lat) < 30 || k.charAt(0) === 'A' || k === 'BWh' || k === 'BSh' || k.slice(0, 2) === 'Cs') return null; return SEASON_PAL[s] || null; }
+  function spring859() { try { return !!(window.WFR_SEASONS && WFR_SEASONS.season && WFR_SEASONS.season() === 'spring'); } catch (e) { return false; } }
   function restale(t) { return !!(mats && on() && t.z === 14 && ((t.detail790 === false && t.d < C.DETAIL_UP) || (t.detail790 === true && t.d > C.DETAIL_DOWN))); }   /* world-features asks: a far-built tile she now nears is rebuilt with its detail; 843: a near-built tile she has left (DETAIL_DOWN, past the build's DETAIL_D so it never flickers) is rebuilt plain, so the rooftops she flew over do not pile up in a phone's memory */
   function peek() { var o = JSON.parse(JSON.stringify(st)); o.on = on(); o.ink = INK; o.lamps = LAMPS; o.lampU = U.lamp.value; o.mats = !!mats; o.pool = pool ? { tris: pool.tris, counts: pool.meshes.map(function (m) { return m.count; }) } : null; return o; }
-  return { C: C, on: on, materials: materials, begin: begin, building: building, road: road, stepRoads: stepRoads, finishTile: finishTile, tick: tick, changed: changed, restale: restale, peek: peek, tagColour: tagColour, obb: obb, U: U, lit859: lit859, lean859: function () { return LEAN && on(); }, version: 1, r838: { on: ON838, region: region838, REG: REG838, plan: plan838 },
+  return { C: C, on: on, materials: materials, begin: begin, building: building, road: road, stepRoads: stepRoads, finishTile: finishTile, tick: tick, changed: changed, street859: street859, season859: season859, spring859: spring859, ver859: function () { return ver859; }, regather859: function () { ver++; }, restale: restale, peek: peek, tagColour: tagColour, obb: obb, U: U, lit859: lit859, shade859: shade859, reads859: reads859, lean859: function () { return LEAN && on(); }, version: 1, r838: { on: ON838, region: region838, REG: REG838, plan: plan838 },
     g830: { V: V, obb: obb, toLin: toLin, quadRoof: quadRoof, triRoof: triRoof } };   /* 830: the wall's own vertex and roof planes, for WFR_SACRED830 */
 })();
 
@@ -1580,12 +1618,12 @@ window.WFR_SACRED830 = (function () {
 
   /* ---------- the tile's lists (from world-features' emit, tile units) ---------- */
   var K0 = null;
-  function begin(J, t, K) { if (!on() || t.z !== 14) return null; K0 = K || K0; G = WFR_CITY790.g830; J.s830 = { pois: [], golf: [], sand: [], grass: [], water: [], tasks: null, ti: 0, t: t, skip: window.WFR_SACRED831 ? WFR_SACRED831.skips(J, t, K || K0) : null }; st.tiles++; return J.s830; }
+  function begin(J, t, K) { if (!on() || t.z !== 14) return null; K0 = K || K0; G = WFR_CITY790.g830; J.s830 = { pois: [], golf: [], sand: [], grass: [], water: [], tasks: null, ti: 0, t: t, skip: function (a) { return window.WFR_WONDERS859 ? WFR_WONDERS859.skips(J, t, K || K0, a) : a; }(window.WFR_SACRED831 ? WFR_SACRED831.skips(J, t, K || K0) : null) /* 859: and under the wonders */ }; st.tiles++; return J.s830; }
   var STONE = { maghreb: [0.93, 0.9, 0.84], ottoman: [0.86, 0.84, 0.79], persian: [0.82, 0.72, 0.56], mamluk: [0.82, 0.71, 0.53], arab: [0.95, 0.94, 0.9], mughal: [0.93, 0.92, 0.88], church: [0.84, 0.81, 0.74], synagogue: [0.88, 0.85, 0.78] };
   function atB(J, R) {   // a building as it is made: dropped (a hand-built landmark stands there), or worn in its house of prayer's stone, or as it was (null)
     var S = J.s830; if (!S) return null; var n = R.length / 2, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, i; for (i = 0; i < n; i++) { x0 = Math.min(x0, R[2 * i]); x1 = Math.max(x1, R[2 * i]); z0 = Math.min(z0, R[2 * i + 1]); z1 = Math.max(z1, R[2 * i + 1]); }
     var cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    if (S.skip) for (i = 0; i < S.skip.length; i++) { var k = S.skip[i], dx = cx - k.x, dz = cz - k.z, s = dx * k.ux + dz * k.uz, t = -dx * k.uz + dz * k.ux; if (Math.abs(s) <= k.hl && Math.abs(t) <= k.hw && (!k.minTop || true)) return 'skip'; }
+    if (S.skip) for (i = 0; i < S.skip.length; i++) { var k = S.skip[i], dx = cx - k.x, dz = cz - k.z, s = dx * k.ux + dz * k.uz, t = -dx * k.uz + dz * k.ux; if (Math.abs(s) <= k.hl && Math.abs(t) <= k.hw && (!k.minTop || true)) return k.gone ? 'gone' : 'skip'; }
     var a = (x1 - x0) * (z1 - z0);
     for (i = 0; i < S.pois.length; i++) { var p = S.pois[i]; if (p.x == null) continue; var inside = p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1 && inPoly(R, p.x, p.z), d = Math.hypot(cx - p.x, cz - p.z);
       if (p.k === 'dt') { if (inside && a < 1000 && p.ll && dtCountry(p.ll.lat, p.ll.lon)) return col([0.9, 0.82, 0.68]); continue; }   /* a drive-thru's own walls: a flat-roofed restaurant in warm render, not a house */
@@ -1787,6 +1825,7 @@ window.WFR_SACRED830 = (function () {
       if (!S.tasks) { S.tasks = []; var E = S.E || 4096, nm = 0, nd = 0;
         S.golf.slice(0, C.MAX_GOLF).forEach(function (g) { S.tasks.push({ k: 'golf', g: g }); });
         if (window.WFR_SACRED831) WFR_SACRED831.tasks(J, t, K, S.tasks);   /* 831: the hand-built landmarks whose middle is in this tile */
+        if (window.WFR_WONDERS859) WFR_WONDERS859.tasks(J, t, K);   /* 859: the wonders' own walls for her feet and wings, in place of the map's */
         S.pois.slice().sort(function (a, b) { return (a.rank || 999) - (b.rank || 999); }).forEach(function (p) { if (p.x == null)   /* the map's most important first (its rank): a city tile of a hundred mosques dresses its great ones */ { var q = K.locRing(t, J, [p.px, p.py], E); p.x = q[0]; p.z = q[1]; p.ll = K.llOf(t, p.px, p.py, E); } var ll = p.ll;
           if (p.k === 'mosque' && nm < C.MAX_MOSQUES) { nm++; S.tasks.push({ k: 'mosque', p: p }); } else if (p.k === 'dt' && nd < C.MAX_DT) { var c = dtCountry(ll.lat, ll.lon); if (c) { nd++; S.tasks.push({ k: 'dt', p: p, c: c }); } }
           else if (p.k !== 'dt' && window.WFR_SACRED831 && WFR_SACRED831.want(p)) S.tasks.push({ k: 'w831', p: p }); }); }

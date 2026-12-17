@@ -46,6 +46,17 @@
      MUL   [WP] Acacia aneura, mulga, ~20% of Australia: https://en.wikipedia.org/wiki/Acacia_aneura
      SAG   (Nov 15, at the wiring; NOT fetched, the range as commonly known, DRAFT) Carnegiea gigantea, the saguaro: the Sonoran Desert only (southern
            Arizona, Sonora, a sliver of SE California), on the low desert below ~1,200 m. A box here, not a map: 26-35.2 N, 115.6-109 W, hot desert or steppe.
+     THE STREETS (board 859, Su 45, read Dec 16 2026):
+     JUF   CityAdapt Jamaica, Guidelines for Urban Forestry (S. Spence, June 2024), table 3: the trees named for Jamaica's streetscapes, verges and medians, with
+           their grown sizes (West Indian mahogany 6-7.5 m, yellow poinciana 4.5-6 m, blue mahoe, yellow poui 4.5-6.6 m):
+           https://www.forestry.gov.jm/resourcedocs/Guidelines_on_Urban_and_Peri-urban_Forestry_in_Jamaica_CityAdapt_Guidelines.pdf
+     JPT   Forestry Department, Jamaica's Parish Trees: the yellow poui is Kingston's, golden in bloom; the West Indian mahogany St Andrew's (it names no month for
+           the bloom: the spring is a DRAFT, not fetched): https://www.forestry.gov.jm/resourcedocs/Jamaica_s_Parish_Trees.pdf
+     PBS   N. Masters, A Brief History of Palm Trees in Southern California: Mexican fan palms 40-50 ft apart along ~150 miles of boulevards, 25,000 palms in 1931:
+           https://pbssocal.org/shows/lost-la/a-brief-history-of-palm-trees-in-southern-california
+     PZZ   Paris Zigzag: planes, horse chestnuts and limes lead Paris's streets (read in a search's summary):
+           https://www.pariszigzag.fr/secret/histoire-insolite-paris/quels-arbres-peuplent-nos-rues-parisiennes
+     The rest of street()'s lists are as commonly known, NOT fetched, DRAFT.
    Where none of the named regions applies (South America, Asia, most of Africa), the mix is CLIMATE-GENERIC (tropical broadleaf, temperate
    broadleaf and pine, boreal conifer and birch by the Koppen class): shapes, not species claims. */
 window.WFR_SP802 = (function () {
@@ -113,6 +124,12 @@ window.WFR_SP802 = (function () {
     /* 51 */ ['coconut palm (upright)', 'Cocos nucifera', 'palm2', 'palm', 18, 1, [1, 1, 1], 'A&R PRO ECO'],
     /* 52 */ ['wet limestone forest', 'Brosimum alicastrum (breadnut), Terminalia latifolia, Cedrela odorata', 'tropic2', 'crown', 20, 1.05, [0.84, 0.92, 0.88], 'A&R'],
     /* 53 */ ['saguaro', 'Carnegiea gigantea (the Sonoran Desert: southern Arizona, Sonora, the edge of California)', 'cactus', 'cone', 10, 1, [1, 1, 1], 'SAG'],   // 802 wiring (Nov 15)
+    /* 859: what towns plant along their streets and no forest here grows (street() below; their heights are a street tree's) */
+    /* 54 */ ['plane', 'Platanus x hispanica', 'maple', 'crown', 9.5, 1.05, [1.08, 1.08, 0.9], 'PZZ'],
+    /* 55 */ ['street oak', 'Quercus palustris / rubra / ilex (the forest oak\'s trunk is too stout for a sidewalk)', 'maple', 'crown', 9, 0.95, [0.88, 0.94, 0.9], 'DRAFT'],
+    /* 56 */ ['yellow poui', 'Handroanthus serratifolius (Tabebuia serratifolia)', 'tropic', 'crown', 6.2, 1, [1.04, 1.06, 0.88], 'JUF JPT'],
+    /* 57 */ ['yellow poinciana', 'Peltophorum pterocarpum', 'tropic', 'crown', 5.6, 0.8, [1.12, 1.12, 0.84], 'JUF'],
+    /* 58 */ ['Mexican fan palm', 'Washingtonia robusta', 'palm2', 'palm', 18, 0.72, [0.94, 1, 0.9], 'PBS'],
   ];
   var S = {}; SP.forEach(function (r, i) { S[r[0]] = i; });
   var GEO = SP.map(function (r) { return G[r[2]]; }), MID = SP.map(function (r) { return MD[r[3]]; }), HT = SP.map(function (r) { return r[4]; }), WF = SP.map(function (r) { return r[5]; }), TINT = SP.map(function (r) { return r[6]; });
@@ -233,6 +250,29 @@ window.WFR_SP802 = (function () {
     if (K0 === 'C') return k.charAt(1) === 'w' ? pick(u, [0, 0.3, 3, 0.35, S['tropical broadleaf'], 0.35]) : pick(u, [3, 0.45, S['maple'], 0.15, 0, 0.25, 4, 0.15]);
     if (K0 === 'D') return k === 'Dfc' || k === 'Dwc' || k === 'Dfd' || k === 'Dwd' ? pick(u, [S['spruce'], 0.3, S['tamarack'], 0.25, 0, 0.25, 4, 0.2]) : pick(u, [0, 0.3, S['spruce'], 0.25, 4, 0.2, 3, 0.15, S['maple'], 0.1]);
     return u < 0.5 ? 3 : 0;
+  }
+  /* 859 THE STREET'S TREE (Su 45, Dec 16 2026; Marth: "i want it to look and play like a bigger gta"): what a town plants along its sidewalks, a species code, or -1 (ice and
+     tundra). Asked by world-vegetation.js's street859 with the STREET's own number u, so a street's trees are mostly one kind. TALL: a street tree's height when grown
+     (metres; Jamaica's from JUF). SHEDS: the kinds whose crowns turn with the seasons; every other stays green. BLOOM: gold in the spring. */
+  var TALL = { maple: 9, beech: 9, birch: 8, aspen: 8.5, plane: 9.5, 'street oak': 9, spruce: 8, 'coconut palm': 9, 'coconut palm (upright)': 11, 'royal palm': 12, 'thatch palm': 5.5, 'cabbage palmetto': 8, 'Mexican fan palm': 17, palm: 9.5,
+    mango: 7, mahogany: 7.2, 'blue mahoe': 8, 'sea grape': 4, 'yellow poui': 6.2, 'yellow poinciana': 5.6, 'tropical broadleaf': 8, 'live oak': 8, olive: 4.8, 'Mediterranean cypress': 9, 'stone pine': 9, acacia: 6, eucalyptus: 10 }, TALLS = [], SHEDS = [], BLOOM = 56;
+  SP.forEach(function (r, i) { TALLS[i] = TALL[r[0]] || 0; SHEDS[i] = /^(maple|beech|birch|aspen|plane|street oak)$/.test(r[0]); });
+  function street(lat, lon, h, sea, u) {
+    var k = climate(lat, lon), K0 = k.charAt(0), sd = sea == null ? Infinity : sea, al = Math.abs(lat), shore = sd <= 200 && h < 14;
+    if (k === 'EF' || k === 'ET') return -1;
+    if (inBox(lat, lon, 17.6, 18.6, -78.45, -76.15)) return shore ? pick(u, [S['coconut palm (upright)'], 0.34, S['coconut palm'], 0.22, S['royal palm'], 0.2, S['sea grape'], 0.1, S['yellow poinciana'], 0.14])   // Jamaica's waterfronts
+      : pick(u, [S['mahogany'], 0.32, S['yellow poui'], 0.2, S['yellow poinciana'], 0.14, S['blue mahoe'], 0.12, S['royal palm'], 0.1, S['mango'], 0.06, S['thatch palm'], 0.06]);   // JUF, JPT
+    if (inBox(lat, lon, 24.4, 27.5, -82.5, -79.5)) return pick(u, [S['royal palm'], shore ? 0.2 : 0.28, S['coconut palm (upright)'], shore ? 0.4 : 0.1, S['cabbage palmetto'], 0.2, S['live oak'], 0.24, S['mahogany'], 0.16]);   // South Florida
+    if (inBox(lat, lon, 32.4, 34.9, -119.8, -116.4)) return pick(u, [S['Mexican fan palm'], 0.5, S['palm'], 0.12, S['live oak'], 0.14, S['eucalyptus'], 0.12, S['plane'], 0.12]);   // Los Angeles and round it (PBS)
+    if (inBox(lat, lon, -45, -10, 112, 155)) return pick(u, [S['eucalyptus'], 0.4, S['plane'], al > 27 ? 0.35 : 0, S['tropical broadleaf'], 0.25]);   // Australia
+    if (K0 === 'A') return pick(u, shore ? [S['coconut palm (upright)'], 0.4, S['palm'], 0.2, S['tropical broadleaf'], 0.4] : [S['tropical broadleaf'], 0.5, S['mahogany'], 0.16, S['yellow poinciana'], 0.14, S['palm'], 0.2]);
+    if (k === 'BWh' || k === 'BSh') return pick(u, [S['palm'], 0.45, S['acacia'], 0.3, S['tropical broadleaf'], 0.25]);
+    if (al < 23.5) return pick(u, [S['tropical broadleaf'], 0.46, S['eucalyptus'], 0.2, S['yellow poinciana'], 0.16, S['palm'], 0.1, S['acacia'], 0.08]);   // the tropics' high towns (Nairobi, Mexico City, Quito): never the north's maples
+    if (K0 === 'C' && k.charAt(1) === 's') return pick(u, [S['plane'], 0.42, S['street oak'], 0.16, S['olive'], 0.14, S['stone pine'], 0.14, S['Mediterranean cypress'], 0.06, S['palm'], shore ? 0.3 : 0.08]);
+    if (K0 === 'C' && al < 34) return lon < -50 && lat > 0 ? pick(u, [S['live oak'], 0.45, S['maple'], 0.2, S['street oak'], 0.2, S['cabbage palmetto'], sd < 3000 ? 0.4 : 0]) : pick(u, [S['plane'], 0.36, S['tropical broadleaf'], 0.42, S['maple'], 0.22]);
+    if (k === 'Dfc' || k === 'Dfd' || k === 'Dwc' || k === 'Dwd' || k === 'Cfc') return pick(u, [S['birch'], 0.5, S['aspen'], 0.3, S['spruce'], 0.2]);
+    if (lon < -30) return pick(u, [S['maple'], 0.36, S['street oak'], 0.26, S['plane'], 0.24, S['birch'], 0.14]);   // the Americas' temperate towns
+    return pick(u, [S['plane'], 0.42, S['maple'], 0.22, S['beech'], 0.14, S['street oak'], 0.12, S['birch'], 0.1]);   // Europe's and Asia's
   }
   /* the height (metres, before the jitter): the species' own, by the class (an orchard's, a scrub's smaller) and near the tree line */
   function height(spc, cls, lat, h) {
@@ -510,5 +550,6 @@ window.WFR_SP802 = (function () {
   function pickCounted(lat, lon, h, cls, sea, u, leaf) { var s = kindFor802(lat, lon, h, cls, sea, u, leaf); if (s >= 0) counts[s]++; return s; }
   return { version: 1, SP: SP, S: S, GEOS: GEOS, MIDS: MIDS, RK: RK, GEO: GEO, MID: MID, HT: HT, W: WF, KGN: KGN,
     kindFor802: kindFor802, pick: pickCounted, dens: dens, height: height, needsSea: needsSea, seaDist: seaDist, sea: SEA, colour: colour, climate: climate, last: last,
+    street: street, tall: TALLS, sheds: SHEDS, BLOOM: BLOOM,   /* 859 */
     build: build, buildMid: buildMid, counts: counts, nameOf: function (s) { return SP[s] ? SP[s][0] : String(s); } };
 })();
