@@ -34,7 +34,7 @@
 window.WFR_LIFE790 = (function () {
   'use strict';
   var C = { LAYER: 7, NEAR: 1.02, REFRESH: 0.5, GRID: 8, ACT_R: 760, DROP_R: 960, P_ON: 480, P_OFF: 600, NEW_CELLS: 4, SPAWNS: 40, INGEST_MS: 2.5, TARGET_EVERY: 15,
-    P_R: 420, P_NEAR: 140, C_R: 760, C_NEAR: 220, T_R: 1400, F_R: 300, W_R: 1100, AGENTS: 1500, H_EVERY: 3, H_BUDGET: 1500, STEP: 25, CELL_CAP: { walk: 34, car: 34 },
+    P_R: 420, P_NEAR: 140, C_R: 760, C_NEAR: 220, T_R: 1400, F_R: 300, W_R: 1100, AGENTS: 1500, H_EVERY: 3, H_BUDGET: 1500, STEP: 25, CELL_CAP: { walk: 110, car: 80 },
     CAP: { personN: 240, personF: 420, prop: 12, dog: 48, car: 180, carF: 240, bus: 20, tram: 36, train: 48, sail: 12, motor: 12, ferry: 3, pigeon: 300, gull: 72, duck: 40, cart: 24 },   /* 830: the golf carts */
     SCALE: { pigeon: 1.7, gull: 1.4, duck: 1.4, person: 1.12, personFar: 1.3 },   /* a little larger than life, so a figure reads from her height (DRAFT) */
     SCATTER: { R: 30, AGL: 75, R3: 14, AIR: [9, 14], GULL_R: 26 },
@@ -45,6 +45,14 @@ window.WFR_LIFE790 = (function () {
        it gives up and fades, CREEP and EASY m/s (round her, and by her). All DRAFT, unmeasured on her phone. */
     SIGNAL: { CYCLE: 40, RED: 21, AMBER: 3, LINE: 5.4 }, LAMP: { ON: true, R: [260, 190, 130, 90], CAP: [64, 40, 24, 12], SCALE: 1.2, BACK: [-0.4, 0.8, 2, 3.4, -1.6] },
     HER: { ON: true, SIDE: 1.25, WALK: 0.45, GAP: 4.5, MIN: 1.6, ROUND: 4.5, WAIT: 8, CREEP: 3.4, EASY: 6 },
+    /* 859 THE THICK OF THE STREET (weigh859 and what follows it, below). As many cars and people in all as before, or fewer, but their share falls with the distance from HER. CARS: how many times its old share a road
+       carries [in the thick of it, far from her, and what a tall heart of a town adds to the first]; WALKERS the same [main street, side street], each [thick, far], for a tall heart (houses over TALL m), any other
+       heart, and where people live. LAND: how much of the gathering the land takes (the country none). MAIN, SIDE, WALK, WALKSIDE: the rings, metres from her: the thick is whole within the first and gone at the second
+       (a side street's are smaller: houses hide it). It reaches AHEAD s of her flight on (REACH m at most) and thins out as she climbs from AGL[0] to AGL[1] m: from high up a town is seen whole. SIGHT: nearer to her
+       eye than this nobody comes or goes where she could see it. STEP: how much of it each detail step of her phone keeps. MOST: cars and walkers in all, by those steps. DRAFT, unmeasured on her phone. */
+    GATHER: { ON: true, CARS: { motorway: [1.4, 0.8, 0], trunk: [1.8, 1, 0], primary: [3.4, 1, 0], secondary: [4.3, 1, 0], tertiary: [4, 0.8, 0], minor: [1.4, 0.4, 1], busway: [1, 0.6, 0] },
+      WALKERS: { HEART: [[8, 0.9], [2, 0.35]], TOWN: [[6, 0.9], [0.9, 0.4]], HOMES: [[3, 0.8], [1.7, 0.7]] }, TALL: 45, LAND: { core: 1, res: 0.5, ind: 0.5, park: 0.6, none: 0 },
+      MAIN: [250, 430], SIDE: [120, 250], WALK: [180, 330], WALKSIDE: [100, 220], AHEAD: 4, REACH: 130, AGL: [150, 420], SIGHT: 190, STEP: [1, 1, 0.6, 0.35], MOST: { car: [360, 360, 260, 190], man: [430, 430, 320, 230] }, OVER: [3, 0.9], LOW: 0.2 } /* LOW, Dec 24: how much of the thick of its cars a town without tall houses keeps: Kingston's junctions could not clear more (a car stood 129 s with a queue behind it). OVER: by day and by night, how many times the hour's own number (evenly spread) there may be in all: at night the caps never bit, and the thick of it was simply more, three times as many at 4 am */,
     /* 859: the light a car lays on the road at night (beam859 below), metres: LONG how far ahead it reaches, WIDE half its width, BACK the red behind it (how far, half its width), UP how far over the road it lies, TOEYE the share
        of the way to her eye it is moved, so a road that is not quite flat never cuts it. K how strong it is on its middle line, RED the tail lights', rolling and braking (or standing), FAR how much stronger both are from FROM metres to FROM + 260 (from high up a street is a string of lights); OVER how much of the paint under it
        it covers (0 only adds light, 1 hides it); HEAD and TAIL their colours on the screen; R how near her a car must be, by her phone's detail step. DRAFT, his eye decides. */
@@ -59,7 +67,7 @@ window.WFR_LIFE790 = (function () {
     FOOT: { ON: true, KERB: 0.78, TREE: 0.42, TIN: 0.36, EDGE: 0.1, WALL: 0.28, LOOK: 1.5, SLIDE: 0.9, STEP: 1.5, UP: 0.02, CORNER: 5, GLIDE: 1.6, TURN: 6 } };
   var D2R = Math.PI / 180;
   var X = null, st = { inited: false, enabled: true, fault: null, why: null, mode: 'off', t: 0, frame: 0, acc: 0, tgAcc: 0, tgtAcc: 0, f: null, ep: 0, tiles: new Map(), queue: [], cells: new Map(), agents: [], flocks: [], loops: [],
-    lists: {}, mesh: {}, U: null, ids: 0, byId: new Map(), ms: [], msMax: 0, placeMs: 0, ingestMs: 0, ingestMax: 0, tilesIn: 0, scatters: 0, gullVeers: 0, lastScatter: null, refMax: 0, placeMax: 0, hooked: false, her: null, hour: 10, night: 0, spawned: 0, hBudget: 0, listenFault: null, hookFault: null, lanes: new Map(), lit: [], litNew: false, litEp: -1, litT: 0 };   /* 859: lit, the posts drawn now */
+    lists: {}, mesh: {}, U: null, ids: 0, byId: new Map(), ms: [], msMax: 0, placeMs: 0, ingestMs: 0, ingestMax: 0, tilesIn: 0, scatters: 0, gullVeers: 0, lastScatter: null, refMax: 0, placeMax: 0, hooked: false, her: null, hour: 10, night: 0, spawned: 0, hBudget: 0, listenFault: null, hookFault: null, lanes: new Map(), lit: [], litNew: false, litEp: -1, litT: 0, vx9: 0, vz9: 0, sp9: 0, vt9: 0, half9: 0, lv9: 0, pv9: -1, pe9: -1, pf9: -9, close9: [], cx9: 0, cz9: 0, ce9: -1, ll9: null, wake9: [], nBus: 0, wantBus: 0, agl: 0 };   /* 859: lit, the posts drawn now */
 
   /* ---------- seeds (world-animals.js's: the same place gives the same life, on every visit and every phone) ---------- */
   function hash(s) { var h = 2166136261 >>> 0; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
@@ -294,7 +302,7 @@ window.WFR_LIFE790 = (function () {
   function Tile(z, x, y, feed) {
     var b = tileBounds(z, x, y); this.key = z + '/' + x + '/' + y; this.z = z; this.x = x; this.y = y; this.feed = feed; this.lat = (b.lat0 + b.lat1) / 2; this.lon = (b.lon0 + b.lon1) / 2; this.KX = 111320 * Math.cos(this.lat * D2R);
     this.x0 = (b.lon0 - this.lon) * this.KX; this.x1 = (b.lon1 - this.lon) * this.KX; this.z0 = (this.lat - b.lat1) * KY; this.z1 = (this.lat - b.lat0) * KY; this.cw = (this.x1 - this.x0) / C.GRID; this.ch = (this.z1 - this.z0) / C.GRID;
-    this.paths = []; this.bgrid = new Map(); this.grid = new Map(); this.rgrid = new Map(); this.jmap = new Map(); this.lu = []; this.park = []; this.water = []; this.pois = []; this.nb = new Int16Array(C.GRID * C.GRID); this.hmax = new Float32Array(C.GRID * C.GRID);
+    this.paths = []; this.bgrid = grid9(); this.grid = grid9(); this.rgrid = grid9(); this.jmap = new Map(); this.lu = []; this.park = []; this.water = []; this.pois = []; this.nb = new Int16Array(C.GRID * C.GRID); this.hmax = new Float32Array(C.GRID * C.GRID);
     this.cells = null; this.ready = false; this.phase = 0; this.i = 0; this.j = 0; this.A = null; this.left = inBoxes(LEFT, this.lat, this.lon); this.skins = skins(this.lat, this.lon); this.reg = window.WFR_SACRED830 ? WFR_SACRED830.region(this.lat, this.lon) : null; this.golf = []; this.greens = []; this.dts = []; this.meet = new Map(); this.nodes = null; this.lit = []; this.lamps = []; this.sgrid = new Map(); this.tiny = []; this.odd9 = []; this.toronto = torontoish(this.lat, this.lon); this.r = rng(hash('life790/' + this.key));
     var rr = rng(hash('life790c/' + Math.round(this.lat * 4) + '/' + Math.round(this.lon * 4))); this.tram = this.toronto ? TRAMS[0] : pick(rr, TRAMS); this.train = pick(rr, TRAINS); this.bus = this.toronto ? BUSES[0] : pick(rr, BUSES); this.taxi = this.lat > 25 && this.lat < 50 && this.lon < -60 ? 0.08 : 0.03;
   }
@@ -305,7 +313,9 @@ window.WFR_LIFE790 = (function () {
     var A = { ep: st.ep, ox: o.x, oz: o.z, a: (e.x - o.x) / kx, c: (e.z - o.z) / kx, b: (s.x - o.x) / ky, d: (s.z - o.z) / ky }; A.det = A.a * A.d - A.b * A.c; this.A = A; return A; };
   Tile.prototype.her = function () {   // her place in this tile's metres (once a frame)
     if (this.hf === st.frame && this.hep === st.ep) return this.hm; var A = this.anchor(), P = X.S.pos, dx = P.x - A.ox, dz = P.z - A.oz; this.hm = this.hm || [0, 0]; this.hm[0] = (A.d * dx - A.b * dz) / A.det; this.hm[1] = (-A.c * dx + A.a * dz) / A.det; this.hf = st.frame; this.hep = st.ep; return this.hm; };
-  function gkey(mx, mz, s) { return Math.floor(mx / s) + ',' + Math.floor(mz / s); }
+  function ikey(gx, gz) { return (gx + 2048) * 4096 + gz + 2048; }   /* 859: a square of a grid as one whole number; as text it was made anew for every look */
+  var get9 = Map.prototype.get; function grid9() { var M = new Map(); M.get = function (k) { if (typeof k === 'string') { var i = k.indexOf(','); k = ikey(+k.slice(0, i), +k.slice(i + 1)); } return get9.call(M, k); }; return M; }   // and whoever still asks by text (world-quests.js, for the neighbours' spots) is answered as before
+  function gkey(mx, mz, s) { return ikey(Math.floor(mx / s), Math.floor(mz / s)); }
   var GS = 25;
   function mkPath(T, ll, cls, w, kind) {
     var n = ll.length / 2; if (n < 2) return null; var pts = [], cum = [], ov = [], q = [0, 0], px = null, pz = null, L = 0, i;
@@ -314,13 +324,13 @@ window.WFR_LIFE790 = (function () {
       pts.push(x, z); cum.push(L); ov.push(pts.length / 2 - 1); px = x; pz = z; }
     if (L < 12 || pts.length < 4) return null;
     var P = { id: ++st.ids, T: T, cls: cls, w: w, kind: kind, m: new Float32Array(pts), cum: new Float32Array(cum), len: L, ov: ov, hy: null, hT: -1e9, junc: null, jax: null, stops: null, dirOnly: 0, cells: null, act: false, nAg: 0,
-      jph: null, jst: null, jl: null, hw: 0, hF: -1, hs: 0, hl: 0, h0: 0, h1: 0, rF: -9, rs: 0, rd: 0, xs: null, lay: null, mt: null };   /* 859: junc its lights' stations, jph their phase, jst where a nose waits, jax each way's turn; hs and hl, her station and her side of it */
+      jph: null, jst: null, jl: null, hw: 0, hF: -1, hs: 0, hl: 0, h0: 0, h1: 0, rF: -9, rs: 0, rd: 0, xs: null, lay: null, mt: null, nl: 0, t9: 0, un9: null };   /* 859: nl its lanes each way, t9 a streetcar runs in it, un9 its crossings with no lights. junc its lights' stations, jph their phase, jst where a nose waits, jax each way's turn; hs and hl, her station and her side of it */
     return P;
   }
   function indexSegs(G, P) { for (var k = 0; k + 1 < P.cum.length; k++) { var x = (P.m[2 * k] + P.m[2 * k + 2]) / 2, z = (P.m[2 * k + 1] + P.m[2 * k + 3]) / 2, key = gkey(x, z, GS), L = G.get(key); if (!L) G.set(key, L = []); L.push(P, k); } }
   function nearSeg(G, x, z, rad, test) {   // the nearest segment to a point in a tile's grid: { P, k, d, t, tx, tz }
     var best = null, bd = rad * rad, gx = Math.floor(x / GS), gz = Math.floor(z / GS);
-    for (var a = -1; a <= 1; a++) for (var c = -1; c <= 1; c++) { var L = G.get((gx + a) + ',' + (gz + c)); if (!L) continue;
+    for (var a = -1; a <= 1; a++) for (var c = -1; c <= 1; c++) { var L = G.get(ikey(gx + a, gz + c)); if (!L) continue;
       for (var q = 0; q < L.length; q += 2) { var P = L[q], k = L[q + 1]; if (test && !test(P)) continue; var x0 = P.m[2 * k], z0 = P.m[2 * k + 1], ex = P.m[2 * k + 2] - x0, ez = P.m[2 * k + 3] - z0, l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - x0) * ex + (z - z0) * ez) / l2)), dx = x0 + ex * t - x, dz = z0 + ez * t - z, d2 = dx * dx + dz * dz;
         if (d2 < bd) { bd = d2; var l = Math.sqrt(l2); best = { P: P, k: k, d: Math.sqrt(d2), t: t, tx: ex / l, tz: ez / l, vx: x - (x0 + ex * t), vz: z - (z0 + ez * t) }; } } }
     return best;
@@ -330,8 +340,8 @@ window.WFR_LIFE790 = (function () {
   function inRing(r, x, z) { var c = false, n = r.length / 2; for (var i = 0, j = n - 1; i < n; j = i++) { var xi = r[2 * i], zi = r[2 * i + 1], xj = r[2 * j], zj = r[2 * j + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; }
   function inPoly(p, x, z) { if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1 || !inRing(p.rings[0], x, z)) return false; for (var h = 1; h < p.rings.length; h++) if (inRing(p.rings[h], x, z)) return false; return true; }
   var BS = 30;
-  function addB(T, p) { if (p.area < 12) return; for (var gx = Math.floor(p.x0 / BS); gx <= Math.floor(p.x1 / BS); gx++) for (var gz = Math.floor(p.z0 / BS); gz <= Math.floor(p.z1 / BS); gz++) { var k = gx + ',' + gz, L = T.bgrid.get(k); if (!L) T.bgrid.set(k, L = []); L.push(p); } }
-  function inB(T, x, z) { var L = T.bgrid.get(Math.floor(x / BS) + ',' + Math.floor(z / BS)); if (!L) return false; for (var i = 0; i < L.length; i++) if (inPoly(L[i], x, z)) return true; return false; }   /* inside a building's footprint (no one stands in a wall) */
+  function addB(T, p) { if (p.area < 12) return; for (var gx = Math.floor(p.x0 / BS); gx <= Math.floor(p.x1 / BS); gx++) for (var gz = Math.floor(p.z0 / BS); gz <= Math.floor(p.z1 / BS); gz++) { var k = ikey(gx, gz), L = T.bgrid.get(k); if (!L) T.bgrid.set(k, L = []); L.push(p); } }
+  function inB(T, x, z) { var L = T.bgrid.get(ikey(Math.floor(x / BS), Math.floor(z / BS))); if (!L) return false; for (var i = 0; i < L.length; i++) if (inPoly(L[i], x, z)) return true; return false; }   /* inside a building's footprint (no one stands in a wall) */
   function polyAt(L, x, z) { for (var i = 0; i < L.length; i++) if (inPoly(L[i], x, z)) return L[i]; return null; }
 
   /* the map's tile, read in slices (C.INGEST_MS a frame): roads and rails into paths, junctions, trams, land use, cells, water */
@@ -350,10 +360,10 @@ window.WFR_LIFE790 = (function () {
       if (T.phase === 11) { if (T.i >= T.nodes.length) { T.phase = 1; T.i = 0; T.nodes = null; continue; } cross859(T, T.nodes[T.i++]); continue; }   // 859: which of them have lights
       if (T.phase === 1) {   // the rails: a rail IN a street is a tram
         if (T.i >= T.paths.length) { T.phase = 13; T.i = 0; continue; } P = T.paths[T.i++];
-        if (P.kind === 'rail') { var n = 0, hit = 0, vote = 0, offs = 0;
-          for (var s = 5; s < P.len; s += 15) { var pt = pathAt(P, s, null), ns = nearSeg(T.grid, pt.x, pt.z, 8, function (Q) { return TRAMNEAR[Q.cls]; }); n++; if (ns) { hit++; var side = ns.vx * -ns.tz + ns.vz * ns.tx, al = ns.tx * pt.tx + ns.tz * pt.tz; vote += (side > 0 ? 1 : -1) * (al > 0 ? 1 : -1); offs += Math.abs(side); } }
+        if (P.kind === 'rail') { var n = 0, hit = 0, vote = 0, offs = 0, on9 = [];
+          for (var s = 5; s < P.len; s += 15) { var pt = pathAt(P, s, null), ns = nearSeg(T.grid, pt.x, pt.z, 8, function (Q) { return TRAMNEAR[Q.cls]; }); n++; if (ns) { hit++; on9.push(ns.P); var side = ns.vx * -ns.tz + ns.vz * ns.tx, al = ns.tx * pt.tx + ns.tz * pt.tz; vote += (side > 0 ? 1 : -1) * (al > 0 ? 1 : -1); offs += Math.abs(side); } }
           var subK = P.sub === 'tram' || P.sub === 'light_rail' ? 'tram' : P.sub === 'subway' || P.sub === 'monorail' || P.sub === 'funicular' ? 'train' : null;   /* the map's own word first (OpenMapTiles' transit class, fed by world-features.js), the street test second */
-          if (subK === 'tram' || (!subK && n >= 2 && hit / n >= 0.6)) { P.kind = 'tram'; if (offs / Math.max(1, hit) > 0.8 && Math.abs(vote) > hit * 0.4) P.dirOnly = (vote > 0 ? 1 : -1) * (T.left ? -1 : 1); } else P.kind = 'train'; }
+          if (subK === 'tram' || (!subK && n >= 2 && hit / n >= 0.6)) { P.kind = 'tram'; if (offs / Math.max(1, hit) > 0.8 && Math.abs(vote) > hit * 0.4) P.dirOnly = (vote > 0 ? 1 : -1) * (T.left ? -1 : 1); for (i = 0; i < on9.length; i++) on9[i].t9 = 1; } else P.kind = 'train'; }
         if (P.kind === 'tram' || (P.kind === 'road' && (P.cls === 'primary' || P.cls === 'secondary'))) { var sp = P.kind === 'tram' ? 360 : 420, s0 = 40 + T.r() * sp * 0.6, ss = []; for (var u = s0; u < P.len - 30; u += sp) ss.push(u); if (ss.length) P.stops = new Float32Array(ss); }
         continue; }
       if (T.phase === 13) { if (T.i >= T.lit.length) { T.phase = 2; T.i = 0; continue; } tram859(T, T.lit[T.i++]); continue; }   // 859: the streetcars keep the lights of their street
@@ -363,17 +373,17 @@ window.WFR_LIFE790 = (function () {
         if (k0 < lu.length + lc.length) { var L2 = lc[k0 - lu.length], k2 = L2.subclass || ''; if (k2 === 'golf_course' && L2.rings && L2.rings[0] && L2.rings[0].length >= 6) { var gp830 = polyM(T, L2.rings); if (gp830.area > 5000) T.golf.push(gp830); }   /* 830: the golf courses */ if (/park|garden|recreation_ground|village_green|playground/.test(k2) && L2.rings && L2.rings[0] && L2.rings[0].length >= 6) { var pp = polyM(T, L2.rings); pp.cls = 'park'; if (pp.area > 1500) T.park.push(pp); } T.i++; continue; }
         if (k0 < all) { var L3 = wa[k0 - lu.length - lc.length]; if (L3.rings && L3.rings[0] && L3.rings[0].length >= 6) { var pw = polyM(T, L3.rings); pw.cls = L3.cls; if (pw.area > 600 && L3.cls !== 'swimming_pool') T.water.push(pw); else if (pw.area > 3) T.odd9.push(pw); } T.i++; continue; }
         var b0 = k0 - all, b1 = Math.min(bu.length, b0 + 300);   /* the buildings, 300 a slice: only where they stand and how tall (a town's density) */
-        for (i = b0; i < b1; i++) { var r0 = bu[i].rings && bu[i].rings[0]; if (!r0 || r0.length < 2) continue; T.m(r0[1], r0[0], q); var ci = Math.floor((q[0] - T.x0) / T.cw), cj = Math.floor((q[1] - T.z0) / T.ch); var pb = polyM(T, [r0]); if (pb.area < 12) T.tiny.push(pb); else addB(T, pb); if (ci < 0 || cj < 0 || ci >= C.GRID || cj >= C.GRID) continue; var cc = cj * C.GRID + ci; T.nb[cc]++; if ((bu[i].h || 0) > T.hmax[cc]) T.hmax[cc] = bu[i].h || 0; }   /* 859: a house that reaches in from the next tile is a wall here too (it was left out), and a kiosk stops a post */
+        for (i = b0; i < b1; i++) { var r0 = bu[i].rings && bu[i].rings[0]; if (!r0 || r0.length < 2) continue; T.m(r0[1], r0[0], q); var ci = Math.floor((q[0] - T.x0) / T.cw), cj = Math.floor((q[1] - T.z0) / T.ch); var pb = polyM(T, [r0]); pb.h = (bu[i].minH || 0) < 4 ? bu[i].h || 5 : 0; if (pb.area < 12) T.tiny.push(pb); else addB(T, pb); if (ci < 0 || cj < 0 || ci >= C.GRID || cj >= C.GRID) continue; var cc = cj * C.GRID + ci; T.nb[cc]++; if ((bu[i].h || 0) > T.hmax[cc]) T.hmax[cc] = bu[i].h || 0; }   /* 859: a house that reaches in from the next tile is a wall here too (it was left out), and a kiosk stops a post */
         if (b1 < bu.length) { T.i = all + b1; continue; }
         for (i = 0; i < po.length; i++) { T.m(po[i].lat, po[i].lon, q); T.pois.push([q[0], q[1]]); }
         if (F.p830) { (F.p830.golf || []).forEach(function (g) { g.greens.forEach(function (gr) { T.m(gr[0], gr[1], q); T.greens.push([q[0], q[1]]); }); }); (F.p830.dt || []).forEach(function (d) { var P8 = dtPath(T, d); if (P8) T.dts.push(P8); }); }   /* 830: the greens and the drive-thru lanes world-features found */
         T.phase = 3; T.i = 0; T.cells = []; continue; }
       if (T.phase === 3) { makeCell(T, T.i++); if (T.i >= C.GRID * C.GRID) { T.phase = 4; T.i = 0; } continue; }
       if (T.phase === 4) {   // the paths sampled into the cells (every 20 m, inside the tile's own bounds: the buffer belongs to the neighbour)
-        if (T.i >= T.paths.length) { T.phase = 5; T.i = 0; continue; } P = T.paths[T.i++]; var cs = null; if (P.jl) order859(P);
+        if (T.i >= T.paths.length) { T.phase = 5; T.i = 0; continue; } P = T.paths[T.i++]; var cs = null; if (P.jl) order859(P); if (P.un9) P.un9.sort(function (p, q) { return p.s - q.s; });
         if (P.kind === 'path') { var ins = 0, tot = 0; for (var s3 = 3; s3 < P.len; s3 += 10) { var p3 = pathAt(P, s3, null); tot++; if (inB(T, p3.x, p3.z)) ins++; } if (ins > tot * 0.25) { P.kind = 'indoor'; continue; } }   /* a footway through buildings (a mall, an underground walk): nobody is drawn there */
         for (var s2 = 6; s2 < P.len - 4; s2 += 20) { var p2 = pathAt(P, s2, null), c2 = cellAt(T, p2.x, p2.z); if (!c2) continue;
-          if (P.kind === 'road') { if (WALK[P.cls]) c2.walk.push(P, s2); if (CAR_W[P.cls] != null) { c2.car.push(P, s2); c2.carW += CAR_W[P.cls] * 20; } if ((P.cls === 'primary' || P.cls === 'secondary') && P.stops) c2.bus.push(P, s2); }
+          if (P.kind === 'road') { if (WALK[P.cls]) { c2.walk.push(P, s2); c2.walkAt.push(p2.x, p2.z); } if (CAR_W[P.cls] != null) { c2.car.push(P, s2); c2.carAt.push(p2.x, p2.z); } if ((P.cls === 'primary' || P.cls === 'secondary') && P.stops) c2.bus.push(P, s2); }
           else if (P.kind === 'path') c2.path.push(P, s2);
           else { if (!cs) cs = []; if (cs.indexOf(c2) < 0) cs.push(c2); } }
         if (cs) { P.cells = cs; for (var w2 = 0; w2 < cs.length; w2++) cs[w2].transit.push(P); }
@@ -408,13 +418,16 @@ window.WFR_LIFE790 = (function () {
     for (i = 0; i < A.length; i++) { a = A[i]; for (j = 0; j < i; j++) if (!A[j].twin && a.x * A[j].x + a.z * A[j].z > 0.94) { a.twin = true; break; } if (a.twin) continue; n++;   // the map can hold one street twice: one way in
       for (j = 0; j < i; j++) if (a.r && A[j].r && Math.min(a.r, A[j].r) < 4 && Math.abs(a.x * A[j].z - a.z * A[j].x) > 0.5) two = true;
       if (!B || a.r > B.r || (a.r === B.r && turn859(a) < turn859(B))) B = a; }
-    if (n < 3 || !(thr || two)) return;
+    if (n < 3) return; if (!(thr || two)) { open859(A, x, z, hw); return; }
     for (i = 0; i < A.length; i++) cut = Math.min(cut, Math.abs(A[i].x * B.x + A[i].z * B.z)); cut = cut > 0.7071 ? (1 + cut) / 2 : 0.7071;   // streets that cross at a slant still take turns
     var ll = T.ll(x, z), c = Math.abs(B.x) > Math.abs(B.z) ? 1 : 0, ph = (ll.lat * KY * 0.09 + ll.lon * 111320 * 0.07) % C.SIGNAL.CYCLE, N = { x: x, z: z, ph: ph < 0 ? ph + C.SIGNAL.CYCLE : ph, st: hw + C.SIGNAL.LINE, bx: B.x, bz: B.z, cut: cut, c: c, arms: A };
     for (i = 0; i < A.length; i++) { a = A[i]; a.N = N; a.ax = Math.abs(a.x * B.x + a.z * B.z) >= cut ? c : 1 - c; (a.P.jl = a.P.jl || []).push(a); }
     var X9 = mid859(T), w9; if (X9 && (x - X9[0]) * (x - X9[0]) + (z - X9[1]) * (z - X9[1]) < 2025) { N.ph = -1; for (i = 0; i < A.length; i++) if ((w9 = slab859(scr859(), x - X9[0], z - X9[1], A[i].x, A[i].z)) && w9[0] < 0) { A[i].st = Math.max(N.st, w9[1] + 0.5); A[i].ax = w9[3]; } }   // the Scramble: the walkers' light, and each way waits at the edge of their square
     T.lit.push(N);
   }
+  function open859(A, x, z, hw) {   // a crossing with no lights: its ways in are kept, and the cars there work out between them who goes (go859)
+    var N = { x: x, z: z, hw: hw, A: [], who: null, till: 0, ux: 0, uz: 0, turn: false, ask: null, ask0: 0, askT: -9, rest: 0, let: 0, letP: null }, i, j, a;
+    for (i = 0; i < A.length; i++) { a = A[i]; N.A.push(a.P, a.s, a.d, a.r); for (j = 0; j < i; j++) if (A[j].P === a.P && A[j].s === a.s) break; if (j === i) (a.P.un9 = a.P.un9 || []).push({ s: a.s, N: N, r: a.r }); } }
   /* 859 THE SCRAMBLE. At the Shibuya Crossing everybody walks at once, on a light of their own (729: 24 s of walking in every 50), and the cars kept this module's light: a driver went through the crowd (seen
      Dec 16). The cars there keep the walkers' light now, off the walkers' own clock: red every way while they walk, then each street in turn, and the last car is across before they set off. And whatever
      the map makes of those streets (short pieces, five ways in, most too short for a light of their own), a car takes the turn of the side it comes in by, and waits outside while the road past it is full. */
@@ -428,14 +441,14 @@ window.WFR_LIFE790 = (function () {
     for (var i = 0; i < 2; i++) { if (Math.abs(u[i]) < 1e-6) { if (Math.abs(o[i]) > h) return null; continue; } var g = u[i] > 0 ? h : -h, e = (-g - o[i]) / u[i], f = (g - o[i]) / u[i]; if (e > n0) { n0 = e; i0 = i; } if (f < n1) { n1 = f; i1 = i; } }
     return n0 < n1 && n1 > 0 ? [n0, n1, i0, i1] : null; }
   function square859(a, P) {   // metres from a car's nose to the square it must not enter now; 99 when it may drive on
-    var K = scr859(), T = P.T || a.T, c = K && mid859(T); if (!c) return 99; var p = pathAt(P, a.s, null), x = p.x - c[0], z = p.z - c[1]; if (x * x + z * z > SQ859.R * SQ859.R) return 99;
+    var T = P.T || a.T, K, c; if (T.xc859 === null) return 99; K = scr859(); c = K && mid859(T); if (!c) return 99; var p = pathAt(P, a.s, null), x = p.x - c[0], z = p.z - c[1]; if (x * x + z * z > SQ859.R * SQ859.R) return 99;
     var w = slab859(K, x, z, p.tx * a.d, p.tz * a.d), d = w ? w[0] - a.len / 2 : -9; if (d < -1.5) return 99;   // its nose is in it already: it drives on out
     var t = turnX859(w[2], st.t), L = a.lead, ld = L && !L.dead && L.P === P ? (L.s - a.s) * a.d : -1;
     return t === 2 || (t === 1 && d > a.v * a.v / 10) || (ld > 0 && L.v < 1.5 && ld < w[1] + L.len / 2 + a.len + 3) ? d : 99; }
   function in859(a, P) { var K = scr859(), c = K && mid859(P.T || a.T), p, w; if (!c) return false; p = pathAt(P, a.s, null); w = slab859(K, p.x - c[0], p.z - c[1], p.tx, p.tz); return !!w && w[0] < 0; }   // in the walkers' square: no car is set down there, and one held up there (no room on the road it would join) fades when they set off
   function tram859(T, N) {   // a streetcar line through a crossing with lights keeps the turn of the street it runs along
     var gx = Math.floor(N.x / GS), gz = Math.floor(N.z / GS), F = [], i;
-    for (var u = -1; u <= 1; u++) for (var v = -1; v <= 1; v++) { var L = T.rgrid.get((gx + u) + ',' + (gz + v)); if (!L) continue; for (var q = 0; q < L.length; q += 2) { var P = L[q], k = L[q + 1]; if (P.kind !== 'tram') continue;
+    for (var u = -1; u <= 1; u++) for (var v = -1; v <= 1; v++) { var L = T.rgrid.get(ikey(gx + u, gz + v)); if (!L) continue; for (var q = 0; q < L.length; q += 2) { var P = L[q], k = L[q + 1]; if (P.kind !== 'tram') continue;
       var x0 = P.m[2 * k], z0 = P.m[2 * k + 1], ex = P.m[2 * k + 2] - x0, ez = P.m[2 * k + 3] - z0, l = Math.sqrt(ex * ex + ez * ez) || 1, t = Math.max(0, Math.min(1, ((N.x - x0) * ex + (N.z - z0) * ez) / (l * l))), dx = x0 + ex * t - N.x, dz = z0 + ez * t - N.z, d2 = dx * dx + dz * dz; if (d2 > 144) continue;
       for (i = 0; i < F.length; i++) if (F[i].P === P) break; if (i === F.length) F.push({ P: P, d2: 1e9, s: 0, x: 0, z: 0 }); if (d2 < F[i].d2) { F[i].d2 = d2; F[i].s = P.cum[k] + t * l; F[i].x = ex / l; F[i].z = ez / l; } } }
     for (i = 0; i < F.length; i++) { var f = F[i], ax = Math.abs(f.x * N.bx + f.z * N.bz) >= N.cut ? N.c : 1 - N.c; f.P.jl = f.P.jl || []; f.P.jl.push({ P: f.P, s: f.s, d: 1, ax: ax, j: 0, on: false, N: N }, { P: f.P, s: f.s, d: -1, ax: ax, j: 0, on: false, N: N }); }
@@ -449,7 +462,7 @@ window.WFR_LIFE790 = (function () {
   function stand859(T, x, z) {   // may a post stand here? never in a road, a drive or on a rail, never in a wall, the water or another post
     var gx = Math.floor(x / GS), gz = Math.floor(z / GS), a, b, q, L, P, k;
     for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) if (inB(T, x + a * 0.4, z + b * 0.4) || polyAt(T.tiny, x + a * 0.4, z + b * 0.4)) return false; if (polyAt(T.water, x, z)) return false;
-    for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) { var key = (gx + a) + ',' + (gz + b);
+    for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) { var key = ikey(gx + a, gz + b);
       for (L = T.grid.get(key), q = 0; L && q < L.length; q += 2) { P = L[q]; k = L[q + 1]; if (seg859(x, z, P.m[2 * k], P.m[2 * k + 1], P.m[2 * k + 2], P.m[2 * k + 3]) < half859(P) + 0.3) return false; }
       for (L = T.rgrid.get(key), q = 0; L && q < L.length; q += 2) { P = L[q]; k = L[q + 1]; if (seg859(x, z, P.m[2 * k], P.m[2 * k + 1], P.m[2 * k + 2], P.m[2 * k + 3]) < 2) return false; }
       for (L = T.sgrid.get(key), q = 0; L && q < L.length; q += 5) if (seg859(x, z, L[q], L[q + 1], L[q + 2], L[q + 3]) < L[q + 4] + 0.3) return false; }
@@ -492,13 +505,13 @@ window.WFR_LIFE790 = (function () {
       var nb = T.nb[i], lu = 'none', best = 0; for (var v in votes) if (votes[v] > best) { best = votes[v]; lu = v; }
       if (lu === 'none' && nb >= 25) lu = 'res'; if ((lu === 'res' || lu === 'none') && (T.hmax[i] > 45 || nb >= 90)) lu = 'core'; if (lu === 'none' && nb >= 6) lu = 'res';
       var parkPts = []; if (T.park.length) { var rr = rng(hash('pk/' + T.key + '/' + i)); for (var a = 0; a < 12 && parkPts.length < 6; a++) { var px = cx + (rr() - 0.5) * T.cw, pz = cz + (rr() - 0.5) * T.ch; if (polyAt(T.park, px, pz) && !polyAt(T.water, px, pz)) parkPts.push(px, pz); } }
-      T.cells.push({ key: T.key + '#' + i, T: T, i: i, cx: cx, cz: cz, lu: lu, nb: nb, walk: [], car: [], carW: 0, path: [], bus: [], stops: [], transit: [], parkPts: parkPts, golfPts: golfPts(T, cx, cz), greens: T.greens.filter(function (g) { return Math.abs(g[0] - cx) <= T.cw / 2 && Math.abs(g[1] - cz) <= T.ch / 2; }), dts: T.dts.filter(function (P8) { return Math.abs(P8.m[0] - cx) <= T.cw / 2 && Math.abs(P8.m[1] - cz) <= T.ch / 2; }), loops: [], gulls: [], ducks: [], active: false, people: false, agents: [], flocks: [], tg: null, tgAt: -1e9, seed: hash('cell790/' + T.key + '/' + i) }); }
+      T.cells.push({ key: T.key + '#' + i, T: T, i: i, cx: cx, cz: cz, lu: lu, nb: nb, walk: [], car: [], walkAt: [], carAt: [], g9: null, mv: [], n9: { walker: 0, jogger: 0, car: 0, bus: 0 }, fresh: false, path: [], bus: [], stops: [], transit: [], parkPts: parkPts, golfPts: golfPts(T, cx, cz), greens: T.greens.filter(function (g) { return Math.abs(g[0] - cx) <= T.cw / 2 && Math.abs(g[1] - cz) <= T.ch / 2; }), dts: T.dts.filter(function (P8) { return Math.abs(P8.m[0] - cx) <= T.cw / 2 && Math.abs(P8.m[1] - cz) <= T.ch / 2; }), loops: [], gulls: [], ducks: [], active: false, people: false, agents: [], flocks: [], tg: null, tgAt: -1e9, seed: hash('cell790/' + T.key + '/' + i) }); }
   }
   /* 830: the golf course's open ground in a cell (never in its water or a building), a drive-thru lane as a one-way path with its two stops */
   function golfPts(T, cx, cz) { if (!T.golf.length) return []; var out = [], rr = rng(hash('golf830/' + T.key + '/' + Math.round(cx) + ',' + Math.round(cz)));
     for (var a = 0; a < 20 && out.length < 12; a++) { var x = cx + (rr() - 0.5) * T.cw, z = cz + (rr() - 0.5) * T.ch; if (polyAt(T.golf, x, z) && !polyAt(T.water, x, z) && !inB(T, x, z)) out.push(x, z); } return out; }
   function synth(T, pts, kind) { var m = [], cum = [], L = 0; for (var i = 0; i < pts.length; i += 2) { if (i) L += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]); m.push(pts[i], pts[i + 1]); cum.push(L); }
-    if (L < 6) return null; return { id: ++st.ids, T: T, cls: 'path', w: 2, kind: kind, m: new Float32Array(m), cum: new Float32Array(cum), len: L, ov: [], hy: null, hT: -1e9, junc: null, jax: null, stops: null, dirOnly: 0, cells: null, act: false, nAg: 0, xs: null, lay: null, mt: null }; }
+    if (L < 6) return null; return { id: ++st.ids, T: T, cls: 'path', w: 2, kind: kind, m: new Float32Array(m), cum: new Float32Array(cum), len: L, ov: [], hy: null, hT: -1e9, junc: null, jax: null, stops: null, dirOnly: 0, cells: null, act: false, nAg: 0, xs: null, lay: null, mt: null, nl: 0, t9: 0, un9: null }; }
   function sOn(P, x, z) { var best = 0, bd = 1e18; for (var k = 0; k + 1 < P.cum.length; k++) { var x0 = P.m[2 * k], z0 = P.m[2 * k + 1], ex = P.m[2 * k + 2] - x0, ez = P.m[2 * k + 3] - z0, l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - x0) * ex + (z - z0) * ez) / l2)), dx = x0 + ex * t - x, dz = z0 + ez * t - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = P.cum[k] + t * Math.sqrt(l2); } } return best; }
   function dtPath(T, d) { var P = mkPath(T, d.lane, 'service', 3.6, 'dt'); if (!P) return null; var q = [0, 0]; P.dirOnly = 1; T.m(d.board[0], d.board[1], q); var sb = sOn(P, q[0], q[1]); P.board = [q[0], q[1]]; T.m(d.win[0], d.win[1], q); var sw = sOn(P, q[0], q[1]); P.win = [q[0], q[1]];
     P.stops = new Float32Array([Math.max(1, sb - 1.5), Math.max(sb + 3, sw - 1.0)]); P.name = d.name; P.ll = [d.lat, d.lon]; return P; }
@@ -539,31 +552,46 @@ window.WFR_LIFE790 = (function () {
     this.scared = st.t; if (this.P && (this.k === 'walker' || this.k === 'jogger')) { var dx = this.lx - x, dz = this.lz - z; this.d = (this.htx * dx + this.htz * dz) * this.d >= 0 ? this.d : -this.d; this.boost = 2.2; }
     if (this.k === 'car' || this.k === 'bus') this.brake = 2.5; if (this.k === 'sitter' || this.k === 'waiter' || this.k === 'listener') this.mode = 1; return true; };
   Agent.prototype.seat = function () { if (!this.rideable) return null; var h = { bus: 3.25, tram: 3.35, train: 4.15, river: 1.8 }[this.k] || 2; return { x: this.lx, y: this.ly + h, z: this.lz, yaw: this.yaw }; };
+  /* 859 WHO IS FURTHER OFF MOVES LESS OFTEN: lod9 0 every frame, 1 every second, 2 every third, 4 every fifth, and 3 (not drawn, or only sitting there) every fourth, each in its own turn (TURN9), with the time it is owed
+     (since ts9), and it is drawn anew in the very frame it moved, so nobody is seen half way. The others are not even looked at: to walk past twelve hundred of them three times a frame cost more than what
+     the few hundred do. n9 counts its steps (what is asked "every eighth time" counts those), tp9 is when it was last placed, sl9 its place in its buffer. RATE: how far the first three reach, people, those who run, and cars, metres: a step is about a tenth of a degree for her eye, Dec 24: people's third ring drawn in (260 before): people under 50 m move every frame, to 145 m every second, and all past that decide at each of their steps; closer rings for cars or people past 85 m were tried, and feet859 F5 saw them step: 1.1 ms a frame became 1.0, the live game 1.3 */
+  var RATE9 = { man: [50, 145, 200], run: [150, 300, 420], car: [230, 320, 500] }, TURN9 = [[[]], [[], []], [[], [], []], [[], [], [], []], [[], [], [], [], []]];
+  function rate9(L, R0, q) { for (var i = 0, a, R; i < L.length; i++) { a = L[i]; R = a.k === 'jogger' ? RATE9.run : R0; a.lod9 = a.dist < R[0] || (a.vm > 20 && a.dist < 280) ? 0 : a.dist < R[1] ? 1 : a.dist < R[2] || a.vm > 8 ? 2 : 4;   /* a car far off: every third frame (at every fifth it jumped 4 to 7 m, lights859 T6) */ a.q9 = q; a.sl9 = i; } }   // q: 1 a person, 2 a car or a bus
+  function turns9() { for (var i = 0, j, a, l; i < 5; i++) for (j = 0; j <= i; j++) TURN9[i][j].length = 0; for (i = 0; i < st.agents.length; i++) { a = st.agents[i]; if (a.dead) continue; l = a.P ? a.lod9 : a.fade !== a.fadeTo && a.k !== 'dog' ? 0 : 3; TURN9[l][a.id % (l + 1)].push(a); } }
+  function about9(x, z, r) { var cx = x - st.cx9, cz = z - st.cz9; return st.ce9 === st.ep && Math.sqrt(cx * cx + cz * cz) + r < 140 ? st.close9 : st.agents; }   // who to ask about a small ring near her: those within 170 m of her at the last look, half a second ago; else everybody
   function newAgent(k, T, cell) { var a = new Agent(); a.id = ++st.ids; a.k = k; a.what = KIND[k] || k; a.T = T; a.cell = cell; a.P = null; a.s = 0; a.seg = 0; a.d = 1; a.v = 0; a.vm = 1; a.off = 0; a.lane = 0; a.mode = 0; a.fade = 0; a.fadeTo = 1; a.ph = Math.random() * 6.283; a.gait = 0; a.rate = 0;
     a.lx = 0; a.ly = 0; a.lz = 0; a.dF = -9; a.mx = 0; a.mz = 0; a.yaw = 0; a.htx = 0; a.htz = 1; a.dead = false; a.c1 = W1; a.c2 = W1; a.c3 = W1; a.rideable = k === 'bus' || k === 'tram' || k === 'train' || k === 'river'; a.dwell = 0; a.dist = 0; a.lastStop = -1;
-    a.lead = null; a.len = 0; a.cars = 1; a.sw859 = 0; a.rd859 = 0; a.yw859 = 0; a.ov859 = false; a.rdT = 0; a.hold859 = 0; a.holdT = 0; a.hb859 = -9; a.endN = 0; a.endAt = 0; a.re859 = false; a.up9 = 0; a.upT = 0; a.at9 = 0; a.jx9 = 0; a.jz9 = 0; a.rx9 = 0; a.rz9 = 0; a.ep9 = -1; a.dg9 = 0; a.dgT = 0; a.u9 = 0.5; a.offT = 0; a.tb9 = -9; a.bF9 = -9; a.bh9 = 0; a.bs9 = 0; a.bt9 = 0; a.pv9 = 0; a.brk9 = 0;   /* 859: all of them at birth, so every agent keeps one shape (added as they went, a frame cost a quarter of a millisecond more) */
-    st.agents.push(a); st.byId.set(a.id, a); if (cell) cell.agents.push(a); st.spawned++; return a; }
+    a.lead = null; a.len = 0; a.cars = 1; a.sw859 = 0; a.rd859 = 0; a.yw859 = 0; a.ov859 = false; a.rdT = 0; a.hold859 = 0; a.holdT = 0; a.hb859 = -9; a.endN = 0; a.endAt = 0; a.re859 = false; a.up9 = 0; a.upT = 0; a.at9 = 0; a.jx9 = 0; a.jz9 = 0; a.rx9 = 0; a.rz9 = 0; a.ep9 = -1; a.dg9 = 0; a.dgT = 0; a.u9 = 0.5; a.offT = 0; a.tb9 = -9; a.bF9 = -9; a.bh9 = 0; a.bs9 = 0; a.bt9 = 0; a.pv9 = 0; a.brk9 = 0; a.ln = 0; a.nx9 = null; a.ok9 = null; a.kv9 = 1; a.skip9 = -1; a.lod9 = 0; a.ts9 = st.t; a.tp9 = 0; a.n9 = 0; a.q9 = 0; a.sl9 = -1; a.mk9 = null; a.bm9 = -1; a.gi9 = -1; a.wl9 = false; a.un8 = 0; a.let9 = 0; a.lets9 = 0; a.letP9 = null;   /* 859: all of them at birth, so every agent keeps one shape (added as they went, a frame cost a quarter of a millisecond more) */
+    st.agents.push(a); st.byId.set(a.id, a); if (cell) (MOVES[k] ? cell.mv : cell.agents).push(a); st.spawned++; return a; }
+  var MOVES = { walker: 1, jogger: 1, car: 1, bus: 1 };   /* 859: those who move belong to the square they are in now (home859), everyone else to the one they were made in */
   function dress(a, r, T) { if (T.reg) { dressReg(a, r, T); return; } var sk = T.skins; a.c1 = pick(r, TOPS); a.c2 = pick(r, BOTS); a.c3 = hex(pick(r, sk)); }   /* 830: North Africa and the Middle East dress as they do */
-  function onSample(a, list, r) { var n = list.length / 2; if (!n) return false; var q = Math.floor(r() * n) * 2; a.P = list[q]; a.s = list[q + 1] + (r() - 0.5) * 16; a.seg = 0; a.T = a.P.T; return true; }
-  function lane(a, r) { var w = a.P.w, sideK = a.T.left ? -1 : 1; if (a.P.cls === 'motorway' || a.P.cls === 'trunk') a.lane = sideK * w * (r() < 0.5 ? 0.17 : 0.34); else a.lane = sideK * Math.max(1.3, w * 0.25); }
+  /* 859 THE LANES, as they are painted (world-features.js's road sheet): a main street has two each way, either side of its white dashes, everything smaller has one. All its cars ran in one file, on the dashes.
+     A street with a streetcar in it leaves it the inner one. ln: 0 the inner lane, 1 the one by the kerb */
+  function ways859(P) { if (!P.nl) P.nl = P.cls === 'motorway' || P.cls === 'trunk' || ((P.cls === 'primary' || P.cls === 'secondary') && half859(P) >= 5.5) ? 2 : 1; return P.nl; }
+  function off859(P, n) { if (P.cls === 'motorway' || P.cls === 'trunk') return P.w * (n ? 0.34 : 0.17); return ways859(P) > 1 ? half859(P) * (n ? 0.7 : 0.29) : Math.max(1.3, P.w * 0.25); }
+  function key859(P, d, n) { return P.id * 4 + (d > 0 ? 2 : 0) + n; }
+  function into859(a, n) { a.ln = n; a.lane = (a.P.T.left ? -1 : 1) * off859(a.P, n); }
 
   function spawn(cell, kind, r) {
     if (st.agents.length >= C.AGENTS) return null; var T = cell.T, a;
-    if (kind === 'walker' || kind === 'jogger') { a = newAgent(kind, T, cell); if (!onSample(a, (kind === 'jogger' && cell.path.length) || !cell.walk.length ? cell.path : cell.walk, r)) { a.dead = true; return null; }
+    if (kind === 'walker' || kind === 'jogger') { if (!spot859(cell, kind, r)) return null; a = newAgent(kind, T, cell); born859(a);   /* 859: where nobody sees them come they are simply there */
       dress(a, r, T); a.d = r() < 0.5 ? 1 : -1; a.side = r() < 0.5 ? 1 : -1; a.u9 = r(); a.off = walk859(a, a.side); var sp0 = pathAt(a.P, a.s, null), tz0 = sp0.tz, tx0 = sp0.tx, px0 = sp0.x, pz0 = sp0.z, offIn = function (o) { return inB(T, px0 - tz0 * o, pz0 + tx0 * o); }; if (offIn(a.off)) { a.off = -a.off; if (offIn(a.off)) { a.off = (a.off > 0 ? 1 : -1) * (a.P.kind === 'path' ? 0 : half859(a.P) + 0.35); if (offIn(a.off)) { a.dead = true; return null; } } } a.offT = a.off;   /* the sidewalk side that is not a wall */ a.vm = kind === 'jogger' ? 2.6 + r() * 0.7 : 1.1 + r() * 0.45; a.v = a.vm; a.gait = kind === 'jogger' ? 0.85 : (a.c4 && (a.c4[3] & 1) ? 0.32 : 0.5); a.rate = (kind === 'jogger' ? 2.7 : 1.9) * 3.1416 * a.vm / (kind === 'jogger' ? 2.9 : 1.3); a.mode = 0;
       if (kind === 'jogger' && r() < 0.6) { a.c1 = pick(r, [hex(0xff4f6d), hex(0x2d9cdb), hex(0xf2f2ee), hex(0x1d1d1f), hex(0x9be15d)]); a.c2 = hex(0x1d1d1f); if (a.c4) a.c4 = (a.c4[3] & 2) ? [a.c4[0], a.c4[1], a.c4[2], 2] : null; }
-      if (C.WAY.ON) for (var q854 = 0; q854 < cell.agents.length; q854++) { var o854 = cell.agents[q854]; if (o854 === a || o854.dead || o854.P !== a.P || (o854.k !== 'walker' && o854.k !== 'jogger') || (o854.off >= 0) !== (a.off >= 0) || Math.abs(o854.s - a.s) > 2) continue; a.s += (a.s >= o854.s ? 1 : -1) * 2.5; break; }   /* 854: never born on top of someone on its sidewalk */
-      if (kind === 'walker' && r() < (cell.lu === 'core' ? 0.06 : 0.13)) { var dg = newAgent('dog', T, cell); dg.owner = a; a.dog = dg; dg.c1 = pick(r, DOGS); dg.gait = 0.7; dg.rate = a.rate * 1.6; dg.mode = 0; dg.size = 0.75 + r() * 0.5; }
+      if (C.WAY.ON) for (var q854 = 0; q854 < cell.mv.length; q854++) { var o854 = cell.mv[q854]; if (o854 === a || o854.dead || o854.P !== a.P || (o854.k !== 'walker' && o854.k !== 'jogger') || (o854.off >= 0) !== (a.off >= 0) || Math.abs(o854.s - a.s) > 2) continue; a.s += (a.s >= o854.s ? 1 : -1) * 2.5; break; }   /* 854: never born on top of someone on its sidewalk */
+      if (kind === 'walker' && r() < (cell.lu === 'core' ? 0.06 : 0.13)) { var dg = newAgent('dog', T, null); dg.owner = a; dg.fade = a.fade; a.dog = dg; dg.c1 = pick(r, DOGS); dg.gait = 0.7; dg.rate = a.rate * 1.6; dg.mode = 0; dg.size = 0.75 + r() * 0.5; }
       return a; }
-    if (kind === 'car' || kind === 'bus') { a = newAgent(kind, T, cell); a.len = kind === 'bus' ? 12 : 4.4; if (!down859(a, cell, r)) { a.dead = true; return null; }
-      a.v = a.vm * 0.7; if (kind === 'bus') { a.c1 = T.bus[0]; a.c2 = T.bus[1]; } else a.c1 = r() < T.taxi ? TAXI : pick(r, CARS); a.c2 = a.c2 || a.c1; a.c3 = a.c1; return a; }
+    if (kind === 'car' || kind === 'bus') { var q = down859(cell, kind, r); if (!q) return null; a = newAgent(kind, T, cell); a.len = q.len; born859(a); a.d = q.d; into859(a, q.ln); link859(a, a.P, a.d, a.ln);
+      a.kv9 = (0.85 + r() * 0.3) * (kind === 'bus' ? 0.85 : 1); a.vm = (SPEED[a.P.cls] || 10) * a.kv9; a.v = a.vm * 0.7; if (kind === 'bus') { a.c1 = T.bus[0]; a.c2 = T.bus[1]; } else a.c1 = r() < T.taxi ? TAXI : pick(r, CARS); a.c2 = a.c2 || a.c1; a.c3 = a.c1; return a; }
     return null;
   }
-  function down859(a, cell, r) {   // set down somewhere on the cell's roads with room (859: a few tries; it used to land on top of another car now and then)
-    for (var q = 0; q < 6; q++) { if (!onSample(a, a.k === 'bus' ? cell.bus : carList(cell, r), r)) return false; a.d = r() < 0.5 ? 1 : -1; lane(a, r); a.vm = (SPEED[a.P.cls] || 10) * (0.85 + r() * 0.3) * (a.k === 'bus' ? 0.85 : 1); if (!by859(a.P, a.s, 32) && !in859(a, a.P) && enter859(a, a.P, a.s, a.d) > 0) return true; } return false; }
-  function carList(cell, r) {   // a road drawn by its class's weight (a motorway carries more than a side street)
-    var L = cell.car, n = L.length / 2; if (!n) return L; var late = along859(CLOCK859.MAIN, st.hour), tries = 6 + Math.round(10 * late), best = null; while (tries--) { var q = Math.floor(r() * n) * 2, w = CAR_W[L[q].cls] || 0.1; if (r() * 3 < (w < 1 ? w * (1 - 0.8 * late) : w)) { best = q; break; } } if (best == null) best = Math.floor(r() * n) * 2; return [L[best], L[best + 1]];
-  }
+  var NEW9 = { k: 'car', len: 4.4, cars: 1, v: 0, ly: 0, s: 0, d: 1, ln: 0, T: null };   // a car to be, for its size and its place, before it is made
+  function down859(cell, kind, r) {   // somewhere on the square's roads with room, clear of every crossing, where she does not see it come (859: it used to land on top of another car now and then). Its road and station are in SP
+    var q = NEW9, t, i, P, X9, h = cell.T.her(), p; q.k = kind; q.len = kind === 'bus' ? 12 : 4.4;
+    for (t = 0; t < 4; t++) { if (!spot859(cell, kind, r)) return null; P = SP.P; if (SP.s < q.len / 2 + 4 || SP.s > P.len - q.len / 2 - 4) continue; X9 = P.xs;
+      for (i = 0; X9 && i < X9.length; i++) if (Math.abs(X9[i] - SP.s) < 8 + q.len / 2) break; if (X9 && i < X9.length) continue;
+      p = pathAt(P, SP.s, null); q.d = r() < 0.5 ? 1 : -1; if (SP.d > 110 && r() < 0.6) q.d = (h[0] - p.x) * p.tx + (h[1] - p.z) * p.tz > 0 ? 1 : -1;   // far off, more of them come her way than go
+      q.ln = ways859(P) < 2 ? 0 : P.t9 || kind === 'bus' || r() < 0.5 ? 1 : 0; q.s = SP.s; q.T = P.T; if (!by859(P, q.s, 32) && !in859(q, P) && room859(q, P, q.s, q.d, q.ln) > 0) return q; }
+    return null; }
   function spawnStatic(cell, kind, x, z, yaw, r, mode) { if (inB(cell.T, x, z)) return { dead: true, yaw0: yaw };   /* never inside a building */ var a = newAgent(kind, cell.T, cell); a.P = null; a.mx = x; a.mz = z; a.yaw0 = yaw; a.mode = mode; a.up9 = C.FOOT.ON ? laidAt859(cell.T, x, z) : 0; dress(a, r, cell.T); a.gy = null; a.gait = 0; a.rate = 1; return a; }
   function transit(P, on) {   // a tram, train or river path comes alive while one of its cells is near her
     if (on === P.act) return; P.act = on; if (!on) { st.agents.forEach(function (a) { if (a.P === P && (a.k === 'tram' || a.k === 'train' || a.k === 'river') && !a.dead) { a.fadeTo = 0; a.leaving = true; } }); return; }
@@ -576,11 +604,10 @@ window.WFR_LIFE790 = (function () {
 
   /* ---------- the cells near her: what each wants by its land and the hour, spawned a few at a time ---------- */
   function targets(cell) {
-    var h = st.hour, lu = cell.lu, pk = peopleK(h, lu), ck = carK(h, lu), wl = cell.walk.length / 2 * 20, pl = cell.path.length / 2 * 20, t = {};
-    var wr = { core: 2.6, res: 0.7, ind: 0.25, park: 0.5, none: 0.06 }[lu], pr = { core: 1.4, res: 0.8, ind: 0.2, park: 1.3, none: 0.15 }[lu];
-    t.walker = Math.min(C.CELL_CAP.walk, Math.round(wl / 100 * wr * pk + pl / 100 * pr * pk * 0.7));
+    var h = st.hour, lu = cell.lu, pk = peopleK(h, lu), ck = carK(h, lu), wl = cell.walk.length / 2 * 20, pl = cell.path.length / 2 * 20, t = { walker: 0, car: 0 };   /* 859: those two are want859's */
+    var wr = WALK_LU[lu], pr = PATH_LU[lu]; cell.ck = ck; cell.pk = pk;
     var jogK = along859(CLOCK859.JOG, h); t.jogger = Math.round((pl / 100 * pr + wl / 100 * wr * 0.15) * pk * jogK);
-    var lk = { core: 1.2, res: 0.8, ind: 0.8, park: 0.8, none: 0.7 }[lu]; t.car = Math.min(C.CELL_CAP.car, Math.round(cell.carW / 100 * lk * ck));
+    
     t.bus = cell.bus.length && (lu === 'core' ? (cell.seed % 10) < along859(CLOCK859.BUS, h) : lu === 'res' && h > 5.5 && h < 23.5 && (cell.seed % 10) < 5) ? 1 : 0;   /* 859: the heart of a town has its night buses */
     var day = h >= 9 && h < 19; t.sit = cell.parkPts.length && day && lu !== 'none' ? Math.round((lu === 'park' ? 6 : 2) * pk) : 0;
     t.busk = lu === 'core' && h >= 10 && h < 23.2 && (cell.seed % 100) < (cell.T.pois.length ? 40 : 22) && cell.walk.length ? 1 : 0;
@@ -590,19 +617,75 @@ window.WFR_LIFE790 = (function () {
     t.golf = cell.golfPts.length && h >= 6.5 && h < 19.5 ? 1 : 0;
     return t;
   }
-  function count(cell, k) { var n = 0; for (var i = 0; i < cell.agents.length; i++) { var a = cell.agents[i]; if (a.k === k && !a.dead && !a.leaving) n++; } return n; }
-  function retire(cell, k, n) { var late = k === 'car' ? 400 * along859(CLOCK859.MAIN, st.hour) : 0; while (n-- > 0) { var b = null, m = -1; for (var i = cell.agents.length - 1; i >= 0; i--) { var a = cell.agents[i]; if (a.k !== k || a.dead || a.leaving) continue; var q = a.dist + (a.P && CAR_W[a.P.cls] < 1 ? late : 0); if (q > m) { b = a; m = q; } } if (!b) return; b.fadeTo = 0; b.leaving = true; if (b.dog) { b.dog.fadeTo = 0; b.dog.leaving = true; } if (b.fade <= 0) b.dead = true; } }   /* 859: the furthest from her goes first; late at night a car in a side street before one on an avenue */
+  /* ---------- 859 THE THICK OF THE STREET (Marth, Dec 15 2026: "i want it to look and play like a bigger gta"). Today at noon a Manhattan avenue showed her one or two cars in 300 m, though four hundred drove: they were
+     spread evenly over a circle 1,500 m across, side streets and all, counted by the square they were BORN in, and gone in one frame when it went to sleep. Now: those who move belong to the square they are in; each 20 m
+     of street says how many it wants, by its class, its land, the hour and how far it is from HER (want859); the thick of it moves with her, ahead of her flight; and nobody comes or goes where she could see it
+     (hides859): they start behind her, behind a house, or far down the street, and those too many leave the same way. A square that has just woken (a page that loads, a town she comes down in) is filled at once (wake859).
+     ---------- */
+  var CAR_LU = { core: 1.2, res: 0.8, ind: 0.8, park: 0.8, none: 0.7 }, WALK_LU = { core: 2.6, res: 0.7, ind: 0.25, park: 0.5, none: 0.06 }, PATH_LU = { core: 1.4, res: 0.8, ind: 0.2, park: 1.3, none: 0.15 }, BIG9 = { motorway: 1, trunk: 1, primary: 1, secondary: 1, tertiary: 1 };
+  function weigh859(c) {   // what each 20 m of its streets carries: b as it always did, n in the thick of it, f far from her, m is it a main street; made when the square wakes, let go when it sleeps
+    var K = C.GATHER, nc = c.car.length / 2, nw = c.walk.length / 2, tall = c.T.hmax[c.i] > K.TALL, land = K.LAND[c.lu], i, b, m, P, g = K.WALKERS[c.lu !== 'core' ? 'HOMES' : tall ? 'HEART' : 'TOWN'], set = function (n) { return { b: new Float32Array(n), n: new Float32Array(n), f: new Float32Array(n), w: new Float32Array(n), q: new Float32Array(n), m: new Uint8Array(n), main: 0, side: 0, S: 0 }; }, A = set(nc), W = set(nw);
+    for (i = 0; i < nc; i++) { P = c.car[2 * i]; b = (CAR_W[P.cls] || 0) * 0.2 * CAR_LU[c.lu]; m = K.CARS[P.cls] || K.CARS.minor; A.m[i] = BIG9[P.cls] ? 1 : 0; A.b[i] = b; A.n[i] = b * (1 + (m[0] + (tall ? m[2] : 0) - 1) * land * (tall ? 1 : K.LOW)); A.f[i] = b * (1 + (m[1] - 1) * (land > 0 ? 1 : 0)); if (A.m[i]) A.main += b; else A.side += b; }
+    var paths = c.path.length / 2 * 0.2 * PATH_LU[c.lu] * 0.7, sum = nw * 0.2 * WALK_LU[c.lu], more = sum > 0 ? 1 + Math.min(1.6, paths / sum) : 1;   // the people of its footpaths walk its streets, as they did
+    for (i = 0; i < nw; i++) { P = c.walk[2 * i]; b = 0.2 * WALK_LU[c.lu] * more; W.m[i] = BIG9[P.cls] ? 1 : 0; m = g[W.m[i] ? 0 : 1]; W.b[i] = b; W.n[i] = b * (1 + (m[0] - 1) * (land > 0 ? 1 : 0)); W.f[i] = b * (1 + (m[1] - 1) * (land > 0 ? 1 : 0)); }
+    c.g9 = { car: A, man: W }; return c.g9; }
+  function ring859(R, d) { if (d <= R[0]) return 1; if (d >= R[1]) return 0; var u = (d - R[0]) / (R[1] - R[0]); return 1 - u * u * (3 - 2 * u); }
+  function want859(L) {   // twice a second: how many each 20 m of street about her wants now, and so each square
+    var K = C.GATHER, q = step859(), on = K.ON ? K.STEP[q] * ring859(K.AGL, st.agl) : 0, late = along859(CLOCK859.MAIN, st.hour), sp = st.sp9, reach = Math.min(K.REACH, sp * K.AHEAD), ux = sp > 0.5 ? st.vx9 / sp : 0, uz = sp > 0.5 ? st.vz9 / sp : 0, two, i, j, c, G, At, h, dx, dz, t, w, k, mainK, sideK, A, B, f, g, n, R0, R1, all;
+    for (two = 0; two < 2; two++) { A = 0; B = 0; all = 0; R0 = two ? K.WALK : K.MAIN; R1 = two ? K.WALKSIDE : K.SIDE;
+      for (i = 0; i < L.length; i++) { c = L[i]; G = (c.g9 || weigh859(c))[two ? 'man' : 'car']; At = two ? c.walkAt : c.carAt; h = c.T.her(); n = G.b.length; w = two ? c.pk : c.ck; mainK = sideK = w; if (two && !c.people) { G.S = 0; continue; }
+        if (!two && late > 0 && G.main > 0) { sideK = w * (1 - 0.8 * late); mainK = w * Math.min(2, 1 + G.side * 0.8 * late / G.main); }   // late at night its cars keep to its main streets
+        for (j = 0; j < n; j++) { dx = At[2 * j] - h[0]; dz = At[2 * j + 1] - h[1]; t = dx * ux + dz * uz; t = t < 0 ? 0 : t > reach ? reach : t; dx -= ux * t; dz -= uz * t; k = ring859(G.m[j] ? R0 : R1, Math.sqrt(dx * dx + dz * dz)); w = G.m[j] ? mainK : sideK; all += w * G.b[j];
+          A += G.w[j] = w * ((1 - on) * G.b[j] + on * G.n[j] * k); B += G.q[j] = w * on * G.f[j] * (1 - k); } }
+      f = Math.min(K.MOST[two ? 'man' : 'car'][q], all * (K.OVER[0] + (K.OVER[1] - K.OVER[0]) * st.night)); g = K.ON ? Math.min(1, f / Math.max(1, A)) : 1; f = B > 0 && K.ON ? Math.max(0, Math.min(1, (f - A * g) / B)) : 1;   // over the most there may be, the far ones give way first
+      for (i = 0; i < L.length; i++) { c = L[i]; G = c.g9[two ? 'man' : 'car']; if (two && !c.people) { c.tg.walker = 0; continue; } n = G.b.length; for (j = 0, A = 0; j < n; j++) A += G.w[j] = G.w[j] * g + G.q[j] * f; G.S = A; c.tg[two ? 'walker' : 'car'] = Math.min(C.CELL_CAP[two ? 'walk' : 'car'], Math.floor(A + (c.seed % 89) / 89)); } } }
+  /* where she could see it: her camera as it was last drawn (eye859, from place), wider by MARGIN and by how fast it turns, and the houses in between (hides859) */
+  var EYE9 = { ok: false, x: 0, y: 0, z: 0, up: 3, ep: -1, fx: 0, fz: 1, cos: -2, yaw: 0, turn: 0, t: -1 }, SP = { P: null, s: 0, d: 0, see: 0, x: 0, z: 0 };
+  function eye859(cam) {   // the camera the scene is being drawn with, when it is hers
+    if (!cam || !cam.isPerspectiveCamera || !cam.matrixWorld || !X.S || !X.S.pos) return; var e = cam.matrixWorld.elements, P = X.S.pos, E = EYE9, dx = e[12] - P.x, dy = e[13] - P.y, dz = e[14] - P.z; if (dx * dx + dy * dy + dz * dz > 3600) return;
+    var fx = -e[8], fy = -e[9], fz = -e[10], l = Math.sqrt(fx * fx + fz * fz), yaw = Math.atan2(fx, fz), dt = st.t - E.t, w; if (dt > 0) { w = yaw - E.yaw; w -= Math.round(w / 6.283185307) * 6.283185307; w = Math.min(4, Math.abs(w) / dt); E.turn += (w - E.turn) * (w > E.turn ? 1 : Math.min(1, dt * 2)); E.t = st.t; E.yaw = yaw; }
+    E.ok = true; E.x = e[12]; E.y = e[13]; E.z = e[14]; E.up = dy; E.ep = st.ep; if (l < 0.5) { E.cos = -2; return; } E.fx = fx / l; E.fz = fz / l;   // looking nearly straight down: every way is in sight
+    w = Math.atan(Math.tan(cam.fov * 0.5 * D2R) * cam.aspect / (cam.zoom || 1)) + 0.35 + E.turn * 0.8; E.cos = w > 3 ? -2 : Math.cos(w); }
+  function hides859(T, x, z, d) {   // may somebody come or go at this spot? 0 no, she would see it; 1 yes, out of her sight; 2 yes, so far down the street that a fade does it
+    var E = EYE9, dx, dz, l, a = st.agl > 0 ? st.agl : 0; if (d < 28) return 0; if (E.ok && E.ep === st.ep) { toLocal(T, x, z, Q3); dx = Q3[0] - E.x; dz = Q3[1] - E.z; l = Math.sqrt(dx * dx + dz * dz); if (dx * E.fx + dz * E.fz < E.cos * l) return 1; }
+    a = d * d + a * a; l = C.GATHER.SIGHT + st.sp9; if (a >= l * l) return 2; return house859(T, x, z) ? 1 : 0; }
+  function house859(T, x, z) {   // is there a house between her eye and a car's roof there, by this tile's own houses
+    var h = T.her(), E = EYE9, A = E.ok && E.ep === st.ep ? T.anchor() : null, ax = A ? E.x - A.ox : 0, az = A ? E.z - A.oz : 0, x0 = A ? (A.d * ax - A.b * az) / A.det : h[0], z0 = A ? (A.a * az - A.c * ax) / A.det : h[1], dx = x - x0, dz = z - z0, l = Math.sqrt(dx * dx + dz * dz), y0 = Math.max(2, st.agl + (A ? E.up : 3)), n = Math.ceil(l / 12), was = null, i, j, k, key, L, p, r, u, v, ex, ez, den, m; if (l < 8) return false;
+    for (i = 1; i < n; i++) { key = ikey(Math.floor((x0 + dx * i / n) / BS), Math.floor((z0 + dz * i / n) / BS)); if (key === was) continue; was = key; L = T.bgrid.get(key); if (!L) continue;
+      for (j = 0; j < L.length; j++) { p = L[j]; if (p.h < 3 || Math.max(x0, x) < p.x0 || Math.min(x0, x) > p.x1 || Math.max(z0, z) < p.z0 || Math.min(z0, z) > p.z1) continue; r = p.rings[0]; m = r.length;
+        for (k = 0; k < m; k += 2) { v = k ? k - 2 : m - 2; ex = r[k] - r[v]; ez = r[k + 1] - r[v + 1]; den = dx * ez - dz * ex; if (den < 1e-9 && den > -1e-9) continue; u = ((r[v] - x0) * ez - (r[v + 1] - z0) * ex) / den; if (u <= 0.02 || u >= 0.98) continue; den = ((r[v] - x0) * dz - (r[v + 1] - z0) * dx) / den; if (den >= 0 && den <= 1 && y0 + (1.6 - y0) * u < p.h - 0.5) return true; } } }
+    return false; }
+  function born859(a) { a.P = SP.P; a.s = SP.s; a.T = a.P.T; a.mx = SP.x; a.mz = SP.z; a.dist = SP.d; if (SP.see === 1) a.fade = 1; }   // set down at the spot found; where nobody sees them come they are simply there
+  function spot859(c, kind, r) {   // a spot in the square for one more of a kind, the streets that want most first, where she does not see it come: left in SP
+    var run = kind === 'jogger' && c.path.length > 0, car = kind === 'car', L = run ? c.path : kind === 'bus' ? c.bus : car ? c.car : c.walk, G = car ? c.g9 && c.g9.car : kind === 'bus' || run ? null : c.g9 && c.g9.man, n = L.length / 2, h = c.T.her(), t, i, u, x, z, p, w; if (!n || (G && !(G.S > 0))) return false;
+    for (t = 0; t < 4; t++) { if (G) { u = r() * G.S; for (i = 0; i < n - 1; i++) { u -= G.w[i]; if (u <= 0) break; } } else i = Math.floor(r() * n);
+      SP.P = L[2 * i]; SP.s = Math.max(1, Math.min(SP.P.len - 1, L[2 * i + 1] + (r() - 0.5) * 16)); p = pathAt(SP.P, SP.s, null); x = p.x; z = p.z; u = Math.sqrt((x - h[0]) * (x - h[0]) + (z - h[1]) * (z - h[1])); SP.see = c.fresh ? 1 : hides859(c.T, x, z, u); if (!SP.see) continue;
+      if (SP.see === 1 && !c.fresh) { w = car || kind === 'bus' ? 2.5 : half859(SP.P) + 1.5; if (!hides859(c.T, x - p.tz * w, z + p.tx * w, u) || !hides859(c.T, x + p.tz * w, z - p.tx * w, u)) continue; }   // neither side of the street either
+      SP.d = u; SP.x = x; SP.z = z; return true; }
+    return false; }
+  function home859(L) {   // everybody who moves belongs to the square they are in now; one far past every ring is let go, unseen
+    var i, a, c; for (i = 0; i < L.length; i++) { c = L[i]; c.mv.length = 0; c.n9.walker = c.n9.jogger = c.n9.car = c.n9.bus = 0; } st.nBus = 0;
+    for (i = 0; i < st.agents.length; i++) { a = st.agents[i]; if (a.dead || !MOVES[a.k] || a.golf) continue; c = cellAt(a.T, a.mx, a.mz); if (c && c.active) { a.cell = c; c.mv.push(a); if (!a.leaving && !a.re859) { c.n9[a.k]++; if (a.k === 'bus') st.nBus++; } }
+      else { a.cell = null; if (a.dist > (a.k === 'car' || a.k === 'bus' ? C.C_R : C.P_R) + 40) { a.dead = true; if (a.dog) a.dog.dead = true; } } } }
+  function even859(c, k, want, r, budget) {   // as many of a kind as the square wants: more are set down, those too many sent off; what she could see happen waits
+    var have = c.n9[k], made = 0, miss = 0; if (have > want + 1 + (want >> 2)) { have -= send859(c, k, have - want); } while (have < want && made < budget && miss < 3) { if (spawn(c, k, r)) { have++; made++; } else miss++; } c.n9[k] = have; return made; }
+  function send859(c, k, n) {   // those too many leave, the furthest from her and those in side streets first
+    var L = c.mv, gone = 0, tries = n + 3, i, a, b, m, q, see; while (gone < n && tries-- > 0) { b = null; m = -1; for (i = 0; i < L.length; i++) { a = L[i]; if (a.k !== k || a.dead || a.leaving || a.skip9 === st.nRef) continue; q = a.dist + (k === 'car' && !BIG9[a.P.cls] ? 120 : 0); if (q > m) { b = a; m = q; } } if (!b) break;
+      see = hides859(b.T, b.mx, b.mz, b.dist); if (!see) { b.skip9 = st.nRef; continue; } gone++; b.leaving = true; b.fadeTo = 0; if (see === 1 || b.fade <= 0) b.dead = true; if (b.dog) { b.dog.leaving = true; b.dog.fadeTo = 0; if (b.dead) b.dog.dead = true; } }
+    return gone; }
+  function wake859() {   // the squares that have just woken, a slice a frame, nearest first
+    var t0 = performance.now(), W = st.wake9, c; while (W.length && performance.now() - t0 < 1.2) { c = W[0]; if (!c.active || !c.fresh) { W.shift(); continue; } if (!c.tg) break; if (fill(c, 8) < 1) { c.fresh = false; W.shift(); } } if (!W.length) { lanes(); lists(); } }
   function fill(cell, budget) {
-    var r = rng(cell.seed ^ Math.floor(st.t * 7)), tg = cell.tg, k, have, made = 0;
-    var kinds = cell.people ? ['walker', 'jogger', 'car', 'bus'] : ['car', 'bus'];
-    for (var q = 0; q < kinds.length; q++) { k = kinds[q]; have = count(cell, k); if (have > tg[k] + 2) retire(cell, k, have - tg[k]); while (have < tg[k] && made < budget) { var a = spawn(cell, k, r); if (!a) break; have++; made++; } }
-    if (tg.dt) { have = count(cell, 'dt'); if (have > tg.dt + 1) retire(cell, 'dt', have - tg.dt); for (; have < tg.dt && made < budget + 4; have++, made++) { var DP = cell.dts[have % cell.dts.length], qn = Math.floor(have / cell.dts.length); if (by859(DP, Math.max(0, DP.stops[1] - 2 - qn * 6.6), 5)) continue; var da = newAgent('dt', cell.T, cell);   /* 859: never set down on her */
+    var r = rng((cell.seed ^ Math.floor(st.t * 60)) + st.spawned), tg = cell.tg, have, i, made = even859(cell, 'car', tg.car, r, budget);
+    if (cell.people) { made += even859(cell, 'walker', tg.walker, r, budget - made); made += even859(cell, 'jogger', tg.jogger, r, budget - made); }
+    if (tg.bus && !cell.n9.bus && st.nBus < st.wantBus && made < budget && spawn(cell, 'bus', r)) { cell.n9.bus++; st.nBus++; made++; }   /* 859: a bus drives on into the next square: they are counted over all of them */
+    if (tg.dt) { for (have = 0, i = 0; i < cell.agents.length; i++) if (cell.agents[i].k === 'dt' && !cell.agents[i].dead) have++; for (; have < tg.dt && made < budget + 4; have++, made++) { var DP = cell.dts[have % cell.dts.length], qn = Math.floor(have / cell.dts.length); if (by859(DP, Math.max(0, DP.stops[1] - 2 - qn * 6.6), 5)) continue; var da = newAgent('dt', cell.T, cell);   /* 859: never set down on her */
      
       da.P = DP; da.T = DP.T; da.d = 1; da.s = Math.max(0, DP.stops[1] - 2 - qn * 6.6); da.seg = 0; da.lane = 0; da.vm = 2.6; da.v = 0; da.len = 4.4; da.lastStop = qn === 0 ? 0 : -1; da.c1 = pick(r, CARS); da.c2 = da.c1; da.c3 = da.c1; } }   /* 830: queued nose to tail, the first at the window */
     var late = (cell.seed % 97) / 160, band = st.hour < 6 ? 'night' : st.hour < 21 + late ? 'day' : cell.lu === 'core' && st.hour < 23.2 + late ? 'evening' : 'night';   /* the sitters, waiters, buskers and pigeons are made again when day turns to night (and back). 859: not all squares at one moment, the heart of a town has an evening between, and who goes home fades (they were gone in one frame) */
     if (cell.statics && cell.sband !== band) { for (var j = 0; j < cell.agents.length; j++) if (!cell.agents[j].P && cell.agents[j].k !== 'dog') { cell.agents[j].fadeTo = 0; cell.agents[j].leaving = true; if (cell.agents[j].fade <= 0) cell.agents[j].dead = true; } for (var g = 0; g < cell.flocks.length; g++) cell.flocks[g].dead = true; cell.flocks = []; cell.statics = false; }
     if (cell.people && !cell.statics) { cell.statics = true; cell.sband = band; statics(cell, rng(cell.seed)); made += 4; }
-    if (!cell.people && cell.statics) { cell.statics = false; for (var i = 0; i < cell.agents.length; i++) { var b = cell.agents[i]; if ((!b.P || b.k === 'walker' || b.k === 'jogger' || b.golf) && !b.dead) { b.dead = true; if (b.dog) b.dog.dead = true; } } for (var f = 0; f < cell.flocks.length; f++) cell.flocks[f].dead = true; cell.flocks = []; }
+    if (!cell.people && cell.statics) { cell.statics = false; for (i = 0; i < cell.agents.length; i++) { var b = cell.agents[i]; if ((!b.P || b.golf) && !b.dead) b.dead = true; } for (i = 0; i < cell.mv.length; i++) { b = cell.mv[i]; if ((b.k === 'walker' || b.k === 'jogger') && !b.dead) { b.dead = true; if (b.dog) b.dog.dead = true; } } for (var f = 0; f < cell.flocks.length; f++) cell.flocks[f].dead = true; cell.flocks = []; }
     return made;
   }
   function statics(cell, r) {   // sitters on the park grass, waiters at the stops, a busker and a ring of listeners, the pigeons, the ducks
@@ -622,7 +705,7 @@ window.WFR_LIFE790 = (function () {
     if (tg.golf) golfers(cell, r);
   }
   function golfers(cell, r) {   // 830: a group at a few spots of the course (one swings, the others wait, a cart parked by), two on each green, a cart and a pair walking on
-    var T = cell.T, G = cell.golfPts, i, k, a; for (i = 0; i < cell.agents.length; i++) if (cell.agents[i].golf) cell.agents[i].dead = true;
+    var T = cell.T, G = cell.golfPts, i, k, a; for (i = 0; i < cell.agents.length; i++) if (cell.agents[i].golf) cell.agents[i].dead = true; for (i = 0; i < cell.mv.length; i++) if (cell.mv[i].golf) cell.mv[i].dead = true;
     for (i = 0; i < G.length && i < 6; i += 2) { var x = G[i], z = G[i + 1], yaw = r() * 6.283, pl = spawnStatic(cell, 'golfer', x, z, yaw, r, 7); if (pl.dead) continue; golfDress(pl, r, T); pl.golf = true; pl.rate = 1; pl.ph = r() * 20;
       var nW = 1 + Math.floor(r() * 3); for (k = 0; k < nW; k++) { var an = yaw + 2.2 + k * 0.6, wx = x + Math.sin(an) * 3.2, wz = z + Math.cos(an) * 3.2, w = spawnStatic(cell, 'golfer', wx, wz, Math.atan2(x - wx, z - wz), r, 1); if (!w.dead) { golfDress(w, r, T); w.golf = true; if (r() < 0.5) w.c4 = [1, 1, 1, 0]; } }
       var ct = spawnStatic(cell, 'cart', x + Math.sin(yaw + 1.6) * 6, z + Math.cos(yaw + 1.6) * 6, yaw + 1.2, r, 1); if (!ct.dead) { ct.golf = true; ct.c1 = hex(0xf4f4f2); ct.c2 = ct.c1; ct.c3 = ct.c1; } }
@@ -643,18 +726,23 @@ window.WFR_LIFE790 = (function () {
   /* ---------- the refresh, twice a second: the tiles read, the cells near her alive, the counts kept, who is drawn with which mesh ---------- */
   function refresh() {
     var S = X.S, f = st.f, W = window.WFR_WORLD, ll = W.toLatLon(f, S.pos.x, S.pos.z); st.her = ll; st.hBudget = C.H_BUDGET;
-    var agl = S.pos.y - Math.max(0, X.TR.st.H(S.pos.x, S.pos.z)); st.agl = agl;
+    var agl = S.pos.y - Math.max(0, X.TR.st.H(S.pos.x, S.pos.z)), dt9 = st.t - st.vt9; st.agl = agl; if (st.ll9 && dt9 > 0) { var ve = (ll.lon - st.ll9.lon) * 111320 * Math.cos(ll.lat * D2R) / dt9, vs = (st.ll9.lat - ll.lat) * KY / dt9; if (ve * ve + vs * vs > 22500) ve = vs = 0; st.vx9 = ve; st.vz9 = vs; st.sp9 = Math.sqrt(ve * ve + vs * vs); } st.ll9 = ll; st.vt9 = st.t;   /* 859: how she flies over the ground, m/s east and south; set down somewhere else is no flight */
     var active = [], newC = 0, i, c;
     var water = [];
     st.tiles.forEach(function (T) { if (!T.ready) return; var h = T.her(), mx = Math.max(T.x0 - h[0], 0, h[0] - T.x1), mz = Math.max(T.z0 - h[1], 0, h[1] - T.z1); if (Math.sqrt(mx * mx + mz * mz) > C.W_R + 200) { T.cells.forEach(function (c2) { if (c2.active) sleep(c2); if (c2.wOn) wet(c2, false); }); return; }
       for (var k = 0; k < T.cells.length; k++) { c = T.cells[k]; var d = cellDist(c); c.d = d;
         if (!c.wOn && d < C.W_R && (c.loops.length || c.gulls.length)) wet(c, true); else if (c.wOn && d > C.W_R + 200) wet(c, false); if (c.wOn) water.push(c);   /* the water's life is seen from further: its own ring */
-        if (c.active && d > C.DROP_R) sleep(c); else if (!c.active && d < C.ACT_R && newC < C.NEW_CELLS) { c.active = true; newC++; st.cells.set(c.key, c); }
+        if (c.active && d > C.DROP_R) sleep(c); else if (!c.active && d < C.ACT_R && (newC < C.NEW_CELLS || d < 480)) { c.active = true; newC++; st.cells.set(c.key, c); c.fresh = true; st.wake9.push(c); }
         if (c.active) { var pOn = c.people ? d < C.P_OFF : d < C.P_ON; if (pOn !== c.people) c.people = pOn; active.push(c); } } });
     st.tgAcc -= C.REFRESH; var reTg = st.tgAcc <= 0; if (reTg) st.tgAcc = C.TARGET_EVERY;
-    active.sort(function (a, b) { return a.d - b.d; }); var budget = C.SPAWNS;
-    for (i = 0; i < active.length; i++) { c = active[i]; if (!c.tg || reTg) c.tg = targets(c); if (budget > 0) { budget -= fill(c, budget); st.filled = i + 1; } for (var q = 0; q < c.transit.length; q++) if (!c.transit[q].act) transit(c.transit[q], true); }
+    active.sort(function (a, b) { return a.d - b.d; }); var budget = C.SPAWNS; home859(active); st.wantBus = 0;
+    for (i = 0; i < active.length; i++) { c = active[i]; if (!c.tg || reTg) c.tg = targets(c); st.wantBus += c.tg.bus; } st.wantBus = Math.min(C.CAP.bus, st.wantBus); want859(active); if (newC) st.wake9.sort(function (a, b) { return a.d - b.d; });
+    for (i = 0; i < active.length; i++) { c = active[i]; if (budget > 0 && !c.fresh) { budget -= fill(c, budget); st.filled = i + 1; } for (var q = 0; q < c.transit.length; q++) if (!c.transit[q].act) transit(c.transit[q], true); }
     st.tiles.forEach(function (T) { if (!T.ready) return; for (var k = 0; k < T.paths.length; k++) { var P = T.paths[k]; if (P.act && P.cells && !P.cells.some(function (c3) { return c3.active; })) transit(P, false); } });
+    st.water9 = water; st.half9 = 1;
+  }
+  function second9() {   /* 859: the look's second part, a frame later, and the lists a frame after that: all of it in one frame was the module's longest */
+    var water = st.water9, i;
     /* the dead out, the paths' ground kept fresh where someone stands on it */
     var keep = []; for (i = 0; i < st.agents.length; i++) { var a = st.agents[i]; if (a.dead) { st.byId.delete(a.id); continue; } keep.push(a); if (a.P && (!a.P.hy || st.t - a.P.hT > C.H_EVERY) && st.hBudget > 0) heights(a.P); if (!a.P && (a.gy == null || st.t - (a.gyT || 0) > C.H_EVERY) && st.hBudget > 0) { a.gy = groundAtM(a.T, a.mx, a.mz); a.gyT = st.t; st.hBudget--; } }
     st.agents = keep; st.cells.forEach(function (c4) { c4.agents = c4.agents.filter(function (a2) { return !a2.dead; }); });
@@ -662,17 +750,25 @@ window.WFR_LIFE790 = (function () {
     for (i = 0; i < st.flocks.length; i++) { var F = st.flocks[i]; if (F.gy == null || st.t - F.gyT > C.H_EVERY) { F.gy = groundAtM(F.T, F.mx, F.mz); F.gyT = st.t; if (F.kind === 'pigeon') for (var b9 = 0; b9 < F.b.length; b9++) { var B8 = F.b[b9]; B8.gd = groundAtM(F.T, F.mx + B8.ox, F.mz + B8.oz) - F.gy; } } }
     /* the boats on the water loops of the active cells */
     var loops = []; for (i = 0; i < water.length; i++) for (var lq = 0; lq < water[i].loops.length; lq++) { var L = water[i].loops[lq]; L.T = water[i].T; if (L.gy == null || st.t - (L.gyT || 0) > C.H_EVERY * 2) { L.gy = groundAtM(L.T, L.x, L.z); L.gyT = st.t; } loops.push(L); } st.loops = loops;
-    lanes(); lists(); pick859();
+    lanes(); pick859(); st.half9 = 2;
   }
-  function sleep(c) { c.active = false; c.people = false; c.statics = false; st.cells.delete(c.key); for (var i = 0; i < c.agents.length; i++) { c.agents[i].dead = true; if (c.agents[i].dog) c.agents[i].dog.dead = true; } c.agents = []; c.flocks.forEach(function (F) { F.dead = true; }); c.flocks = []; c.tg = null; }
-  function lanes() {   // who follows whom: the vehicles on each path and direction, in order
-    var M = st.lanes = new Map(), i, a; for (i = 0; i < st.agents.length; i++) { a = st.agents[i]; a.lead = null; if (!a.P || !(a.k === 'car' || a.k === 'bus' || a.k === 'tram' || a.k === 'train' || a.k === 'dt')) continue; var key = a.P.id * 2 + (a.d > 0 ? 1 : 0), L = M.get(key); if (!L) M.set(key, L = []); L.push(a); }
+  function sleep(c) { c.active = false; c.people = false; c.statics = false; c.fresh = false; c.g9 = null; st.cells.delete(c.key); for (var i = 0; i < c.agents.length; i++) c.agents[i].dead = true; for (i = 0; i < c.mv.length; i++) { c.mv[i].dead = true; if (c.mv[i].dog) c.mv[i].dog.dead = true; } c.agents = []; c.mv = []; c.flocks.forEach(function (F) { F.dead = true; }); c.flocks = []; c.tg = null; }
+  function lanes() {   // who follows whom: the vehicles on each path, way and lane, in order; the first of each file looks on into the road it will take (the map cuts a street into pieces 50 to 80 m long)
+    var M = st.lanes = new Map(), i, a, L, key, nx, rest; for (i = 0; i < st.agents.length; i++) { a = st.agents[i]; a.lead = null; if (a.dead || !a.P || !(a.k === 'car' || a.k === 'bus' || a.k === 'tram' || a.k === 'train' || a.k === 'dt')) continue; key = key859(a.P, a.d, a.ln); L = M.get(key); if (!L) M.set(key, L = []); L.push(a); }
     M.forEach(function (L) { L.sort(function (p, q) { return p.s * p.d - q.s * q.d; }); for (var j = 0; j + 1 < L.length; j++) L[j].lead = L[j + 1]; });
-  }
+    for (i = 0; i < st.agents.length; i++) { a = st.agents[i]; if (a.dead || (a.k !== 'car' && a.k !== 'bus')) continue; rest = a.d > 0 ? a.P.len - a.s : a.s; if (a.lead || rest > 65) { if (a.lead && !a.leaving) over859(a); continue; }
+      if (!a.nx9) a.nx9 = carryOn(a, 'road') || NONE9; nx = a.nx9; if (nx.Q) a.lead = first859(M, nx, lane859in(a, nx)); } }
+  var NONE9 = { Q: null, s: 0, d: 1, dot: 0, rt: 0, n: 0 };   // the road ends
+  function lane859in(a, c) { var Q = c.Q; return a.k === 'tram' || ways859(Q) < 2 ? 0 : Q.t9 || a.k === 'bus' ? 1 : ways859(a.P) > 1 ? a.ln : c.dot > 0.8 ? 1 : (c.rt > 0) !== Q.T.left ? 1 : 0; }   // which lane of the next road it takes: its own; out of a side street the near one, or the far one when it turns across
+  function first859(M, c, n) { var L = M.get(key859(c.Q, c.d, n)), i; if (L) for (i = 0; i < L.length; i++) if ((L[i].s - c.s) * c.d > -2) return L[i]; return null; }
+  function over859(a) {   // behind someone slow, with the other lane free: it moves over, rolling, and never near a light or the road's end
+    var L = a.lead, P = a.P, ld, j; if (a.k !== 'car' || ways859(P) < 2 || P.t9 || a.v < 3 || a.rd859 || (a.id + st.nRef) % 3 || L.P !== P) return; ld = (L.s - a.s) * a.d; if (ld > 45 || ld < 10 || (L.v > a.vm * 0.5 && !(L.dwell > 0))) return;
+    j = nextJ(P, a.s, a.d); if (j >= 0 && Math.abs(P.junc[j] - a.s) - P.jst[j] < 14) return; if ((a.d > 0 ? P.len - a.s : a.s) < 12 || (H859.on && a.dist < 60)) return; var was = a.lead;
+    if (room859(a, P, a.s, a.d, 1 - a.ln) > 0 && (!NA9 || (NA9.s - a.s) * a.d > ld + 9)) { into859(a, 1 - a.ln); link859(a, P, a.d, a.ln); if (a.lead === was) a.lead = NA9; W859.over = (W859.over || 0) + 1; } }
   function lists() {   // each mesh's list, nearest first under its cap; the full figure near, the light one far
-    var Ls = st.lists, k, i; for (k in Ls) Ls[k].length = 0;
-    for (i = 0; i < st.agents.length; i++) { var a = st.agents[i]; if (a.dead) continue; if (a.P) { var pp = pathAt(a.P, a.s, null); a.mx = pp.x; a.mz = pp.z; a.T = a.P.T; } else if (a.k === 'dog' && a.owner) { a.mx = a.owner.mx; a.mz = a.owner.mz; a.T = a.owner.T; }
-      var h = a.T.her(), dx = a.mx - h[0], dz = a.mz - h[1], d = Math.sqrt(dx * dx + dz * dz); a.dist = d;
+    var Ls = st.lists, k, i, near = st.close9, hp = X.S.pos; for (k in Ls) Ls[k].length = 0; near.length = 0; st.cx9 = hp.x; st.cz9 = hp.z; st.ce9 = st.ep; var was9 = st.placed === st.lv9 ? st.lv9 : -1; st.lv9++;   /* 859: close9, everyone about her (about9); was9, those drawn since the last list: where they stand is known */
+    for (i = 0; i < st.agents.length; i++) { var a = st.agents[i]; if (a.dead) continue; a.q9 = 0; a.sl9 = -1; if (a.P) { if (a.dF !== was9) { var pp = pathAt(a.P, a.s, null); a.mx = pp.x; a.mz = pp.z; } a.T = a.P.T; a.lod9 = 3; } else if (a.k === 'dog' && a.owner) { a.mx = a.owner.mx; a.mz = a.owner.mz; a.T = a.owner.T; }
+      var h = a.T.her(), dx = a.mx - h[0], dz = a.mz - h[1], d = Math.sqrt(dx * dx + dz * dz); a.dist = d; if (d < 170) near.push(a);
       switch (a.k) {
         case 'walker': case 'jogger': case 'waiter': case 'listener': case 'busker': case 'sitter': case 'golfer': if (d < C.P_NEAR || (a.mode === 2 && d < C.P_R) || a.k === 'busker') Ls.personN.push(a); else if (d < C.P_R) Ls.personF.push(a); if (a.prop && d < C.P_R) Ls.prop.push(a); break;
         case 'dog': break;   // drawn with its walker
@@ -682,8 +778,13 @@ window.WFR_LIFE790 = (function () {
         case 'tram': if (d < C.T_R) Ls.tram.push(a); break;
         case 'train': if (d < C.T_R) Ls.train.push(a); break;
         case 'river': if (d < C.W_R) Ls[a.boat].push(a); break; } }
-    for (k in Ls) { var L = Ls[k], cap = st.mesh[k] ? st.mesh[k].userData.cap : 0, per = k === 'tram' ? 2 : k === 'train' ? 6 : 1; if (L.length * per > cap) { L.sort(function (p, q) { return p.dist - q.dist; }); L.length = Math.floor(cap / per); } }
+    spill9(Ls.personN, Ls.personF, st.mesh.personN); spill9(Ls.car, Ls.carF, st.mesh.car);
+    for (k in Ls) { var L = Ls[k], cap = st.mesh[k] ? st.mesh[k].userData.cap : 0, per = k === 'tram' ? 2 : k === 'train' ? 6 : 1; if (L.length * per > cap) { L.sort(function (p, q) { return p.dist - q.dist; }); L.length = Math.floor(cap / per); }
+      if (k === 'personN' || k === 'personF') rate9(L, RATE9.man, 1); else if (k === 'car' || k === 'carF' || k === 'bus') rate9(L, RATE9.car, 2); else for (i = 0; i < L.length; i++) if (L[i].lod9 === 3) L[i].lod9 = 0; }
+    turns9(); if (G854) G854.all = 2;
   }
+  function spill9(A, B, im) {   /* 859: more of them near her than the full figure has room for: the furthest are drawn with the light one (they used to vanish in front of her) */
+    var cap = im ? im.userData.cap : 0; if (A.length <= cap) return; A.sort(function (p, q) { return (p.mode === 2 ? 0 : p.dist) - (q.mode === 2 ? 0 : q.dist); }); while (A.length > cap) B.push(A.pop()); }
 
   /* ---------- the step, every frame: walkers walk, cars drive (the car ahead, the light, the stop), transit runs, flocks lift and land ---------- */
   /* 859 CARS MIND HER. Before this, traffic drove through her where she stood. Now, while she is on the road or low enough for a car to touch, every vehicle near her knows where she is on ITS road
@@ -716,61 +817,88 @@ window.WFR_LIFE790 = (function () {
     return Math.sqrt(7 * Math.max(0, nose - gap));
   }
   function round859(a, P, hw, base, nose) {   // a way round her: the nearer side with room, no one coming the other way in it
-    var need = hw + C.HER.SIDE + 0.15, lim = half859(P) - hw + 0.25, best = null, q, i, o, g; if ((a.d > 0 ? P.len - P.hs : P.hs) < a.len + 6) return false;   // she is at the road's end: nowhere to come back in
+    var need = hw + C.HER.SIDE + 0.15, lim = half859(P) - hw + 0.25, best = null, q, i; if ((a.d > 0 ? P.len - P.hs : P.hs) < a.len + 6) return false;   // she is at the road's end: nowhere to come back in
     for (i = -1; i <= 1; i += 2) { q = P.hl + i * need; if (Math.abs(q) <= lim && Math.abs(q - base) * 1.82 < nose && (best === null || Math.abs(q - base) < Math.abs(best - base))) best = q; } if (best === null) return false;
-    a.ov859 = Math.abs(best + base) < hw + 1.4; if (a.ov859) { var L = st.lanes.get(P.id * 2 + (a.d > 0 ? 0 : 1)); if (L) for (i = 0; i < L.length; i++) { o = L[i]; g = (o.s - a.s) * a.d; if (!o.dead && o.P === P && o.d !== a.d && g > -8 && g < 45) return false; } }
+    a.ov859 = Math.abs(best + base) < hw + 1.4; q = ways859(P) > 1; if (q && !free9(a, P, a.d, 1 - a.ln, -14, nose + a.len + 8)) return false; if (a.ov859 && !(free9(a, P, -a.d, 0, -8, 45) && (!q || free9(a, P, -a.d, 1, -8, 45)))) return false;
     a.rd859 = best - base; W859.rounds++; return true;
   }
+  function free9(a, P, d, n, f, t) { var L = st.lanes.get(key859(P, d, n)), i, o, g; if (L) for (i = 0; i < L.length; i++) { o = L[i]; g = (o.s - a.s) * a.d; if (o !== a && !o.dead && o.P === P && o.d === d && g > f && g < t) return false; } return true; }   // nobody in that lane from f to t metres ahead of it
   function swerve859(a, dt) {   // it moves over as it rolls, never while it stands, and its nose turns with it
     if (a.v < 0.05) return; var w = (a.rd859 || 0) - (a.sw859 || 0), m = (a.rd859 ? 0.55 : 0.35) * a.v * dt, q = w > m ? m : w < -m ? -m : w, y = a.yw859 || 0; a.sw859 = (a.sw859 || 0) + q; y += (-a.d * Math.atan(q / (a.v * dt)) - y) * Math.min(1, dt * 6); a.yw859 = y;
     if (!a.rd859 && Math.abs(a.sw859) < 0.01 && Math.abs(y) < 0.01) { a.sw859 = 0; a.yw859 = 0; } }
-  function enter859(a, Q, s, d) {   // room for it on a road, there? 1 (and who it follows and who follows it), 0 a car is there or coming, -1 she is
-    var key = Q.id * 2 + (d > 0 ? 1 : 0), L = st.lanes.get(key), na = null, nb = null, da = 1e9, db = 1e9, hl = a.len / 2;
-    if (H859.on && C.HER.ON) { if (Q.hF !== st.frame) onPath859(Q); var ah = (Q.hs - s) * d, hw = HW859[a.k] || 0.9, la = a.k === 'tram' ? 0 : (Q.T.left ? -1 : 1) * Math.max(1.3, Q.w * 0.25) * d; if (Math.abs(Q.hl - la) < hw + C.HER.SIDE && ah > -hl - 1.5 && ah < hl + C.HER.MIN + 1 + a.v * a.v / 20 && H859.y - (a.ly || 0) < (TOP859[a.k] || 1.5) + 1.6) return -1; }
-    if (L) for (var i = 0; i < L.length; i++) { var o = L[i], g = (o.s - s) * d; if (o === a || o.dead || o.P !== Q || o.d !== d) continue; if (g >= 0) { g -= o.len / 2 + ((o.cars || 1) - 1) * (o.len + 0.6); if (g < da) { da = g; na = o; } } else { g = -g - o.len / 2 - o.v * 0.8; if (g < db) { db = g; nb = o; } } }
+  var NA9 = null, NB9 = null;
+  function room859(a, Q, s, d, n) {   // room for it in a lane of a road, there? 1 (and NA9 who it would follow, NB9 who would follow it), 0 a car is there or coming, -1 she is
+    var L = st.lanes.get(key859(Q, d, n)), na = null, nb = null, da = 1e9, db = 1e9, hl = a.len / 2;
+    if (H859.on && C.HER.ON) { if (Q.hF !== st.frame) onPath859(Q); var ah = (Q.hs - s) * d, hw = HW859[a.k] || 0.9, la = a.k === 'tram' ? 0 : (Q.T.left ? -1 : 1) * off859(Q, n) * d; if (Math.abs(Q.hl - la) < hw + C.HER.SIDE && ah > -hl - 1.5 && ah < hl + C.HER.MIN + 1 + a.v * a.v / 20 && H859.y - (a.ly || 0) < (TOP859[a.k] || 1.5) + 1.6) return -1; }
+    if (L) for (var i = 0; i < L.length; i++) { var o = L[i], g = (o.s - s) * d; if (o === a || o.dead || o.P !== Q || o.d !== d || o.ln !== n) continue; if (g >= 0) { g -= o.len / 2 + ((o.cars || 1) - 1) * (o.len + 0.6); if (g < da) { da = g; na = o; } } else { g = -g - o.len / 2 - Math.max(0, o.v - a.v * 0.5) * 0.8; if (g < db) { db = g; nb = o; } } }
     if (da - hl < 1.5 || db - hl - ((a.cars || 1) - 1) * (a.len + 0.6) < 1.5) return 0;
-    a.lead = na; if (nb) nb.lead = a; if (L) L.push(a); else st.lanes.set(key, [a]); return 1;
+    NA9 = na; NB9 = nb; return 1;
   }
+  function link859(a, Q, d, n) { var key = key859(Q, d, n), L = st.lanes.get(key); a.lead = NA9; if (NB9) NB9.lead = a; if (L) L.push(a); else st.lanes.set(key, [a]); }   // right after room859 said 1
+  function enter859(a, c) {   // onto the road it carries on into: the lane it wants there, or the other one. 1 and it is linked in (c.n its lane), 0 no room, -1 she is there
+    var Q = c.Q, n = lane859in(a, c), r = room859(a, Q, c.s, c.d, n); if (r < 1 && a.k !== 'tram' && a.k !== 'bus' && ways859(Q) > 1 && !Q.t9 && room859(a, Q, c.s, c.d, 1 - n) > 0) { n = 1 - n; r = 1; } if (r > 0) { c.n = n; link859(a, Q, c.d, n); } return r; }
+  /* 859 AT A CROSSING WITH NO LIGHTS (the side streets') cars drove through each other. Now one lets the other go: those on the bigger road first, else whoever is there first; two going the same line go together. And no
+     one drives onto a crossing, with lights or without, that it cannot drive off again (full859): it waits at the line, so a queue past it never stands across the street */
+  function nextU(P, s, d) { var U = P.un9, i; if (d > 0) { for (i = 0; i < U.length; i++) if (U[i].s > s - 1) return U[i]; } else for (i = U.length - 1; i >= 0; i--) if (U[i].s < s + 1) return U[i]; return null; }
+  function full859(a, ld, L, need) { return ld > 0 && L.v < 1.6 && ld - ((L.cars || 1) - 1) * (L.len + 0.6) - (L.len + a.len) / 2 - 2.2 < need; }   // the one ahead stands, and leaves it no room past there (need: how far on its middle must come)
+  function soon859(a, ld, L, need, w) { return w > a.v * a.v / 8 && L.v >= 1.6 && full859(a, ld + L.v * L.v / 12, { v: 0, cars: L.cars, len: L.len }, need); }   // Dec 19: the one ahead still rolling, as were it to brake now, asked only while it can still stop gently (w: its way to the line); full859 alone asked once the queue stood, and a car followed it in and stood across the street
+  function let859(a, c) {   // at a corner, joining a road that never leaves a gap: the first on that lane who can still stop short of it lets it in
+    var L = st.lanes.get(key859(c.Q, c.d, lane859in(a, c))), i, o, g, b = null, m = 1e9; if (L) for (i = 0; i < L.length; i++) { o = L[i]; if (o.dead || o.P !== c.Q || o.d !== c.d || (o.k !== 'car' && o.k !== 'bus')) continue; g = (c.s - o.s) * c.d - o.len / 2 - 4.5; if (g > 0 && g > o.v * o.v / 10 - 1 && g < m) { m = g; b = o; } }
+    if (b) { b.let9 = st.t + 1; b.lets9 = c.s; b.letP9 = c.Q; } }
+  function ask859(N, a) {   // at the line for five seconds, and the bigger road never ends: the next there stop for it and for who follows it, 8 s at the most and then not for a while (a side street's queue stood two minutes)
+    if (N.ask !== a) { if (st.t < N.rest || (N.ask && !N.ask.dead && st.t - N.askT < 0.6)) return; N.ask = a; N.ask0 = st.t; } N.askT = st.t; if (st.t - N.ask0 > 8) { N.ask = null; N.rest = st.t + 8; } }
+  function go859(a, P, u, dn, rest) {
+    var N = u.N, p = pathAt(P, u.s, null), hx = p.tx * a.d, hz = p.tz * a.d, W = N.who, A = N.A, i, j, n, L, o, g, Q, nx = a.nx9, end = rest < Math.abs(u.s - a.s) + 1, turn = end && nx && nx.Q ? nx.dot < 0.8 : false;
+    if (dn > a.v * a.v / 10 - 1 && ((N.ask && N.ask.P !== P && !N.ask.dead && st.t - N.askT < 0.6) || (N.let > st.t && N.letP !== P))) return false;   // somebody has waited long enough: it stops and lets them go (ask859)
+    if (W && W !== a && !W.dead && N.till > st.t && (turn || N.turn || Math.abs(hx * N.ux + hz * N.uz) < 0.9)) return false;
+    for (i = 0; i < A.length; i += 4) { Q = A[i]; if (A[i + 3] <= u.r || Q === P) continue; for (n = 0; n < ways859(Q); n++) { L = st.lanes.get(key859(Q, A[i + 2], n)); if (L) for (j = 0; j < L.length; j++) { o = L[j]; if (o.dead || o.P !== Q || o.d !== A[i + 2]) continue; g = (A[i + 1] - o.s) * A[i + 2]; if (g > -3 && (N.ask === a ? o.ok9 === N || g < o.v * o.v / 8 + 2 : g < o.v * 2.6 + 6) && (o.v > 0.5 || g < N.hw + 2)) return false; } } }
+    if (end && nx && nx.Q && room859(a, nx.Q, nx.s, nx.d, lane859in(a, nx)) < 1) return false;
+    if (N.ask === a) { N.ask = null; N.let = st.t + 3; N.letP = P; N.rest = st.t + 11; W859.lets = (W859.lets || 0) + 1; } N.who = a; N.ux = hx; N.uz = hz; N.turn = turn; N.till = st.t + (Math.max(0, dn) + 2 * N.hw + a.len + 2) / Math.max(3.5, a.v) + 0.2; return true; }
   function soft859(a) { a.v = 0; if (a.k === 'cart') { a.d = -a.d; a.hold859 = 0; return; }   /* a golf cart turns back */
-    a.re859 = true; a.fadeTo = 0; a.rd859 = 0; }   // out of her way for good: it fades where it stands, then drives on somewhere else (back859)
-  function back859(a) { var P = a.P; a.re859 = false; a.hold859 = 0; a.endN = 0; a.endAt = 0; a.sw859 = 0; a.yw859 = 0; if (a.k === 'car' || a.k === 'bus') { respawnCar(a); return; } if (a.k !== 'tram' && a.k !== 'train') { a.dead = true; return; }
-    var s = a.d > 0 ? 0 : P.len; if (by859(P, s, 60)) { a.dead = true; return; } a.s = s; a.seg = 0; a.dF = -9; a.fade = 0; a.fadeTo = 1; a.lastStop = -1; }   // a streetcar comes in again at its line's start (dF: not drawn there yet)
+    a.re859 = true; a.fadeTo = 0; a.rd859 = 0; }   // out of her way for good: it fades where it stands (back859)
+  function back859(a) { var P = a.P; a.re859 = false; a.hold859 = 0; a.endN = 0; a.endAt = 0; a.sw859 = 0; a.yw859 = 0; if (a.k !== 'tram' && a.k !== 'train') { a.dead = true; return; }   /* a car or a bus is gone, and another comes where the street wants one */
+    var s = a.d > 0 ? 0 : P.len; if (by859(P, s, 60) || !start9(a)) { a.dead = true; return; } a.s = s; a.seg = 0; a.dF = -9; a.fade = 0; a.fadeTo = 1; a.lastStop = -1; }   // a streetcar comes in again at its line's start (dF: not drawn there yet)
   function solidCar859(pos, pad, body) {   // she is set back out of a car, a bus or a streetcar, by its nearest side (808's rule for people)
-    if (!C.HER.ON) return false; var p = pad || 0.45, moved = false; for (var i = 0; i < st.agents.length; i++) { var a = st.agents[i], hw = HW859[a.k]; if (!hw || a.dead || a.dF !== st.placed || a.dist > 60 || a.fade < 0.5 || pos.y > a.ly + TOP859[a.k] + 0.3 || pos.y < a.ly - 1) continue;
+    if (!C.HER.ON) return false; var p = pad || 0.45, moved = false, A9 = about9(pos.x, pos.z, 60); for (var i = 0; i < A9.length; i++) { var a = A9[i], hw = HW859[a.k]; if (!hw || a.dead || a.dF !== st.placed || a.dist > 60 || a.fade < 0.5 || pos.y > a.ly + TOP859[a.k] + 0.3 || pos.y < a.ly - 1) continue;
       var fx = Math.sin(a.yaw), fz = Math.cos(a.yaw); for (var c = 0; c < (a.cars || 1); c++) { var dx = pos.x - a.lx + fx * c * (a.len + 0.6), dz = pos.z - a.lz + fz * c * (a.len + 0.6), f = dx * fx + dz * fz, r = dx * fz - dz * fx, eF = a.len / 2 + p - Math.abs(f), eR = hw + p - Math.abs(r); if (eF < 0.001 || eR < 0.001) continue;
         var mx = eR <= eF ? fz * (r < 0 ? -eR : eR) : fx * (f < 0 ? -eF : eF), mz = eR <= eF ? -fx * (r < 0 ? -eR : eR) : fz * (f < 0 ? -eF : eF); if (body && body.position) { body.position.x += mx; body.position.z += mz; } pos.x += mx; pos.z += mz; moved = true; st.solidCar859 = (st.solidCar859 || 0) + 1; } }
     return moved; }
   function nextJ(P, s, d) { var J = P.junc; if (!J) return -1; if (d > 0) { for (var i = 0; i < J.length; i++) if (J[i] > s + 0.5) return i; } else { for (var k = J.length - 1; k >= 0; k--) if (J[k] < s - 0.5) return k; } return -1; }
   function nextStop(P, s, d, last) { var S2 = P.stops; if (!S2) return -1; if (d > 0) { for (var i = 0; i < S2.length; i++) if (S2[i] > s + 0.5 && i !== last) return i; } else { for (var k = S2.length - 1; k >= 0; k--) if (S2[k] < s - 0.5 && k !== last) return k; } return -1; }
-  function carryOn(a, want) {   // at a path's end: the nearest path of the same kind going on (a junction, a tile's seam), else null
-    var P = a.P, p = pathAt(P, a.d > 0 ? P.len : 0, null), hx = p.tx * a.d, hz = p.tz * a.d, T = P.T, ll = T.ll(p.x, p.z), cand = [];
+  function carryOn(a, want, on) {   // at a path's end: the nearest path of the same kind going on (a junction, a tile's seam), else null. on (859): so many metres further on, for a car
+    var P = a.P, p = pathAt(P, a.d > 0 ? P.len : 0, null), hx = p.tx * a.d, hz = p.tz * a.d, T = P.T, ll = T.ll(p.x + hx * (on || 0), p.z + hz * (on || 0)), cand = [], car9 = a.k === 'car' || a.k === 'bus';
     var tiles = [T]; st.tiles.forEach(function (T2) { if (T2 !== T && T2.ready && ll.lat >= T2.lat - (T2.z1 / KY) - 0.002 && ll.lat <= T2.lat - (T2.z0 / KY) + 0.002 && ll.lon >= T2.lon + T2.x0 / T2.KX - 0.002 && ll.lon <= T2.lon + T2.x1 / T2.KX + 0.002) tiles.push(T2); });
     var q = [0, 0];
     for (var i = 0; i < tiles.length; i++) { var T3 = tiles[i]; T3.m(ll.lat, ll.lon, q); var G = want === 'road' ? T3.grid : T3.rgrid, gx = Math.floor(q[0] / GS), gz = Math.floor(q[1] / GS);
-      for (var u = -1; u <= 1; u++) for (var v = -1; v <= 1; v++) { var L = G.get((gx + u) + ',' + (gz + v)); if (!L) continue;
+      for (var u = -1; u <= 1; u++) for (var v = -1; v <= 1; v++) { var L = G.get(ikey(gx + u, gz + v)); if (!L) continue;
         for (var j = 0; j < L.length; j += 2) { var Q = L[j], k = L[j + 1]; if (Q === P || (want === 'road' ? Q.kind !== 'road' : Q.kind !== want)) continue; if (want === 'road' && a.k !== 'walker' && a.k !== 'jogger' && CAR_W[Q.cls] == null) continue;
           var x0 = Q.m[2 * k], z0 = Q.m[2 * k + 1], ex = Q.m[2 * k + 2] - x0, ez = Q.m[2 * k + 3] - z0, l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((q[0] - x0) * ex + (q[1] - z0) * ez) / l2)), dx = x0 + ex * t - q[0], dz = z0 + ez * t - q[1];
-          if (dx * dx + dz * dz > 49) continue; var l = Math.sqrt(l2), dot = (ex * hx + ez * hz) / l, d2 = Q.dirOnly || (dot >= 0 ? 1 : -1); if (Q.dirOnly && dot * Q.dirOnly < -0.3) continue; var s2 = Q.cum[k] + t * l, rest = d2 > 0 ? Q.len - s2 : s2; if (rest < 25) continue;
-          cand.push({ Q: Q, s: s2, d: d2, sc: Math.abs(dot) + Math.random() * 0.9 }); } } }
-    if (!cand.length) return null; cand.sort(function (m, n) { return n.sc - m.sc; }); return cand[0];
+          if (dx * dx + dz * dz > 49) continue; var l = Math.sqrt(l2), dot = (ex * hx + ez * hz) / l, d2 = Q.dirOnly || (dot >= 0 ? 1 : -1); if (Q.dirOnly && dot * Q.dirOnly < -0.3) continue; var s2 = Q.cum[k] + t * l, rest = d2 > 0 ? Q.len - s2 : s2, al9 = dot < 0 ? -dot : dot; if (rest < (car9 ? al9 > 0.8 ? 3 : 14 : 25) || (on && al9 < 0.85)) continue;   /* 859: the map cuts a street into pieces as short as 12 m, and leaves gaps where they are shorter still: a tenth of Manhattan's ended a street for a car in the middle of it */
+          
+          cand.push({ Q: Q, s: s2, d: d2, sc: Math.abs(dot) + Math.random() * 0.9, dot: dot * d2, rt: (ez * hx - ex * hz) * d2, n: 0 }); } } }
+    if (!cand.length) return car9 && want === 'road' && !(on > 8) ? carryOn(a, want, (on || 0) + 8) : null; cand.sort(function (m, n) { return n.sc - m.sc; }); return cand[0];
   }
-  function moveTo(a, c) { a.P = c.Q; a.s = c.s; a.d = c.d; a.T = c.Q.T; a.seg = 0; a.lastStop = -1; a.sw859 = 0; a.rd859 = 0; a.yw859 = 0; a.endN = 0; if (a.k === 'car' || a.k === 'bus') { lane(a, Math.random); a.vm = (SPEED[a.P.cls] || 10) * (0.85 + Math.random() * 0.3) * (a.k === 'bus' ? 0.85 : 1); } }
-  function respawnCar(a) { if (a.leaving) { a.dead = true; return; } var c = a.cell; if (!c || !c.active || !c.car.length || !down859(a, c, Math.random)) { if (a.fade <= 0) a.dead = true; a.fadeTo = 0; a.leaving = true; return; } a.dF = -9; a.fade = 0; a.fadeTo = 1; a.v = a.vm * 0.6; a.lastStop = -1; a.sw859 = 0; a.rd859 = 0; a.yw859 = 0; a.endN = 0; }
+  function moveTo(a, c) { a.P = c.Q; a.s = c.s; a.d = c.d; a.T = c.Q.T; a.seg = 0; a.lastStop = -1; a.sw859 = 0; a.rd859 = 0; a.yw859 = 0; a.endN = 0; a.nx9 = null; a.ok9 = null; a.un8 = 0; if (a.k === 'car' || a.k === 'bus') { into859(a, c.n); a.vm = (SPEED[a.P.cls] || 10) * a.kv9; } }
   function stepAgent(a, dt) {
     var t = st.t, P = a.P;
     if (a.fade !== a.fadeTo) { a.fade += (a.fadeTo > a.fade ? 1 : -1) * dt * 1.5; if (a.fade >= a.fadeTo && a.fadeTo === 1) a.fade = 1; if (a.fade <= 0 && a.fadeTo === 0) { a.fade = 0; if (a.re859 && !a.leaving) { back859(a); return; } a.dead = true; if (a.dog) a.dog.dead = true; return; } }
     if (a.k === 'dog') { if (!a.owner || a.owner.dead) { a.dead = true; return; } return; }
     if (!P) { if (a.mode === 1 && a.scared && t - a.scared > 4) a.scared = 0; return; }
     if (a.k === 'walker' || a.k === 'jogger') { var v = a.vm * (a.boost && t - a.scared < 3 ? a.boost : 1) * ease854(a, dt); a.v = v; a.s += a.d * v * dt; if (C.FOOT.ON) lane859(a, dt);
-      if (a.s < 0 || a.s > P.len) { var c = P.kind !== 'golf' && Math.random() < 0.5 ? carryOn(a, P.kind === 'path' ? 'path' : 'road') : null; if (!c || !corner859(a, c)) { a.d = -a.d; a.s = Math.max(0, Math.min(P.len, a.s)); if (!C.WAY.ON) a.off = -a.off * (Math.random() < 0.5 ? 1 : -1); } } return; }   /* 854: at its run's end it turns back on its own sidewalk (it used to jump to the other side of the street, sometimes onto someone) */
+      if (a.s < 0 || a.s > P.len) { var c = P.kind !== 'golf' && Math.random() < (C.GATHER.ON && a.dist > 120 && a.dist < 330 && away9(a) ? 0.1 : 0.5) ? carryOn(a, P.kind === 'path' ? 'path' : 'road') : null; if (!c || !corner859(a, c)) { a.d = -a.d; a.s = Math.max(0, Math.min(P.len, a.s)); if (!C.WAY.ON) a.off = -a.off * (Math.random() < 0.5 ? 1 : -1); } } return; }   /* 854: at its run's end it turns back on its own sidewalk (it used to jump to the other side of the street, sometimes onto someone) */
     /* vehicles */
     var vt = a.vm, by = 0;   // by (859): who holds it, 1 her, 2 a car she holds
     if (a.re859 || a.endAt > t) { a.v = 0; return; }   // 859: fading out, or waiting its turn at a corner
     if (a.dwell > 0) { a.dwell -= dt; a.v = 0; if (a.dwell <= 0 && a.atEnd) { a.atEnd = false; a.d = -a.d; a.lastStop = -1; } return; }
     if (a.brake && t - a.scared < a.brake) vt = 0;
-    if (a.lead && a.lead.P === P && !a.lead.dead) { var ld = (a.lead.s - a.s) * a.d, gap = ld - (a.lead.len + a.len) / 2 - ((a.lead.cars || 1) - 1) * (a.lead.len + 0.6) - 2.5; if (ld > 0 && gap < a.v * 1.3 + 3) { vt = Math.min(vt, Math.max(0, (gap - 1) / 1.3)); if (vt < 0.5 && a.lead.hb859 >= st.frame - 1) by = 2; } if (ld > 0) a.v = Math.min(a.v, Math.sqrt(24 * Math.max(0, gap + 2))); }   /* 859: a streetcar's second car counted whole (two queued at a light ran into each other); one gone elsewhere on the same road is not ahead; and the last metres braked as firmly as it takes (a car turning a corner onto a standing queue used to run into it) */
+    var Ld = a.lead, nx = a.nx9, rest = a.d > 0 ? P.len - a.s : a.s, ld = -1; if (!nx && rest < 45 && (a.k === 'car' || a.k === 'bus')) { nx = a.nx9 = carryOn(a, 'road') || NONE9; if (!Ld && nx.Q) Ld = a.lead = first859(st.lanes, nx, lane859in(a, nx)); } if (Ld && !Ld.dead) { if (Ld.P === P && Ld.d === a.d && Ld.ln === a.ln) ld = (Ld.s - a.s) * a.d; else if (nx && nx.Q && Ld.P === nx.Q && Ld.d === nx.d) ld = rest + (Ld.s - nx.s) * nx.d; }   /* 859: on this piece of the street, or on the next one */
+    if (ld > 0) { var gap = ld - (Ld.len + a.len) / 2 - ((Ld.cars || 1) - 1) * (Ld.len + 0.6) - 2.5; if (ld > 0 && gap < a.v * 1.3 + 3) { vt = Math.min(vt, Math.max(0, (gap - 1) / 1.3)); if (vt < 0.5 && Ld.hb859 >= st.frame - 3) by = 2; } if (ld > 0) a.v = Math.min(a.v, Math.sqrt(24 * Math.max(0, gap + 2))); }   /* 859: a streetcar's second car counted whole (two queued at a light ran into each other); one gone elsewhere on the same road is not ahead; and the last metres braked as firmly as it takes (a car turning a corner onto a standing queue used to run into it) */
+    if (ld > 0 && Ld.P !== P && rest < 6 && a.v < 0.3 && nx && nx.Q) { a.endN += dt; if (a.endN > 1.5) let859(a, nx); if (a.endN > 14 && (a.endN > 60 || unseen9(a))) { a.endN = 0; soft859(a); return; } }   /* Dec 24: first at a corner behind one passing car after another of the road it joins, it never came to where it asks, and stood for minutes with a queue behind it (Kingston): it asks from here too, and fades from here too, where she does not see it */
+    if (a.let9 > t && a.letP9 === P) { var gl = (a.lets9 - a.s) * a.d - a.len / 2 - 4.5; if (gl > -1 && gl > a.v * a.v / 10 - 2) vt = Math.min(vt, Math.sqrt(5 * Math.max(0, gl))); }   /* 859: it lets one in that has stood at the corner a while */
     if (P.junc && (a.k === 'car' || a.k === 'bus' || a.k === 'tram')) { var j = nextJ(P, a.s, a.d), jx = j < 0 ? 2 : P.jax[2 * j + (a.d > 0 ? 0 : 1)]; if (jx < 2) { var dj = Math.abs(P.junc[j] - a.s) - P.jst[j] - a.len / 2;   /* 859: the light, the one the lamp shows; its NOSE waits at the line (a bus used to stand in the crossing) */
-      if (dj > -1.5 && dj < Math.max(40, a.v * a.v / 8 + 8)) { var lt = light859(P.jph[j], jx, t); if (lt === 2 || (lt === 1 && dj > a.v * a.v / 10)) { vt = Math.min(vt, Math.sqrt(8 * Math.max(0, dj - 0.5))); a.v = Math.min(a.v, Math.sqrt(24 * Math.max(0, dj))); } } } }   /* amber: it stops if it still can */
+      if (dj > -1.5 && dj < Math.max(40, a.v * a.v / 8 + 8)) { var lt = light859(P.jph[j], jx, t); if (lt === 0 && dj < Math.max(10, a.v * a.v / 8 + 4) && a.k !== 'tram' && (full859(a, ld, Ld, Math.abs(P.junc[j] - a.s) + P.jst[j] - C.SIGNAL.LINE + a.len / 2 + 0.5) || (a.v < 4 && nx && nx.Q && rest < Math.abs(P.junc[j] - a.s) + 1 && room859(a, nx.Q, nx.s, nx.d, lane859in(a, nx)) < 1))) lt = 2;   /* 859: green, but no way off the crossing yet */
+        if (lt === 2 || (lt === 1 && dj > a.v * a.v / 10)) { vt = Math.min(vt, Math.sqrt(8 * Math.max(0, dj - 0.5))); a.v = Math.min(a.v, Math.sqrt(24 * Math.max(0, dj))); } } } }   /* amber: it stops if it still can */
+    if (P.un9 && (a.k === 'car' || a.k === 'bus')) { var un = nextU(P, a.s, a.d), dn; if (un && a.ok9 !== un.N) { dn = Math.abs(un.s - a.s) - a.len / 2 - un.N.hw - 1; if (dn < Math.max(9, a.v * a.v / 8 + 5)) { var fu = dn >= -2 && (full859(a, ld, Ld, Math.abs(un.s - a.s) + un.N.hw + a.len / 2 + 0.5) || (Ld && soon859(a, ld, Ld, Math.abs(un.s - a.s) + un.N.hw + a.len / 2 + 0.5, dn))); if (dn < -2 || (!fu && go859(a, P, un, dn, rest))) { a.ok9 = un.N; a.un8 = 0; } else { vt = Math.min(vt, Math.sqrt(8 * Math.max(0, dn - 0.3))); a.v = Math.min(a.v, Math.sqrt(24 * Math.max(0, dn))); if (a.v < 0.5 && (!fu || (Ld && Ld.P !== P && Ld.v > 0.5))) { /* Dec 24: also while the road it joins rolls by before it (on an avenue it never came to ask: 77 s) */ if (!a.un8) a.un8 = t; else if (t - a.un8 > 5) ask859(un.N, a); } } } } }   /* 859: a crossing with no lights */
     if (a.k === 'car' || a.k === 'bus') { var dq = square859(a, P); if (dq < Math.max(40, a.v * a.v / 8 + 8)) { vt = Math.min(vt, Math.sqrt(8 * Math.max(0, dq - 0.5))); a.v = Math.min(a.v, Math.sqrt(24 * Math.max(0, dq))); } }   /* 859: the Scramble */
     if (P.rF >= st.frame - 1 && P.rd !== a.d) { var gr = (P.rs - a.s) * a.d; if (gr > 0 && gr < 45) vt = Math.min(vt, Math.sqrt(6 * Math.max(0, gr - 13))); }   // 859: someone is in its lane, going round her: it lets them by
     if ((a.k === 'bus' || a.k === 'tram' || a.k === 'dt') && P.stops) { var sI = nextStop(P, a.s, a.d, a.lastStop); if (sI >= 0) { var ds = Math.abs(P.stops[sI] - a.s); if (ds < 30) vt = Math.min(vt, Math.sqrt(Math.max(0, 2 * 2.5 * (ds - 0.3))) + 0.3); if (ds < 0.8) { a.dwell = a.k === 'tram' ? 10 : a.k === 'dt' ? (sI ? 9 : 7) : 8; a.lastStop = sI; a.v = 0; return; } } }   /* 830: a drive-thru car stops at the board, then at the window */
@@ -778,14 +906,18 @@ window.WFR_LIFE790 = (function () {
     a.v += Math.max(-6 * dt, Math.min(2.4 * dt, vt - a.v)); if (a.v < 0) a.v = 0; a.s += a.d * a.v * dt; if (a.rd859 || a.sw859) swerve859(a, dt);
     if (by && a.v < 0.5) { if (!a.hold859) W859.waits++; a.hb859 = st.frame; a.hold859 = (a.hold859 || 0) + dt; a.holdT = t; if (a.hold859 > W859.longest) W859.longest = a.hold859; if (a.hold859 > C.HER.WAIT - 0.1) { W859.fades++; soft859(a); return; } } else if (a.hold859 && t - a.holdT > 3) a.hold859 = 0;   // 859: how long she has kept it, in front or down the queue
     if (a.s < 0 || a.s > P.len) {
-      var want = a.k === 'car' || a.k === 'bus' ? 'road' : a.k === 'tram' ? 'tram' : a.k === 'train' ? 'train' : null, cc = want ? carryOn(a, want) : null;
-      if (cc && want !== 'train') { var rm = enter859(a, cc.Q, cc.s, cc.d); if (rm < 1) { a.s = Math.max(0, Math.min(P.len, a.s)); a.v = 0; a.endAt = t + 0.4 + Math.random() * 0.2; a.endN = (a.endN || 0) + (rm < 0 ? 1 : 0.4); W859.corners++; if (a.endN > 14 || (in859(a, P) && xt859(scr859(), t) < scr859().XC.G)) { a.endN = 0; soft859(a); } return; } }   /* 859: no room on the road it would join: it waits at the corner and looks again twice a second (7 s for her, 18 s for traffic, then it fades) */
-      if (cc) { moveTo(a, cc); return; }
-      if (a.k === 'car' || a.k === 'bus') { a.s = Math.max(0, Math.min(P.len, a.s)); soft859(a); return; }   /* 859: a road that ends: it fades (it used to be gone in one frame) */
-      if (P.dirOnly) { a.s = a.d > 0 ? 0 : P.len; a.seg = 0; a.fade = 0; a.fadeTo = 1; a.lastStop = -1; return; }   // a one-way track with no line going on: the next car comes in at its start
+      var want = a.k === 'car' || a.k === 'bus' ? 'road' : a.k === 'tram' ? 'tram' : a.k === 'train' ? 'train' : null, cc = !want ? null : want === 'road' && nx ? (nx.Q ? nx : null) : carryOn(a, want), past = a.s < 0 ? -a.s : a.s - P.len;
+      if (cc && want !== 'train') { var rm = enter859(a, cc); if (rm < 1) { a.s = Math.max(0, Math.min(P.len, a.s)); a.v = 0; a.endAt = t + 0.4 + Math.random() * 0.2; a.endN = (a.endN || 0) + (rm < 0 ? 1 : 0.4); W859.corners++; if (rm === 0 && a.endN > 2.5) let859(a, cc); if ((a.endN > 14 && (rm < 0 || a.endN > 60 || unseen9(a))) || (in859(a, P) && xt859(scr859(), t) < scr859().XC.G)) { a.endN = 0; soft859(a); } return; } }   /* 859: no room on the road it would join: it waits at the corner and looks again twice a second (7 s for her, 18 s for traffic, then it fades) */
+      if (cc) { moveTo(a, cc); a.s = Math.max(0, Math.min(cc.Q.len, a.s + cc.d * Math.min(past, 4))); return; }
+      if (a.k === 'car' || a.k === 'bus') { a.s = Math.max(0, Math.min(P.len, a.s)); a.v = 0; if (P.len > a.len * 3 && a.dist < C.GATHER.SIGHT + st.sp9 && a.endN < 60) { if (room859(a, P, a.s, -a.d, a.ln) > 0) { a.d = -a.d; link859(a, P, a.d, a.ln); a.nx9 = null; a.ok9 = null; a.endN = 0; W859.back = (W859.back || 0) + 1; } else { a.endAt = t + 0.5; a.endN += 1; } return; }   /* 859: at the end of a street, in her sight, it turns round */
+        soft859(a); return; }   /* 859: a road that ends: it fades (it used to be gone in one frame) */
+      if (P.dirOnly) { if ((a.endN || 0) < 90 && !(unseen9(a) && start9(a))) { a.s = Math.max(0, Math.min(P.len, a.s)); a.v = 0; a.endAt = t + 1; a.endN = (a.endN || 0) + 1; return; }   /* 859: it waits there until she sees neither its going nor its coming (one came out of nothing 23 m ahead of her) */
+        a.endN = 0; a.s = a.d > 0 ? 0 : P.len; a.seg = 0; a.fade = 0; a.fadeTo = 1; a.lastStop = -1; return; }   // a one-way track with no line going on: the next car comes in at its start
       a.s = Math.max(0, Math.min(P.len, a.s)); a.dwell = a.k === 'river' ? 3 : 14; a.atEnd = true; }
-    if ((a.k === 'car' || a.k === 'bus') && a.dist > C.C_R + 200) respawnCar(a);
   }
+  function away9(a) { var h = a.T.her(); return (a.mx - h[0]) * a.htx + (a.mz - h[1]) * a.htz > 0; }   // is it walking out of the thick of it? Most of those turn back at the next corner: nobody can come walking in from nowhere
+  function start9(a) { var P = a.P, p = pathAt(P, a.d > 0 ? 0 : P.len, null), h = P.T.her(), x = p.x - h[0], z = p.z - h[1]; return hides859(P.T, p.x, p.z, Math.sqrt(x * x + z * z)) > 0; }   // could it come in at its line's start unseen
+  function unseen9(a) { return a.dist > C.GATHER.SIGHT + st.sp9 || hides859(a.T, a.mx, a.mz, a.dist) > 0; }
   function stepFlocks(dt) {
     var S = X.S, P = S.pos, flying = S.mode === 'fly';
     for (var i = 0; i < st.flocks.length; i++) { var F = st.flocks[i]; if (F.dead) continue; var h = F.T.her(), dx = F.mx - h[0], dz = F.mz - h[1], dh = Math.sqrt(dx * dx + dz * dz);
@@ -798,7 +930,9 @@ window.WFR_LIFE790 = (function () {
   var MM = null;
   function put(im, i, x, y, z, yaw, s) { var a = im.instanceMatrix.array, o = i * 16, c = Math.cos(yaw) * s, n = Math.sin(yaw) * s; a[o] = c; a[o + 1] = 0; a[o + 2] = -n; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = s; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = n; a[o + 9] = 0; a[o + 10] = c; a[o + 11] = 0; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1; }
   var NOWEAR = [1, 1, 1, 0];
-  function attr(im, i, ph, gait, rate, mode, c1, c2, c3, c4) { var g = im.geometry.attributes, A = g.iA790.array, a = g.iC1790.array, b = g.iC2790.array, c = g.iC3790.array, d = g.iC4790.array, o = i * 4, p = i * 3; A[o] = ph; A[o + 1] = gait; A[o + 2] = rate; A[o + 3] = mode; a[p] = c1[0]; a[p + 1] = c1[1]; a[p + 2] = c1[2]; b[p] = c2[0]; b[p + 1] = c2[1]; b[p + 2] = c2[2]; c[p] = c3[0]; c[p + 1] = c3[1]; c[p + 2] = c3[2]; c4 = c4 || NOWEAR; d[o] = c4[0]; d[o + 1] = c4[1]; d[o + 2] = c4[2]; d[o + 3] = c4[3]; }
+  function attr(im, i, ph, gait, rate, mode, c1, c2, c3, c4) { beat9(im, i, ph, gait, rate, mode); wear9(im, i, c1, c2, c3, c4); }
+  function beat9(im, i, ph, gait, rate, mode) { var A = im.geometry.attributes.iA790.array, o = i * 4; A[o] = ph; A[o + 1] = gait; A[o + 2] = rate; A[o + 3] = mode; }
+  function wear9(im, i, c1, c2, c3, c4) { var g = im.geometry.attributes, a = g.iC1790.array, b = g.iC2790.array, c = g.iC3790.array, d = g.iC4790.array, o = i * 4, p = i * 3; a[p] = c1[0]; a[p + 1] = c1[1]; a[p + 2] = c1[2]; b[p] = c2[0]; b[p + 1] = c2[1]; b[p + 2] = c2[2]; c[p] = c3[0]; c[p + 1] = c3[1]; c[p + 2] = c3[2]; c4 = c4 || NOWEAR; d[o] = c4[0]; d[o + 1] = c4[1]; d[o + 2] = c4[2]; d[o + 3] = c4[3]; }
   function toLocal(T, mx, mz, out) { var A = T.anchor(); out[0] = A.ox + A.a * mx + A.b * mz; out[1] = A.oz + A.c * mx + A.d * mz; return out; }
   function yawOf(T, hx, hz) { var A = T.anchor(); return Math.atan2(A.a * hx + A.b * hz, A.c * hx + A.d * hz); }
   var Q2 = [0, 0], Q3 = [0, 0];
@@ -811,15 +945,17 @@ window.WFR_LIFE790 = (function () {
     return M; }
   var SP9 = [0, 0];
   function beside859(P, p, lat) { var M = P.mt || mitre859(P), al = lat * (M[p.k] * (1 - p.t) - M[p.k + 1] * p.t); SP9[0] = p.x - p.tz * lat + p.tx * al; SP9[1] = p.z + p.tx * lat + p.tz * al; return SP9; }   // lat metres to the side of a path at pathAt's point
+  var PO9 = { x: 0, y: 0, z: 0, yaw: 0 };
   function placeOn(a, s, lat, lift) {   // an agent's point on its path at a station, offset to its side: its frame metres, height, heading
     var P = a.P, p = pathAt(P, s, a), hx = p.tx * a.d, hz = p.tz * a.d, q9 = beside859(P, p, lat), mx = q9[0], mz = q9[1], y = p.y;
-    if (y == null) y = groundAtM(P.T, mx, mz); a.mx = mx; a.mz = mz; a.htx = hx; a.htz = hz; toLocal(P.T, mx, mz, Q2); return { x: Q2[0], y: y + lift, z: Q2[1], yaw: yawOf(P.T, hx, hz) };
+    if (y == null) y = groundAtM(P.T, mx, mz); a.mx = mx; a.mz = mz; a.htx = hx; a.htz = hz; toLocal(P.T, mx, mz, Q2); PO9.x = Q2[0]; PO9.y = y + lift; PO9.z = Q2[1]; PO9.yaw = yawOf(P.T, hx, hz); return PO9;   /* 859: one answer, written over by the next */
   }
   /* ---------- 859 THEIR FEET ON THE PAVEMENT (Marth, Dec 15 2026: "i want it to look and play like a bigger gta"). The city lays its streets, sidewalks and footpaths a few decimetres over the ground,
      so the ground never shows through them. She got her own feet on them in 798; the street's people never did: measured over Kingston and Toronto, nearly everyone stood 49 cm down in the sidewalk,
      their dogs and the pigeons with them. Now each stands on what is laid under it: the sidewalk, the road (a step down at the kerb and up again across it), a footpath, or the bare ground. The city
      itself says where it laid a sidewalk and where it left one out (world-features.js, a street's lay), so nobody is lifted onto a pavement that is not there. ---------- */
-  function city859() { var K = window.WFR_CITY790; return K && K.C && K.C.W && K.on && K.on() ? K.C : null; }
+  var KF9 = -1, KC9 = null;
+  function city859() { if (KC9 && KF9 === st.frame) return KC9; var K = window.WFR_CITY790; KF9 = st.frame; KC9 = K && K.C && K.C.W && K.on && K.on() ? K.C : null; return KC9; }   // once there, asked once a frame
   function lay859(P, q) { if (q && q.w > 0) P.lay = { w: q.w, k: q.len > 0 ? q.len / P.len : 1, no: q.no.length ? new Float32Array(q.no) : null, tip: q.tip && q.tip.length ? new Float32Array(q.tip) : null }; }   // w how wide its sidewalks are, no where none lies: [from, to, side] in the city's own metres along it (k of ours); tip its rounded corners: [where the kerb's arc starts, the side, the metres on from the corner that is, how round]
   function laid859(K, P, s, off) {   // how far what is laid under a spot beside a path's middle stands over the ground
     var o = off < 0 ? -off : off, L = P.lay, h, N, i; if (P.kind === 'path') return o <= P.w / 2 + 0.1 ? 0.3 : 0; if (P.kind !== 'road') return 0;   // 0.3: world-features.js's own lift for a footpath (C.LIFT[14])
@@ -829,7 +965,7 @@ window.WFR_LIFE790 = (function () {
     return K.LIFT_S; }
   function laidAt859(T, x, z) {   // the same for any spot of a tile: the highest of the streets and sidewalks that reach it
     var K = city859(), gx = Math.floor(x / GS), gz = Math.floor(z / GS), best = 0; if (!K) return 0;
-    for (var a = -1; a <= 1; a++) for (var c = -1; c <= 1; c++) { var L = T.grid.get((gx + a) + ',' + (gz + c)); if (!L) continue;
+    for (var a = -1; a <= 1; a++) for (var c = -1; c <= 1; c++) { var L = T.grid.get(ikey(gx + a, gz + c)); if (!L) continue;
       for (var q = 0; q < L.length; q += 2) { var P = L[q], k = L[q + 1], x0 = P.m[2 * k], z0 = P.m[2 * k + 1], ex = P.m[2 * k + 2] - x0, ez = P.m[2 * k + 3] - z0, l2 = ex * ex + ez * ez || 1, t = ((x - x0) * ex + (z - z0) * ez) / l2; if (t < 0 || t > 1) continue;
         var l = Math.sqrt(l2), off = (ex * (z - z0) - ez * (x - x0)) / l; if (off > 11 || off < -11) continue; best = Math.max(best, laid859(K, P, P.cum[k] + t * l, off)); } }
     return best; }
@@ -841,7 +977,7 @@ window.WFR_LIFE790 = (function () {
     for (i = 0; i < 5; i++) if (inB(T, x + (i === 1 ? 0.4 : i === 2 ? -0.4 : 0), z + (i === 3 ? 0.4 : i === 4 ? -0.4 : 0))) return false;
     if (polyAt(T.odd9, x, z) || polyAt(T.water, x, z)) return false; return !!by || (laidAt859(T, x, z) !== K.LIFT_A && !nearSeg(T.rgrid, x, z, 2.2, null)); }
   function tread859(K, b, p, s, off, w, near, dt, far9) {   // b's height, w the walker it goes with (itself, or the one who holds the lead): the ground under its own feet, for a street on a hill leans, and what is laid there, a kerb taken as a step. Asked each frame near her, in turn further off
-    var fresh = st.frame - b.dF > 2, turn = fresh || (b.id + st.frame) % (near ? 8 : 24) === 0, up, m, d;
+    var fresh = st.lv9 - b.dF > 1, turn = fresh || (b.id + w.n9) % 8 === 0, up, m, d;
     if (turn || near || far9) { up = far9 ? laidAt859(b.P.T, b.mx, b.mz) : laid859(K, w.P, s, off);
       if (up === K.LIFT_S) b.at9 = 0; else { if (b !== w) b.at9 = w.at9; else if (turn) b.at9 = laidAt859(w.P.T, b.mx, b.mz); if (b.at9 > up) up = b.at9; }   // not on its own street's sidewalk: another street's may lie there (the map draws footpaths along many sidewalks)
       b.upT = up; }
@@ -852,10 +988,10 @@ window.WFR_LIFE790 = (function () {
      (the left one where they drive on the left) and inside the trees otherwise, so two who meet are on two sides already; a house that stands out into the sidewalk is passed on the kerb side (in
      Kingston's old streets 1 in 12 was inside a wall), and where there is no way by they turn back */
   function glide859(b, p, dt, G) {   // what is left of a jump (a corner, a bend too sharp for mitre859) is walked off, or driven: the body stays where it was and comes to its line at G m/s, facing the way it goes
-    var ex = p.x - b.rx9, ez = p.z - b.rz9, l, k = 0.12 + dt * ((b.v || 0) * 1.4 + 2); if (st.frame - b.dF > 2) b.jx9 = b.jz9 = 0; else if (ex * ex + ez * ez > k * k && b.ep9 === st.ep) { b.jx9 -= ex; b.jz9 -= ez; }
+    var ex = p.x - b.rx9, ez = p.z - b.rz9, l, k = 0.12 + dt * ((b.v || 0) * 1.4 + 2); if (st.lv9 - b.dF > 1) b.jx9 = b.jz9 = 0; else if (ex * ex + ez * ez > k * k && b.ep9 === st.ep) { b.jx9 -= ex; b.jz9 -= ez; }
     b.rx9 = p.x; b.rz9 = p.z; b.ep9 = st.ep; if (b.jx9 === 0 && b.jz9 === 0) return false; l = Math.sqrt(b.jx9 * b.jx9 + b.jz9 * b.jz9) || 1e-9; k = Math.max(0, 1 - G * dt / l); if (l > 0.3) p.yaw = Math.atan2(Math.sin(p.yaw) * (b.v || 0) - b.jx9 / l * G, Math.cos(p.yaw) * (b.v || 0) - b.jz9 / l * G);
     b.jx9 *= k; b.jz9 *= k; p.x += b.jx9; p.z += b.jz9; var A = b.P.T.anchor(), dx = p.x - A.ox, dz = p.z - A.oz; b.mx = (A.d * dx - A.b * dz) / A.det; b.mz = (-A.c * dx + A.a * dz) / A.det; return k > 0; }
-  function face859(b, yaw, dt) { var d = yaw - b.yaw; if ((d < 1e-3 && d > -1e-3) || st.frame - b.dF > 2) { b.yaw = yaw; return; } if (d > 3.1415927 || d < -3.1415927) d -= Math.round(d / 6.283185307) * 6.283185307; b.yaw += d * Math.min(1, dt * C.FOOT.TURN); }   // nobody turns on the spot in one frame
+  function face859(b, yaw, dt) { var d = yaw - b.yaw; if ((d < 1e-3 && d > -1e-3) || st.lv9 - b.dF > 1) { b.yaw = yaw; return; } if (d > 3.1415927 || d < -3.1415927) d -= Math.round(d / 6.283185307) * 6.283185307; b.yaw += d * Math.min(1, dt * C.FOOT.TURN); }   // nobody turns on the spot in one frame
   function walk859(a, sg) {
     var P = a.P, K = city859(), F = C.FOOT; if (P.kind === 'path') return sg * (0.3 + a.u9 * 0.5); var h = half859(P), w = P.lay ? P.lay.w : 0, tr = w * (K ? K.TREE_S || 0.6 : 0), lo, hi;
     if (!F.ON || !w) return sg * (Math.max(P.w / 2 + 1.3, h + 0.5) + a.u9 * 0.9); if ((sg * a.d > 0) !== P.T.left) { lo = tr + F.TREE; hi = w - F.EDGE; } else { lo = F.KERB; hi = tr - F.TIN; }
@@ -867,8 +1003,8 @@ window.WFR_LIFE790 = (function () {
     moveTo(a, c); a.off = a.offT = o; return true; }
   function lane859(a, dt) {
     var P = a.P, F = C.FOOT, sg, p, w, d; if (P.kind === 'golf') return;
-    if (a.dist < C.P_R + 40 && (a.id + st.frame) % (a.dist < C.P_NEAR ? 12 : 48) === 0) { sg = a.off < 0 ? -1 : 1; w = walk859(a, sg); a.offT = w;
-      if (P.kind === 'road') { p = pathAt(P, Math.max(0, Math.min(P.len, a.s + a.d * F.LOOK)), null); if (wall859(P, p, w, sg)) { w = sg * (half859(P) + F.KERB); if (wall859(P, p, w, sg)) w = sg * (half859(P) + 0.3); a.offT = w; if (wall859(P, p, w, sg) && st.t > a.tb9) { a.d = -a.d; a.tb9 = st.t + 4; } } } }
+    if (a.dist < C.P_R + 40 && (a.id + a.n9) % (a.lod9 ? 10 : 12) === 0) { sg = a.off < 0 ? -1 : 1; w = walk859(a, sg); a.offT = w;
+      if (P.kind === 'road') { p = pathAt(P, Math.max(0, Math.min(P.len, a.s + a.d * F.LOOK)), null); a.wl9 = wall859(P, p, w, sg); if (a.wl9) { w = sg * (half859(P) + F.KERB); if (wall859(P, p, w, sg)) w = sg * (half859(P) + 0.3); a.offT = w; if (wall859(P, p, w, sg) && st.t > a.tb9) { a.d = -a.d; a.tb9 = st.t + 4; } } } }
     d = a.offT - a.off; w = F.SLIDE * dt; a.off += d > w ? w : d < -w ? -w : d; }
 
   /* 808 PEOPLE STEP ROUND HER (Marth's Nov 14 recording: "a man walks straight through her and the camera"). When she is on foot (or within 2 m of the
@@ -882,13 +1018,13 @@ window.WFR_LIFE790 = (function () {
     b.av808 = (b.av808 || 0) + (want - (b.av808 || 0)) * Math.min(1, dt * 6);
   }
   function solid808(pos, pad, body) {   // she is set back out of a person (a walker's or a jogger's middle within pad + 0.25 m)
-    var moved = false, R = (pad || 0.45) + 0.25; for (var i = 0; i < st.agents.length; i++) { var a = st.agents[i]; if (a.dead || (a.k !== 'walker' && a.k !== 'jogger') || a.lx == null) continue; var dx = pos.x - a.lx, dz = pos.z - a.lz; if (dx > R || dx < -R || dz > R || dz < -R) continue;
+    var moved = false, R = (pad || 0.45) + 0.25, A9 = about9(pos.x, pos.z, 2); for (var i = 0; i < A9.length; i++) { var a = A9[i]; if (a.dead || (a.k !== 'walker' && a.k !== 'jogger') || a.lx == null) continue; var dx = pos.x - a.lx, dz = pos.z - a.lz; if (dx > R || dx < -R || dz > R || dz < -R) continue;
       if (pos.y > a.ly + 1.9 || pos.y < a.ly - 0.5) continue; var d = Math.sqrt(dx * dx + dz * dz); if (d >= R) continue; if (d < 1e-3) { dx = 1; dz = 0; d = 1; } var nx = a.lx + dx / d * R, nz = a.lz + dz / d * R;
       if (body && body.position) { body.position.x += nx - pos.x; body.position.z += nz - pos.z; } pos.x = nx; pos.z = nz; moved = true; st.solid808 = (st.solid808 || 0) + 1; }
     return solidCar859(pos, pad, body) || moved;   /* 859 */
   }
   function lensOut808(cam, her) {   // the lens never inside a person: it steps toward her (above their heads is fine)
-    for (var i = 0; i < st.agents.length; i++) { var a = st.agents[i]; if (a.dead || a.lx == null || (a.k !== 'walker' && a.k !== 'jogger')) continue; var dx = cam.x - a.lx, dz = cam.z - a.lz; if (dx * dx + dz * dz > 0.16 || cam.y > a.ly + 1.9) continue;
+    for (var i = 0, A9 = about9(cam.x, cam.z, 2); i < A9.length; i++) { var a = A9[i]; if (a.dead || a.lx == null || (a.k !== 'walker' && a.k !== 'jogger')) continue; var dx = cam.x - a.lx, dz = cam.z - a.lz; if (dx * dx + dz * dz > 0.16 || cam.y > a.ly + 1.9) continue;
       var L = Math.hypot(her.x - cam.x, her.y + 0.5 - cam.y, her.z - cam.z); for (var s2 = 0.2; s2 <= L; s2 += 0.2) { var f = Math.min(1, s2 / L), x = cam.x + (her.x - cam.x) * f, z = cam.z + (her.z - cam.z) * f; if ((x - a.lx) * (x - a.lx) + (z - a.lz) * (z - a.lz) > 0.2) { cam.set(x, cam.y + (her.y + 0.5 - cam.y) * f, z); st.lens808 = (st.lens808 || 0) + 1; return true; } } }
     return false;
   }
@@ -921,28 +1057,32 @@ window.WFR_LIFE790 = (function () {
   function hash854(i, j) { return (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) & 1023; }
   function put854(a, x, z, vx, vz, mv, y) { var G = G854, i = G.n; if (i >= G.cap) return -1; G.x[i] = x; G.z[i] = z; G.y[i] = y; G.vx[i] = vx; G.vz[i] = vz; G.mv[i] = mv; G.a[i] = a; var h = hash854(Math.floor(x / C.WAY.CELL), Math.floor(z / C.WAY.CELL)); G.next[i] = G.head[h]; G.head[h] = i; G.n++; return i; }
   function add724(x, z, ux, uz, y) { if (put854(null, x, z, ux, uz, ux || uz ? 4 : 2, y) >= 0) W854.p724++; }   // world-people.js's townsfolk on their own line: 4 walking (given way to as walkers are), 2 standing
+  function spot854(G, b) {   // one person's place in the grid: its own line (where it is less its sidestep, own-right metres; the path's right is its own right going forward) and its pace
+    var i = b.gi9, mv = b.P && (b.k === 'walker' || b.k === 'jogger') ? 1 : 0, hx, hz, sh; if (b.dead || b.lx == null) { G.mv[i] = 9; return; } hx = Math.sin(b.yaw); hz = Math.cos(b.yaw); sh = mv ? (b.av854 || 0) * b.d : 0;
+    G.x[i] = b.lx + hz * sh; G.z[i] = b.lz - hx * sh; G.y[i] = b.ly; G.vx[i] = mv ? hx * b.v : 0; G.vz[i] = mv ? hz * b.v : 0; G.mv[i] = mv; }
   function see854() {
     var W = C.WAY; if (!W.ON) return; var t0 = performance.now(), Ls = st.lists, i, b, L, mk, S = X.S;
-    if (!G854) { var cap = C.CAP.personN + C.CAP.personF + 80; G854 = { head: new Int32Array(1024), next: new Int32Array(cap), x: new Float32Array(cap), z: new Float32Array(cap), y: new Float32Array(cap), vx: new Float32Array(cap), vz: new Float32Array(cap), mv: new Uint8Array(cap), a: new Array(cap), cap: cap, n: 0 }; }
-    var G = G854; G.head.fill(-1); G.n = 0;
-    for (mk = 0; mk < 2; mk++) { L = mk ? Ls.personF : Ls.personN; for (i = 0; i < L.length; i++) { b = L[i]; if (b.dead || b.lx == null) continue;
-      var mv = b.P && (b.k === 'walker' || b.k === 'jogger') ? 1 : 0, hx = Math.sin(b.yaw), hz = Math.cos(b.yaw), sh = mv ? (b.av854 || 0) * b.d : 0;   // its own line: where it is less its sidestep (own-right metres; the path's right is its own right going forward)
-      put854(b, b.lx + hz * sh, b.lz - hx * sh, mv ? hx * b.v : 0, mv ? hz * b.v : 0, mv, b.ly); } }
+    if (!G854) { var cap = C.CAP.personN + C.CAP.personF + 80; G854 = { head: new Int32Array(1024), own: new Int32Array(1024), next: new Int32Array(cap), x: new Float32Array(cap), z: new Float32Array(cap), y: new Float32Array(cap), vx: new Float32Array(cap), vz: new Float32Array(cap), mv: new Uint8Array(cap), a: new Array(cap), cap: cap, n: 0, m: 0, all: 2 }; }
+    var G = G854, l, j, h, fr = st.frame;
+    if (G.all > 0) { G.all--; G.m = 0; for (mk = 0; mk < 2; mk++) { L = mk ? Ls.personF : Ls.personN; for (i = 0; i < L.length && G.m < G.cap - 80; i++) { b = L[i]; b.gi9 = G.m; G.a[G.m++] = b; spot854(G, b); } } }   /* 859: a new list: everyone (twice, for the new ones are placed only after the first) */
+    else for (l = 0; l < 5; l++) for (L = TURN9[l][(fr + l) % (l + 1)], i = 0; i < L.length; i++) { b = L[i]; if (b.q9 === 1 && b.gi9 >= 0) spot854(G, b); }   /* else those who moved and were drawn in the last frame */
+    if (G.all === 1 || fr % 3 === 0) for (G.own.fill(-1), i = 0; i < G.m; i++) { if (G.mv[i] > 8) continue; h = hash854(Math.floor(G.x[i] / W.CELL), Math.floor(G.z[i] / W.CELL)); G.next[i] = G.own[h]; G.own[h] = i; }   /* who is in which 4 m square: every third frame (nobody walks a tenth of one in that time); the townsfolk and she are laid over it each frame */
+    G.head.set(G.own); G.n = G.m;
     if (window.WFR_PEOPLE724 && WFR_PEOPLE724.each854) WFR_PEOPLE724.each854(add724);
     if (S && S.pos && foot808Now()) { put854(null, S.pos.x, S.pos.z, 0, 0, 3, S.pos.y); W854.her++; }   // her, on foot: walked round and waited for too (808 still steps them round her)
-    W854.n = G.n; var fr = st.frame;
-    for (i = 0; i < G.n; i++) { if (G.mv[i] !== 1) continue; b = G.a[i]; if (b.dist > C.P_NEAR && (b.id + fr) % 6) { b.f854 = fr; continue; } decide854(b, i); }
+    W854.n = G.n;
+    for (l = 0; l < 5; l++) for (L = TURN9[l][fr % (l + 1)], i = 0; i < L.length; i++) { b = L[i]; if (b.q9 === 1 && (b.lod9 > 0 || b.n9 & 1) && b.gi9 >= 0 && !b.dead && G.mv[b.gi9] === 1) decide854(b, b.gi9); }   /* 859: each at every second of its own steps: near her every second frame, far off every sixth */
     W854.ms += performance.now() - t0;
   }
   function decide854(b, i) {
     var W = C.WAY, G = G854, px = G.x[i], pz = G.z[i], py = G.y[i], hx = Math.sin(b.yaw), hz = Math.cos(b.yaw), sp = b.vm * (b.boost && st.t - b.scared < 3 ? b.boost : 1), vx = hx * sp, vz = hz * sp;   // its own pace, not its slowed one: the way it wants to go
-    var look = Math.min(9, W.T * sp + 1.2), ax = px + hx * 2.5, az = pz + hz * 2.5, i0 = Math.floor(ax / W.CELL), j0 = Math.floor(az / W.CELL), CL = W.CLEAR, RE = CL + W.STILL;
+    var WT = b.wl9 ? 1.5 : W.T, look = Math.min(9, WT * sp + 1.2), ax = px + hx * 2.5, az = pz + hz * 2.5, i0 = Math.floor(ax / W.CELL), j0 = Math.floor(az / W.CELL), CL = W.CLEAR + (b.lod9 ? 0.15 : 0), RE = CL + W.STILL;   /* Dec 24: who steps less often keeps 15 cm more clear (in the thick of it 15 shoulders a minute touched, 70 m off and more; now 1 to 3) */
     var lo = -W.STILL, hi = W.STILL, n = 0, q = 1, still = 0, stop = 0, follow = 9, cur = (b.av854 || 0) * b.d, kerb = b.P.kind === 'path' ? (b.T.left ? -1 : 1) : -(b.off >= 0 ? 1 : -1) * b.d, keep = b.T.left ? -1 : 1;   // cur: where it has stepped to (own-right m)
     for (var di = -1; di <= 1; di++) for (var dj = -1; dj <= 1; dj++) for (var j = G.head[hash854(i0 + di, j0 + dj)]; j >= 0; j = G.next[j]) {
       if (j === i) continue; var dy = G.y[j] - py; if (dy > W.LEVEL || dy < -W.LEVEL) continue;   // on another level (a road over a pool, a bridge): not in its way
       var rx = G.x[j] - px, rz = G.z[j] - pz, d2 = rx * rx + rz * rz; if (d2 > look * look) continue;
       var ahead = rx * hx + rz * hz; if (ahead < -0.8) continue;   // well behind it: past
-      var ux = G.vx[j], uz = G.vz[j], wx = ux - vx, wz = uz - vz, w2 = wx * wx + wz * wz, tc = w2 > 1e-4 ? -(rx * wx + rz * wz) / w2 : 0; tc = tc < 0 ? 0 : tc > W.T ? W.T : tc;
+      var ux = G.vx[j], uz = G.vz[j], wx = ux - vx, wz = uz - vz, w2 = wx * wx + wz * wz, tc = w2 > 1e-4 ? -(rx * wx + rz * wz) / w2 : 0; tc = tc < 0 ? 0 : tc > WT ? WT : tc;
       var cx = rx + wx * tc, cz = rz + wz * tc, dm2 = cx * cx + cz * cz; if (dm2 >= RE * RE) continue;   // they pass clear of each other, even of the most it would step aside
       var vj = Math.sqrt(ux * ux + uz * uz), mvj = (G.mv[j] === 1 || G.mv[j] === 4) && vj > 0.05, cosA = mvj ? (ux * hx + uz * hz) / vj : 0, inway = dm2 < CL * CL;   // a walker stopped (letting someone by) is walked round like anyone standing
       if (ahead < -0.2) { if (!mvj) { still = 1; if (n < 32) { var lb = -cx * hz + cz * hx; IV854[2 * n] = lb - CL; IV854[2 * n + 1] = lb + CL; n++; } } continue; }   // just behind it: someone standing that it has passed it keeps clear of until it is a body past (only then back to its line); someone moving behind passes it
@@ -957,15 +1097,16 @@ window.WFR_LIFE790 = (function () {
         if (d2 < 1 && dm2 < 0.25) q = Math.min(q, 0.3); }   // nearly touching already: slow while it steps
     }
     var lim = still ? W.STILL : W.LAT; if (lo < -lim) lo = -lim; if (hi > lim) hi = lim;
-    if (b.P.kind !== 'path') { var wl = (b.off >= 0 ? 1 : -1) * b.d * (b.P.lay ? Math.max(0, Math.min(W.WALL, half859(b.P) + b.P.lay.w - Math.abs(b.off))) : W.WALL); if (wl > 0) { if (wl < hi) hi = wl; } else if (wl > lo) lo = wl; }   // the wall side of its sidewalk: no further than WALL
+    var w0 = -9, w1 = 9; if (b.P.kind !== 'path') { var ws = (b.off >= 0 ? 1 : -1) * b.d, ao = b.off < 0 ? -b.off : b.off, wl = b.wl9 ? 0.05 : b.P.lay ? Math.max(0, Math.min(W.WALL, half859(b.P) + b.P.lay.w - ao)) : W.WALL, kb = b.wl9 ? 0.75 : Math.max(0, ao - half859(b.P) - 0.1);   // the wall side of its sidewalk: no further than WALL (859: and where a house stands out into it, no step at all), and on the other side never off the kerb, but for a moment in such a narrow spot (859: in a thick crowd one in eighty walked in the road)
+      w0 = ws > 0 ? -kb : -wl; w1 = ws > 0 ? wl : kb; if (w0 > lo) lo = w0; if (w1 < hi) hi = w1; }
     var want = lo <= hi ? free854(lo, hi, n, still ? kerb : keep, cur) : NaN;
-    if (want !== want) { want = lo > hi ? (lo + hi) / 2 : cur < lo ? lo : cur > hi ? hi : cur; q = Math.min(q, follow < 9 ? Math.max(0, follow * 0.95) : W.SLOW); }   // no room to step round: fall in behind, or slow
+    if (want !== want) { want = lo > hi ? (lo + hi) / 2 : cur < lo ? lo : cur > hi ? hi : cur; q = Math.min(q, follow < 9 ? Math.max(0, follow * 0.95) : W.SLOW); want = want < w0 ? w0 : want > w1 ? w1 : want; }   // no room to step round: fall in behind, or slow
     if (stop) { q = 0; W854.stops++; }
     var o = b.d * want;   // own-right metres to the path's sideways (its right going forward)
     b.w854 = o; b.q854 = q; b.f854 = st.frame; W854.decides++; if (b.dist > C.P_NEAR) W854.far++; if (o) W854.steps++; if (q < 1) W854.slows++;
   }
   function ease854(a, dt) {   // each step: toward what it last decided (a sidestep, a pace); not decided for a few frames (not drawn), back to its own line and pace
-    if (st.frame - (a.f854 == null ? -1e9 : a.f854) > 6) { a.w854 = 0; a.q854 = 1; }
+    if (st.frame - (a.f854 == null ? -1e9 : a.f854) > 13) { a.w854 = 0; a.q854 = 1; }
     var k = a.k854 == null ? 1 : a.k854, q = a.q854 == null ? 1 : a.q854; k += (q - k) * Math.min(1, dt * (q < k ? 5 : 2)); if (k > 0.999) k = 1; a.k854 = k;
     var aw = a.av854 || 0, dw = ((a.w854 || 0) - aw) * Math.min(1, dt * 4), lim = C.WAY.LAT_V * dt; a.av854 = aw + (dw > lim ? lim : dw < -lim ? -lim : dw);
     if (q < 0.2 && k < 0.2) { a.wait854 = (a.wait854 || 0) + dt; if (a.wait854 > C.WAY.WAIT) { a.d = -a.d; a.wait854 = 0; a.q854 = 1; W854.turns++; } } else a.wait854 = 0;   // a stand-off: it turns back
@@ -983,35 +1124,44 @@ window.WFR_LIFE790 = (function () {
   function beam859(im, i, b, p, yaw, nose, lift, road, near, what) {   // what: 1 ahead, 2 behind, 3 both; lift how far over the ground p is, road how far the road is. Returns how many of im's it has now
     var K = C.BEAM, sn = Math.sin(yaw), cs = Math.cos(yaw), L = K.LONG, W = K.WIDE, g = p.y - lift, f = b.fade, far = 1 + K.FAR * Math.min(1, Math.max(0, (b.dist - K.FROM) / 260)), x, z, l, w, A = im.instanceMatrix.array, Q = im.geometry.attributes.iC1790.array;
     if (what & 1) { x = p.x + sn * nose * f; z = p.z + cs * nose * f;
-      if (st.frame - b.bF9 > 2 || (b.id + st.frame) % (near ? 6 : 18) === 0) { var H = X.TR.st.H, ex = x + sn * L, ez = z + cs * L, y0 = Math.max(0, H(x, z)), yr = Math.max(0, H(ex + cs * W, ez - sn * W)), yl = Math.max(0, H(ex - cs * W, ez + sn * W)); b.bh9 = y0 - g; b.bs9 = (yr + yl) / 2 - y0; b.bt9 = (yr - yl) / 2; }
+      if (st.frame - b.bF9 > 4 || (b.id + b.n9) % 6 === 0) { var H = X.TR.st.H, ex = x + sn * L, ez = z + cs * L, y0 = Math.max(0, H(x, z)), yr = Math.max(0, H(ex + cs * W, ez - sn * W)), yl = Math.max(0, H(ex - cs * W, ez + sn * W)); b.bh9 = y0 - g; b.bs9 = (yr + yl) / 2 - y0; b.bt9 = (yr - yl) / 2; }
       b.bF9 = st.frame; slab9(A, i * 16, x, g + b.bh9 + road + K.UP, z, cs * W, b.bt9, -sn * W, sn * L, b.bs9, cs * L); Q[3 * i] = Math.min(1, K.K * far) * f; Q[3 * i + 1] = 0; i++; }
     if (what & 2) { l = K.BACK[0]; w = K.BACK[1]; slab9(A, i * 16, p.x - sn * nose * f, g - b.bh9 + road + K.UP, p.z - cs * nose * f, cs * w, b.bt9 * w / W, -sn * w, -sn * l, -b.bs9 * l / L, -cs * l); Q[3 * i] = Math.min(1, (K.RED[0] + (K.RED[1] - K.RED[0]) * b.brk9) * far) * f; Q[3 * i + 1] = 1; i++; }
     return i; }
   function slab9(A, o, x, y, z, ax, ay, az, lx, ly, lz) { A[o] = ax; A[o + 1] = ay; A[o + 2] = az; A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = 1; A[o + 6] = 0; A[o + 7] = 0; A[o + 8] = lx; A[o + 9] = ly; A[o + 10] = lz; A[o + 11] = 0; A[o + 12] = x; A[o + 13] = y; A[o + 14] = z; A[o + 15] = 1; }
   function brake9(b, dt) { var on = b.v < 0.4 || b.pv9 - b.v > 0.4 * dt ? 1 : 0; b.pv9 = b.v; b.brk9 += (on - b.brk9) * Math.min(1, dt * 7); }   // slowing, or standing: its red lights are up
   function some9(a, n) { if (a.updateRange) a.updateRange.count = n; a.needsUpdate = true; }   // only what is drawn goes to the card
-  function at859(b, p) { b.lx = p.x; b.ly = p.y; b.lz = p.z; b.dF = st.frame; }   // 859: where it stands, and the frame it was drawn in (near() gives out those of the last draw and nobody else: one not drawn yet, or over the cap, has an old place or the frame's own corner)
+  var KEPT9 = ['personN', 'personF', 'car', 'carF', 'bus'], V9 = { K: null, B: null, R: 0, G: 0.32, M: null, foot: false, dt8: 0, all: true, nd: 0, nb: 0 };   /* 859: the meshes that keep what was written, and this draw's own facts for man9 and car9: the city's lifts, the lights' mesh and reach, is she on foot, is everyone written, dogs and lights so far */
+  function man9(b, mk, i) {   // one of the street's people, at its place in the buffer (and its dog at the dog's)
+    var V = V9, K9 = V.K, near = mk === 'personN', im2 = V.M[mk], dt9 = Math.min(0.4, Math.max(0, st.t - b.tp9)), p, g, gp, off; b.tp9 = st.t; b.mk9 = mk; b.sl9 = i;   /* dt9: the street's own clock since it was last placed */
+    if (b.P) { if (near) step808(b, V.foot, V.dt8); off = b.off + (b.av808 || 0) + (b.av854 || 0); p = placeOn(b, b.s, off, 0.04); if (K9) { var g9 = glide859(b, p, dt9, C.FOOT.GLIDE); tread859(K9, b, p, b.s, off, b, near, dt9, g9); if (near) face859(b, p.yaw, dt9); else b.yaw = p.yaw; } else b.yaw = p.yaw; }
+    else { toLocal(b.T, b.mx, b.mz, Q2); p = PO9; p.x = Q2[0]; p.y = (b.gy || 0) + b.up9 + 0.02; p.z = Q2[1]; b.yaw = yawOf(b.T, Math.sin(b.yaw0), Math.cos(b.yaw0)); if (b.mode === 1 && b.scared) b.yaw += Math.PI; }
+    at859(b, p); if (b.fade <= 0.001 && b.fadeTo === 1) b.fade = 0.001; put(im2, i, p.x, p.y, p.z, b.yaw, Math.min(1, b.fade * 3) * (b.size || 1) * (near ? C.SCALE.person : C.SCALE.personFar));
+    beat9(im2, i, b.ph + (b.ph854 || 0), b.k854 < 1 ? b.gait * Math.min(1, b.k854 * 1.6) : b.gait, b.rate, b.mode); if (V.all) wear9(im2, i, b.c1, b.c2, b.c3, b.c4);   /* 854: slowing, its steps shorten and their beat slows with it */
+    if (!(g = b.dog)) return; if (V.all) g.sl9 = V.nd < V.M.dog.userData.cap && b.dist < C.P_NEAR * 1.6 ? V.nd++ : -1; if (g.sl9 < 0) return; off = b.off + (b.off > 0 ? -0.55 : 0.55) + (b.av854 || 0); gp = placeOn(b, b.s - b.d * 1.4, off, 0.02);
+    if (K9) { gp.x += b.jx9; gp.z += b.jz9; tread859(K9, g, gp, b.s - b.d * 1.4, off, b, false, dt9, false); face859(g, gp.yaw, dt9); } else g.yaw = gp.yaw; at859(g, gp); g.mx = b.mx; g.mz = b.mz;
+    put(V.M.dog, g.sl9, gp.x, gp.y, gp.z, gp.yaw, g.dead ? 0.001 : (g.size || 1) * Math.min(1, b.fade * 3)); attr(V.M.dog, g.sl9, (b.ph + (b.ph854 || 0)) * 1.3, 0.7, b.rate * 1.5, 0, g.c1, g.c1, g.c1); }
+  function car9(b, mk, i) {   // a car or a bus at its place in the buffer, and its light on the road at its own
+    var V = V9, K9 = V.K, B9 = V.B, R9 = V.R, im2 = V.M[mk], dt9 = Math.min(0.4, Math.max(0, st.t - b.tp9)), p = placeOn(b, b.s, b.lane * b.d + (b.sw859 || 0), K9 ? K9.LIFT_A : 0.32); b.tp9 = st.t; b.mk9 = mk; b.sl9 = i;
+    if (K9) { glide859(b, p, dt9, Math.max(3, b.v * 0.7)); if (mk === 'carF') b.yaw = p.yaw; else face859(b, p.yaw + (b.yw859 || 0), dt9); } else b.yaw = p.yaw + (b.yw859 || 0);
+    at859(b, p); put(im2, i, p.x, p.y, p.z, b.yaw, Math.max(0.001, b.fade)); if (V.all) { attr(im2, i, 0, 0, 0, 1, b.c1, b.c2, b.c3); b.bm9 = -1; }
+    if (B9 && b.dist < R9) { brake9(b, dt9); if (V.all) { b.bm9 = V.nb; V.nb += 2; } if (b.bm9 >= 0) beam859(B9, b.bm9, b, p, b.yaw, mk === 'bus' ? 6.1 : mk === 'car' ? 2.25 : 2.32, V.G, V.G, mk !== 'carF', 3); } }
+  function at859(b, p) { b.lx = p.x; b.ly = p.y; b.lz = p.z; b.dF = st.lv9; }   // 859: where it stands, and the list it was drawn from (near() gives out those of the last list drawn and nobody else: one not drawn yet, or over the cap, has an old place or the frame's own corner)
   function place() {
-    if (!st.inited || !st.enabled) return; var t0 = performance.now(); st.placed = st.frame;   /* 859: the last draw's frame */
+    if (!st.inited || !st.enabled) return; var t0 = performance.now(); st.placed = st.lv9;   /* 859: the list that was drawn last */
     try {
       var T = X.TR, U = st.U, M = st.mesh, Ls = st.lists, k; if (st.mode !== 'travel' || !T.on || !T.u) { for (k in M) { M[k].count = 0; M[k].visible = false; } return; }
       if (T.f && T.f !== st.f) { st.f = T.f; st.ep++; }   /* 859: the world shifted under her AFTER this frame's tick (a recentre, every 10 km): the anchors are made again before anyone is placed. They were placed in the old frame, 10 km off, so everyone blinked out for that one frame */
       U.eye.value.copy(T.u.uEye.value); U.invK.value = T.u.uInvK.value; U.t.value = st.t; U.glow.value = st.night;
       var n = {}, i, a, w, im; for (k in M) n[k] = 0;
-      /* people */
-      var tn808 = performance.now(), dt808 = Math.min(0.1, (tn808 - (st.pl808 || tn808)) / 1000), foot808 = foot808Now(), K9 = C.FOOT.ON ? city859() : null, dt9 = Math.min(0.1, Math.max(0, st.t - (st.pt9 == null ? st.t : st.pt9))); st.pl808 = tn808; st.pt9 = st.t;   /* 859: dt9, the street's own clock since the last draw */
-      ['personN', 'personF'].forEach(function (mk) { var L = Ls[mk], im2 = M[mk]; for (var q = 0; q < L.length; q++) { var b = L[q], p;
-        if (b.P) { if (mk === 'personN') step808(b, foot808, dt808); p = placeOn(b, b.s, b.off + (b.av808 || 0) + (b.av854 || 0), 0.04); if (K9) { var g9 = glide859(b, p, dt9, C.FOOT.GLIDE); tread859(K9, b, p, b.s, b.off + (b.av808 || 0) + (b.av854 || 0), b, mk === 'personN', dt9, g9); if (mk === 'personN') face859(b, p.yaw, dt9); else b.yaw = p.yaw; } else b.yaw = p.yaw; } else { toLocal(b.T, b.mx, b.mz, Q2); p = { x: Q2[0], y: (b.gy || 0) + b.up9 + 0.02, z: Q2[1] }; b.yaw = yawOf(b.T, Math.sin(b.yaw0), Math.cos(b.yaw0)); if (b.mode === 1 && b.scared) b.yaw += Math.PI; }
-        at859(b, p); if (b.fade <= 0.001 && b.fadeTo === 1) b.fade = 0.001; var sc = Math.min(1, b.fade * 3) * (b.size || 1) * (mk === 'personN' ? C.SCALE.person : C.SCALE.personFar);
-        put(im2, n[mk], p.x, p.y, p.z, b.yaw, sc); attr(im2, n[mk], b.ph + (b.ph854 || 0), b.k854 < 1 ? b.gait * Math.min(1, b.k854 * 1.6) : b.gait, b.rate, b.mode, b.c1, b.c2, b.c3, b.c4); n[mk]++;   /* 854: slowing, its steps shorten and their beat slows with it */
-        if (b.dog && !b.dog.dead && n.dog < M.dog.userData.cap && b.dist < C.P_NEAR * 1.6) { var g = b.dog, gp = placeOn(b, b.s - b.d * 1.4, b.off + (b.off > 0 ? -0.55 : 0.55) + (b.av854 || 0), 0.02); if (K9) { gp.x += b.jx9; gp.z += b.jz9; tread859(K9, g, gp, b.s - b.d * 1.4, b.off + (b.off > 0 ? -0.55 : 0.55) + (b.av854 || 0), b, false, dt9, false); face859(g, gp.yaw, dt9); } else g.yaw = gp.yaw; at859(g, gp); g.mx = b.mx; g.mz = b.mz;
-          put(M.dog, n.dog, gp.x, gp.y, gp.z, gp.yaw, (g.size || 1) * Math.min(1, b.fade * 3)); attr(M.dog, n.dog, (b.ph + (b.ph854 || 0)) * 1.3, 0.7, b.rate * 1.5, 0, g.c1, g.c1, g.c1); n.dog++; } } });
+      /* people and cars. 859: everyone when there is a new list, the world has shifted or dusk has fallen, else only those whose turn it was in this frame, each in the place in its buffer the list gave it */
+      var V = V9, tn808 = performance.now(), K9 = C.FOOT.ON ? city859() : null, G9 = K9 && K9.LIFT_A || 0.32, R9 = C.BEAM.R[step859()], l9, L9; V.foot = foot808Now(); V.dt8 = Math.min(0.1, (tn808 - (st.pl808 || tn808)) / 1000); st.pl808 = tn808;
+      var B9 = C.BEAM.ON && st.night > 0.01 ? M.beam : null, all9 = st.lv9 !== st.pv9 || st.ep !== st.pe9 || B9 !== V.B || R9 !== V.R || K9 !== V.K || st.frame - st.pf9 > 1;   /* 859: B9, their light on the road */
+      V.K = K9; V.B = B9; V.R = R9; V.G = G9; V.M = M; V.all = all9; st.pv9 = st.lv9; st.pe9 = st.ep;
+      if (all9) { V.nd = V.nb = 0; for (k = 0; k < 5; k++) for (L9 = Ls[KEPT9[k]], i = 0; i < L9.length; i++) if (k < 2) man9(L9[i], KEPT9[k], i); else car9(L9[i], KEPT9[k], i); }
+      else if (st.frame !== st.pf9) for (l9 = 0; l9 < 5; l9++) for (L9 = TURN9[l9][st.frame % (l9 + 1)], i = 0; i < L9.length; i++) { a = L9[i]; if (a.q9 === 1) man9(a, a.mk9, a.sl9); else if (a.q9 === 2) car9(a, a.mk9, a.sl9); }
+      st.pf9 = st.frame; for (k = 0; k < 5; k++) n[KEPT9[k]] = Ls[KEPT9[k]].length; n.dog = V.nd; n.beam = V.nb;
       for (i = 0; i < Ls.prop.length; i++) { a = Ls.prop[i]; put(M.prop, n.prop, a.lx, a.ly, a.lz, a.yaw, 1); attr(M.prop, n.prop, 0, 0, 0, 1, W1, W1, W1); n.prop++; }
-      /* cars and buses */
-      var B9 = C.BEAM.ON && st.night > 0.01 ? M.beam : null, R9 = C.BEAM.R[step859()], G9 = K9 && K9.LIFT_A || 0.32;   /* 859: their light on the road */
-      ['car', 'carF', 'bus'].forEach(function (mk) { var L = Ls[mk], im2 = M[mk]; for (var q = 0; q < L.length; q++) { var b = L[q], p = placeOn(b, b.s, b.lane * b.d + (b.sw859 || 0), K9 ? K9.LIFT_A : 0.32); if (K9) { glide859(b, p, dt9, Math.max(3, b.v * 0.7)); if (mk === 'carF') b.yaw = p.yaw; else face859(b, p.yaw + (b.yw859 || 0), dt9); } else b.yaw = p.yaw + (b.yw859 || 0); at859(b, p);
-        put(im2, n[mk], p.x, p.y, p.z, b.yaw, Math.max(0.001, b.fade)); attr(im2, n[mk], 0, 0, 0, 1, b.c1, b.c2, b.c3); n[mk]++;
-        if (B9 && b.dist < R9) { brake9(b, dt9); n.beam = beam859(B9, n.beam, b, p, b.yaw, mk === 'bus' ? 6.1 : mk === 'car' ? 2.25 : 2.32, G9, G9, mk !== 'carF', 3); } } });
       /* 830: the golf carts (driving a course path, or parked) */
       for (i = 0; i < Ls.cart.length; i++) { a = Ls.cart[i]; var pc; if (a.P) { pc = placeOn(a, a.s, 0, 0.05); a.yaw = pc.yaw; } else { toLocal(a.T, a.mx, a.mz, Q2); pc = { x: Q2[0], y: (a.gy || 0) + 0.05, z: Q2[1] }; a.yaw = yawOf(a.T, Math.sin(a.yaw0), Math.cos(a.yaw0)); }
         at859(a, pc); put(M.cart, n.cart, pc.x, pc.y, pc.z, a.yaw, Math.max(0.001, a.fade) * 1.15); attr(M.cart, n.cart, 0, 0, 0, 1, a.c1, a.c2, a.c3); n.cart++; }
@@ -1019,7 +1169,7 @@ window.WFR_LIFE790 = (function () {
       ['tram', 'train'].forEach(function (mk) { var L = Ls[mk], im2 = M[mk]; for (var q = 0; q < L.length; q++) { var b = L[q], seg0 = b.seg;
         for (var c = 0; c < b.cars && n[mk] < im2.userData.cap; c++) { var s = b.s - b.d * c * (b.len + 0.6), sOk = s >= 0 && s <= b.P.len, p = placeOn(b, Math.max(0, Math.min(b.P.len, s)), b.lane, 0.3); if (c === 0) { at859(b, p); b.yaw = p.yaw; b.mx0 = b.mx; b.mz0 = b.mz; }
           put(im2, n[mk], p.x, p.y, p.z, p.yaw, sOk ? Math.max(0.001, b.fade) : 0.001); attr(im2, n[mk], 0, 0, 0, 1, b.c1, b.c2, b.c3); n[mk]++;
-          if (B9 && mk === 'tram' && sOk && b.dist < R9 && (c === 0 || c === b.cars - 1)) { if (c === 0) brake9(b, dt9); n.beam = beam859(B9, n.beam, b, p, p.yaw, 7.08, 0.3, G9, b.dist < C.C_NEAR, (c === 0 ? 1 : 0) + (c === b.cars - 1 ? 2 : 0)); } }
+          if (B9 && mk === 'tram' && sOk && b.dist < R9 && (c === 0 || c === b.cars - 1)) { if (c === 0) { brake9(b, Math.min(0.25, Math.max(0, st.t - b.tp9))); b.tp9 = st.t; } n.beam = beam859(B9, n.beam, b, p, p.yaw, 7.08, 0.3, G9, b.dist < C.C_NEAR, (c === 0 ? 1 : 0) + (c === b.cars - 1 ? 2 : 0)); } }
         b.seg = seg0; if (b.mx0 != null) { b.mx = b.mx0; b.mz = b.mz0; } } });
       /* boats: on the rivers (agents) and the water loops */
       ['sail', 'motor'].forEach(function (mk) { var L = Ls[mk]; for (var q = 0; q < L.length; q++) { var b = L[q], p = placeOn(b, b.s, b.lane, 0.15); at859(b, p); b.yaw = p.yaw; put(M[mk], n[mk], p.x, p.y, p.z, p.yaw, Math.max(0.001, b.fade)); attr(M[mk], n[mk], 0, 0, 0, 1, b.c1, b.c2, b.c1); n[mk]++; } });
@@ -1028,9 +1178,10 @@ window.WFR_LIFE790 = (function () {
         put(imL, n[mk], Q2[0], (Lp.gy || 0) + 0.2, Q2[1], yawOf(Lp.T, hx, hz), 1); attr(imL, n[mk], 0, 0, 0, 1, c1, mk === 'sail' ? hex(0xf4f4f2) : c2, c1); n[mk]++; }
       /* birds: pigeons on the ground or lifting, gulls wheeling, ducks drifting */
       var G = st.t;
-      for (i = 0; i < st.flocks.length; i++) { var F = st.flocks[i]; if (F.dead) continue; var hF = F.T.her(), fdx = F.mx - hF[0], fdz = F.mz - hF[1], fd = Math.sqrt(fdx * fdx + fdz * fdz); if (fd > (F.kind === 'gull' ? C.W_R : C.F_R)) continue;
+      for (i = 0; i < st.flocks.length; i++) { var F = st.flocks[i]; if (F.dead) continue; var hF = F.T.her(), fdx = F.mx - hF[0], fdz = F.mz - hF[1], fd = Math.sqrt(fdx * fdx + fdz * fdz); if (all9) { F.sl9 = fd > (F.kind === 'gull' ? C.W_R : C.F_R) ? -1 : n[F.kind]; F.n9 = 0; } if (F.sl9 < 0) continue;   /* 859: who is in, and where in the buffer, is settled with each new list */
+        if (!all9 && F.kind !== 'gull' && F.state !== 'up' && fd > 40 && (F.id + st.frame) & 3) { n[F.kind] = F.sl9 + F.n9; continue; }   /* 859: one that only pecks about, a street off: every fourth frame */
         var imF = M[F.kind], sc0 = C.SCALE[F.kind] || 1, gy0 = F.gy || 0;
-        for (var bi = 0; bi < F.b.length && n[F.kind] < imF.userData.cap; bi++) { var B = F.b[bi], bx, by, bz, yaw, mode;
+        for (var bi = 0, nb9 = all9 ? F.b.length : F.n9; bi < nb9 && n[F.kind] < imF.userData.cap; bi++) { var B = F.b[bi], bx, by, bz, yaw, mode;
           if (F.kind === 'pigeon') { var u = F.state === 'up' ? G - F.t0 : 1e9; gy0 = (F.gy || 0) + B.gd + B.up;
             if (u < 1.6) { var e = u / 1.6; bx = F.mx + B.ox + Math.cos(B.out) * e * 9; bz = F.mz + B.oz + Math.sin(B.out) * e * 9; by = gy0 + e * e * B.ch * 0.8; yaw = Math.atan2(Math.cos(B.out), Math.sin(B.out)); mode = 4; }
             else if (u < B.air) { var a2 = B.ca + B.cw * (u - 1.6), e2 = Math.min(1, (u - 1.6) / 1.5), cxp = F.mx + B.ox + Math.cos(B.out) * 9, czp = F.mz + B.oz + Math.sin(B.out) * 9; bx = cxp + (F.mx - cxp) * e2 + Math.cos(a2) * B.cr * e2; bz = czp + (F.mz - czp) * e2 + Math.sin(a2) * B.cr * e2; by = gy0 + B.ch * (0.8 + 0.2 * e2) + Math.sin(u * 1.3 + B.ph) * 1.2; yaw = Math.atan2(-Math.sin(a2) * B.cw, Math.cos(a2) * B.cw); mode = Math.sin(u * 0.7 + B.ph) > 0.3 ? 5 : 4; }
@@ -1041,10 +1192,10 @@ window.WFR_LIFE790 = (function () {
           else if (F.kind === 'gull') { var v2 = F.state === 'veer' ? Math.min(1, (G - F.t0) / 2) * Math.max(0, 1 - (G - F.t0 - 6) / 3) : 0, ag = B.ca + B.cw * G * (1 + v2 * 0.6), rr = B.cr * (1 + v2 * 1.6);
             bx = F.mx + Math.cos(ag) * rr; bz = F.mz + Math.sin(ag) * rr; by = gy0 + B.ch + v2 * 18 + Math.sin(G * 0.4 + B.ph) * 2; toLocal(F.T, bx, bz, Q2);
             put(imF, n.gull, Q2[0], by, Q2[1], yawOf(F.T, -Math.sin(ag) * B.cw, Math.cos(ag) * B.cw), sc0); attr(imF, n.gull, B.ph, 0, v2 > 0.1 ? 14 : 6, Math.sin(G * 0.5 + B.ph) > 0 || v2 > 0.1 ? 4 : 5, W1, W1, W1); n.gull++; }
-          else { bx = F.mx + B.ox + Math.sin(G * 0.05 + B.ph) * 2; bz = F.mz + B.oz + Math.cos(G * 0.04 + B.ph) * 2; toLocal(F.T, bx, bz, Q2); put(imF, n.duck, Q2[0], gy0 + 0.25, Q2[1], B.yaw + G * 0.03, sc0); attr(imF, n.duck, 0, 0, 0, 1, B.c1, B.c2, B.c1); n.duck++; } } }
+          else { bx = F.mx + B.ox + Math.sin(G * 0.05 + B.ph) * 2; bz = F.mz + B.oz + Math.cos(G * 0.04 + B.ph) * 2; toLocal(F.T, bx, bz, Q2); put(imF, n.duck, Q2[0], gy0 + 0.25, Q2[1], B.yaw + G * 0.03, sc0); attr(imF, n.duck, 0, 0, 0, 1, B.c1, B.c2, B.c1); n.duck++; } } if (all9) F.n9 = n[F.kind] - F.sl9; }
       n.lamp = draw859(M.lamp);   /* 859 */
       if (n.beam) { some9(M.beam.instanceMatrix, n.beam * 16); some9(M.beam.geometry.attributes.iC1790, n.beam * 3); }
-      for (k in M) { im = M[k]; im.count = n[k]; im.visible = n[k] > 0; if (n[k] && k !== 'lamp' && k !== 'beam') { im.instanceMatrix.needsUpdate = true; var ga = im.geometry.attributes; ga.iA790.needsUpdate = true; ga.iC1790.needsUpdate = true; ga.iC2790.needsUpdate = true; ga.iC3790.needsUpdate = true; ga.iC4790.needsUpdate = true; } }
+      for (k in M) { im = M[k]; im.count = n[k]; im.visible = n[k] > 0; if (n[k] && k !== 'lamp' && k !== 'beam') { var ga = im.geometry.attributes, c9 = n[k]; some9(im.instanceMatrix, c9 * 16); some9(ga.iA790, c9 * 4); if (all9 || KEPT9.indexOf(k) < 0) { some9(ga.iC1790, c9 * 3); some9(ga.iC2790, c9 * 3); some9(ga.iC3790, c9 * 3); some9(ga.iC4790, c9 * 4); } } }
       st.drawnN = n;
     } catch (e) { fail('place', e); }
     st.placeMs = performance.now() - t0; if (st.placeMs > (st.placeMax || 0)) st.placeMax = st.placeMs;
@@ -1084,7 +1235,7 @@ window.WFR_LIFE790 = (function () {
       meshOf('tram', tramBody(), Cp.tram); meshOf('train', trainBody(), Cp.train); meshOf('sail', sailBody(), Cp.sail); meshOf('motor', motorBody(), Cp.motor); meshOf('ferry', ferryBody(), Cp.ferry); meshOf('pigeon', pigeonBody(), Cp.pigeon); meshOf('gull', gullBody(), Cp.gull); meshOf('duck', duckBody(), Cp.duck); meshOf('cart', cartBody(), Cp.cart); meshOf('lamp', lampBody(), C.LAMP.CAP[0] + 16); delete st.lists.lamp;   /* 859: its own list (st.lit), 16 more for the ones sinking away */
       var kb = new Body(); kb.tri([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]); var keeper = meshOf('keep', kb, 1); delete st.mesh.keep; delete st.lists.keep; keeper.count = 1; keeper.visible = true; keeper.layers.set(0); keeper.setMatrixAt(0, new THREE.Matrix4().makeScale(0, 0, 0));   // one empty instance: the program compiles at load, never in flight
       beams859(THREE); X.scene.add(st.root); st.root.updateMatrixWorld(true);
-      var prev = X.scene.onBeforeRender; X.scene.onBeforeRender = function () { if (typeof prev === 'function') prev.apply(this, arguments); place(); };
+      var prev = X.scene.onBeforeRender; X.scene.onBeforeRender = function () { if (typeof prev === 'function') prev.apply(this, arguments); eye859(arguments[2]); place(); };
       listen(); st.inited = true; return true;
     } catch (e) { st.fault = 'init: ' + (e && e.message || e); return false; }
   }
@@ -1095,10 +1246,12 @@ window.WFR_LIFE790 = (function () {
       if (!on) { st.acc = 0; } else {
         if (T.f !== st.f) { st.f = T.f; st.ep++; }
         st.hour = hourOf((window.WFR_HIGH809 && WFR_HIGH809.clockHere ? WFR_HIGH809.clockHere() : X.S.clock));   /* 809: the people keep the hour of where they are (her local sky) */ st.night = nightOf(st.hour);
-        var ti = performance.now(), until = ti + C.INGEST_MS; while (st.queue.length && performance.now() < until) { if (ingest(st.queue[0], until)) st.queue.shift(); } var im = performance.now() - ti; st.ingestMs += im; if (im > st.ingestMax) st.ingestMax = im;
+        var ti = performance.now(), until = ti + C.INGEST_MS; while (st.queue.length && performance.now() < until) { if (ingest(st.queue[0], until)) { st.queue.shift(); st.acc = 0; } } var im = performance.now() - ti; st.ingestMs += im; if (im > st.ingestMax) st.ingestMax = im;
         look859(dt);   /* 859 */
         st.acc -= dt; if (st.acc <= 0) { st.acc = C.REFRESH; var tr = performance.now(); st.nRef = (st.nRef || 0) + 1; refresh(); tr = performance.now() - tr; if (tr > st.refMax) st.refMax = tr; }
-        for (var i = 0; i < st.agents.length; i++) { var a = st.agents[i]; if (!a.dead) stepAgent(a, dt); }
+        else if (st.half9) { tr = performance.now(); if (st.half9 === 1) second9(); else { st.half9 = 0; lists(); } tr = performance.now() - tr; if (tr > st.refMax) st.refMax = tr; } else if (st.wake9.length) wake859();   /* 859 */
+        for (var l9 = 0, i, a, L9, q9; l9 < 5; l9++) for (L9 = TURN9[l9][st.frame % (l9 + 1)], i = 0; i < L9.length; i++) { a = L9[i]; if (a.dead || (!a.P && a.fade === a.fadeTo && !a.scared && a.k !== 'dog')) continue;   /* 859: those whose turn it is; who only sits there has nothing to do */
+          q9 = st.t - a.ts9; a.ts9 = st.t; a.n9++; stepAgent(a, q9 > 0.4 ? 0.4 : q9); }
         see854();   /* 854: who gives way to whom, from where everyone was drawn last frame */
         stepFlocks(dt);
         treat830();
@@ -1109,7 +1262,8 @@ window.WFR_LIFE790 = (function () {
 
   /* ---------- part C's doors (handles), and the bench's reads (guards only) ---------- */
   function near(x, z, r, kinds, all) {   // every living thing drawn within r m of a frame point (agents and flocks), nearest first; all: those not drawn too (the bench's)
-    var out = [], r2 = r * r, i; for (i = 0; i < st.agents.length; i++) { var a = st.agents[i]; if (a.dead || (!all && a.dF !== st.placed) || (kinds && kinds.indexOf(a.what) < 0 && kinds.indexOf(a.k) < 0)) continue; var dx = a.lx - x, dz = a.lz - z; if (dx * dx + dz * dz <= r2) out.push({ d: Math.sqrt(dx * dx + dz * dz), h: a }); }
+    var out = [], r2 = r * r, i, A9 = all ? st.agents : about9(x, z, r);   /* 859: interact790.js asks it every frame for what is at her wing */
+    for (i = 0; i < A9.length; i++) { var a = A9[i]; if (a.dead || (!all && a.dF !== st.placed) || (kinds && kinds.indexOf(a.what) < 0 && kinds.indexOf(a.k) < 0)) continue; var dx = a.lx - x, dz = a.lz - z; if (dx * dx + dz * dz <= r2) out.push({ d: Math.sqrt(dx * dx + dz * dz), h: a }); }
     for (i = 0; i < st.flocks.length; i++) { var F = st.flocks[i]; if (F.dead || (kinds && kinds.indexOf(F.kind) < 0 && kinds.indexOf(F.what) < 0)) continue; var w = flockWhere(F), ex = w.x - x, ez = w.z - z; if (ex * ex + ez * ez <= r2) out.push({ d: Math.sqrt(ex * ex + ez * ez), h: fHandle(F) }); }
     return out.sort(function (p, q) { return p.d - q.d; }).map(function (o) { return o.h; });
   }
